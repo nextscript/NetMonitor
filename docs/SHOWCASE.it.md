@@ -84,6 +84,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 - Misura più destinazioni insieme, per 1-60 minuti o fino allo stop, ogni 0,25-5 secondi
 - Mostra mediana, P95, variazione e mancate risposte e riconosce se un'interruzione è nel router o oltre
 - Test di carico a scelta: di quanto salgono i tempi di risposta con download e upload al massimo?
+- Misure avanzate a richiesta: P99, distribuzione, percentuale di successo, tempo tra le interruzioni, minuto peggiore, tendenza e recupero dopo il carico. Anche come CSV o JSON.
 - Può misurare anche il tempo di risposta HTTPS di un tuo server. Basta un indirizzo che risponda con stato 204.
 - Esportazione in CSV e JSON, volendo anonima
 
@@ -103,7 +104,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 | Controlla scheda | C'è un problema con connessione, DNS, dimensione dei pacchetti o cavo? |
 | Interruzioni | Quando è mancata la linea, ed era colpa del router o del provider? |
 | Socket | Quale programma tiene aperta quale connessione, e in quale stato TCP? |
-| Picchi di carico | Ci sono picchi di pochi millisecondi che nessun indicatore al secondo mostra? |
+| Picchi di carico | Ci sono picchi di pochi millisecondi che nessun indicatore al secondo mostra? Una misura fine trova anche picchi di latenza e possibili microinterruzioni. |
 
 ### Diagnosi: test DNS
 

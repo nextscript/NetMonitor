@@ -1,4 +1,5 @@
 #pragma once
+#include "stabilitymetrics.h"
 #include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
@@ -19,20 +20,20 @@ class BloatTest; class History; class QNetworkAccessManager; class QNetworkReply
 namespace stab {
 enum Method { Icmp, Https };
 enum Status { Open, Ok, Timeout, Unreachable, Dns, Tls, Http, Redirect, Network, Local, Aborted, Missed };
-enum Phase { None, Idle, Down, Rest, Up }; // Abschnitte des aktiven Lasttests
-enum Reason { Pause, Standby, NetChange };
+enum Phase { None, Idle, Down, Rest, Up, After }; // Abschnitte des aktiven Lasttests
+enum Reason { Pause, Standby, NetChange, Clock }; // Clock: Uhr verstellt, nur bei der Feinmessung
 
 struct Target { QString host; bool gateway = false, own = false; }; // own: eigenes oder freigegebenes Ziel, darf häufig gefragt werden
 struct Settings {
     int minutes = 5, interval = 1000, timeout = 2000; Method method = Icmp; bool load = true; double limit[3]{30, 60, 100}; // minutes 0: bis zum Stopp
-    std::vector<Target> icmp{{{}, true, true}, {"1.1.1.1"}}, https; bool plainHttp = false; // plainHttp nur für Tests ohne Zertifikat
+    std::vector<Target> icmp{{{}, true, true}, {"1.1.1.1"}}, https; bool plainHttp = false, fine = false, after = false; /* after: Erholung nach Upload messen; */ /* fine: Feinmessung, wird nie gespeichert */ // plainHttp nur für Tests ohne Zertifikat
     const std::vector<Target> &targets() const { return method == Icmp ? icmp : https; } std::vector<Target> &targets() { return method == Icmp ? icmp : https; }
     QString problem() const;                 // leer, wenn der Test so starten darf
     QJsonObject json() const; static Settings from(const QJsonObject &o);
 };
-struct Probe { qint64 t = 0; quint32 seq = 0; int segment = 1; Status status = Open; double ms = -1; Phase phase = None; double down = -1, up = -1; int code = 0; bool first = false, gap = false; }; // gap: davor lag eine Pause oder ein Wechsel
+struct Probe { qint64 t = 0; quint32 seq = 0; int segment = 1; Status status = Open; double ms = -1; Phase phase = None; double down = -1, up = -1; int code = 0; bool first = false, gap = false; qint64 at = 0; /* wirklich gesendet, t ist der Termin */ }; // gap: davor lag eine Pause oder ein Wechsel
 struct Row { int target; Probe p; };
-struct Metrics { quint64 sent = 0, ok = 0, timeouts = 0, other = 0, local = 0, missed = 0, aborted = 0; double min = -1, mean = -1, max = -1, median = -1, p95 = -1, jitter = -1, quota = -1; quint64 open() const { return sent - ok - timeouts - other - aborted; } };
+struct Metrics { quint64 sent = 0, ok = 0, timeouts = 0, other = 0, local = 0, missed = 0, aborted = 0; double min = -1, mean = -1, max = -1, median = -1, p95 = -1, p99 = -1, p999 = -1, jitter = -1, quota = -1; quint64 open() const { return sent - ok - timeouts - other - aborted; } };
 struct Event { enum Type { Single, Outage, Several, Change } type; int target; qint64 t, end; int count; bool open; Reason reason = Pause; }; // open: Ende nicht beobachtet
 struct Gap { qint64 from, to; Reason reason; };  // to 0: dauert noch an
 struct Bucket { float min = -1, max = -1; quint32 ok = 0, bad = 0; };
@@ -49,9 +50,13 @@ public:
     void sent(int target, Probe p);
     bool result(int target, quint32 seq, Status s, double ms, int code = 0, bool first = false); // false: unbekannt, verspätet oder doppelt
     void abortOpen(); void gapBegin(qint64 t, Reason r); void gapEnd(qint64 t); void segment(int number, const std::vector<Address> &a); void finish(qint64 t);
-    struct Data { std::deque<Probe> v; std::vector<Bucket> old; qint64 width = 1000; std::vector<Address> addresses; std::vector<double> phases[5]; Metrics m; quint32 next = 1; std::map<int, quint32> hist; double sum = 0, last = -1, jitSum = 0; quint64 jitN = 0; int streak = 0; qint64 since = 0, lastFail = -1, lastOk = -1; int event = -1; };
+    struct Data { std::deque<Probe> v; std::vector<Bucket> old; qint64 width = 1000; std::vector<Address> addresses; std::vector<double> phases[6]; Metrics m; quint32 next = 1; Hist hist; Meter all; struct Part { int segment; Meter m; Hist hist; }; std::vector<Part> parts; double sum = 0, last = -1, jitSum = 0; quint64 jitN = 0; int streak = 0; qint64 since = 0, lastFail = -1, lastOk = -1; int event = -1; };
     const Data &data(int i) const { return m_d[size_t(i)]; } int count() const { return int(m_d.size()); }
     Metrics metrics(int i) const; const Probe *latest(int i) const; // letzte abgeschlossene Messung
+    /** Alle erweiterten Kennzahlen eines Ziels; segment 0: ganzer Test. */
+    struct Advanced { int target = 0, segment = 0; Quantiles q; Meter m; Recovery recovery[2]; double limit = 0; quint64 open = 0; bool preliminary = false; Why why99 = Known, why999 = Known, whyStable = Known, whyWorst = Known, whyTry = Known; };
+    Advanced advanced(int target, int segment = 0) const; std::vector<int> segmentsOf(int target) const; Recovery recovery(int target, bool upload, int segment = 0) const; QByteArray metricsCsv(bool anonymous) const; QJsonObject info() const; // info: was die Einzelmessungen nicht enthalten
+    static constexpr qint64 Watch = 10000; qint64 loadEnd[2]{}; // Ende von Download und Upload im Zeitbezug von Probe::t, 0: nie erreicht
     qint64 active(qint64 now) const; bool complete() const;          // Messzeit ohne Pausen; alles noch im Puffer?
     QString name(int i, bool anonymous = false) const; bool external(int i) const;
     double added(int i, Phase p) const;                              // Median der Lastphase minus Leerlauf, NaN ohne Grundlage
@@ -72,7 +77,7 @@ class Prober : public QObject {
 public:
     Prober(QString id, Settings s, qint64 epoch, QElapsedTimer clock); ~Prober() override;
     std::atomic<bool> halt{false};
-    std::function<QString()> network; std::function<qint64()> slept; // in Tests austauschbar
+    std::function<QString()> network; std::function<qint64()> slept, wall; // in Tests austauschbar
     void begin(); void pause(); void resume(); void stop();
     struct Echo;
 signals:
@@ -83,7 +88,7 @@ signals:
     void drained(const QString &id);
 private:
     struct Wait { int target; quint32 seq; qint64 deadline; QNetworkReply *reply = nullptr; };
-    void tick(); void send(int target, qint64 due); void done(quint64 key, Status s, double ms, int code = 0, bool first = false); void restart(Reason r); void resolve(); void look(int target, bool wait = false); void echo(quint64 key, int target); void fetch(quint64 key, int target); void arrived(Echo *e);
+    void tick(); void send(int target, qint64 due); void done(quint64 key, Status s, double ms, int code = 0, bool first = false); void restart(Reason r); void resolve(); void look(int target, bool wait = false); void echo(quint64 key, int target); void fetch(quint64 key, int target); void arrived(Echo *e); void abortAll();
     QString m_id; Settings m_s; qint64 m_epoch; QElapsedTimer m_clock; QTimer m_timer; QNetworkAccessManager *m_net = nullptr; void *m_h4 = nullptr, *m_h6 = nullptr; int m_echoes = 0;
     std::vector<Address> m_a; std::vector<quint32> m_seq; std::vector<qint64> m_slot; std::vector<bool> m_gap; QHash<quint64, Wait> m_wait; qint64 m_base = 0, m_active = 0, m_lookAt = 0, m_slept = 0, m_lookUntil = 0; int m_pending = 0; QString m_netNow; int m_segment = 1; bool m_running = false, m_paused = false, m_ended = false;
 };
@@ -106,6 +111,6 @@ public:
 signals:
     void stateChanged(); void probed(int target, quint32 seq); void storageFailed(const QString &text);
 private:
-    void set(State s); void flush(); void close(); void dropWorker();
-    History *m_history; std::unique_ptr<stab::Session> m_session; State m_state = Off; qint64 m_epoch = 0; QElapsedTimer m_clock, m_phaseClock; QThread *m_thread = nullptr; stab::Prober *m_prober = nullptr; std::unique_ptr<BloatTest> m_load; int m_phase = 0; QTimer m_flush; QString m_storage;
+    void set(State s); void setPhase(int bloatPhase); void flush(); void close(); void dropWorker();
+    History *m_history; std::unique_ptr<stab::Session> m_session; State m_state = Off; qint64 m_epoch = 0; QElapsedTimer m_clock, m_phaseClock; QThread *m_thread = nullptr; stab::Prober *m_prober = nullptr; std::unique_ptr<BloatTest> m_load; int m_phase = 0; QTimer m_flush, m_after; QString m_storage;
 };

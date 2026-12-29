@@ -84,6 +84,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Misst mehrere Ziele gleichzeitig, über 1 bis 60 Minuten oder bis zum Stopp, alle 0,25 bis 5 Sekunden
 - Zeigt Median, P95, Schwankung und Timeouts und erkennt, ob ein Ausfall am Router oder dahinter liegt
 - Lasttest auf Wunsch: Wie stark steigen die Antwortzeiten bei vollem Download und Upload?
+- Erweiterte Messwerte auf Wunsch: P99, Verteilung, Erfolgsquote, Zeit zwischen Ausfällen, schlechteste Minute, Trend und Erholung nach Last. Auch als CSV oder JSON.
 - Kann auch die HTTPS-Antwortzeit eines eigenen Servers messen. Dafür genügt eine Adresse, die mit Status 204 antwortet.
 - Export als CSV und JSON, auf Wunsch anonymisiert
 
@@ -103,7 +104,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 | Adapter prüfen | Stimmt etwas mit Verbindung, DNS, Paketgröße oder Kabel nicht? |
 | Abbrüche | Wann war die Leitung weg, und lag es am Router oder am Anbieter? |
 | Sockets | Welches Programm hält welche Verbindung offen, und in welchem TCP-Zustand? |
-| Lastspitzen | Gibt es Spitzen von wenigen Millisekunden, die keine Sekundenanzeige zeigt? |
+| Lastspitzen | Gibt es Spitzen von wenigen Millisekunden, die keine Sekundenanzeige zeigt? Eine Feinmessung findet auch Latenzspitzen und mögliche Kurzunterbrechungen. |
 
 ### Diagnose: DNS-Test
 

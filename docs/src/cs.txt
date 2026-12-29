@@ -57,6 +57,7 @@ Porovnání dob odezvy routeru a internetu, zde s ukázkovými hodnotami. Každ�
 Měří více cílů najednou, 1 až 60 minut nebo do zastavení, každých 0,25 až 5 sekund
 Ukazuje medián, P95, kolísání a vypršení času a pozná, zda je výpadek u routeru, nebo až za ním
 Volitelný test zátěže: o kolik vzrostou doby odezvy při plném stahování a odesílání?
+Na přání rozšířené hodnoty: P99, rozložení, úspěšnost, doba mezi výpadky, nejhorší minuta, trend a zotavení po zátěži. Také jako CSV nebo JSON.
 Umí měřit i dobu odezvy HTTPS vlastního serveru. Stačí adresa, která odpoví stavem 204.
 Export do CSV a JSON, na přání anonymně
 Diagnostika: najít chybu
@@ -83,7 +84,7 @@ Kdy linka vypadla a mohl za to router, nebo poskytovatel?
 Sokety
 Který program drží které spojení otevřené a v jakém stavu TCP?
 Špičky zatížení
-Objevují se špičky dlouhé pár milisekund, které žádný sekundový ukazatel neukáže?
+Vyskytují se špičky dlouhé pár milisekund, které sekundový ukazatel neukáže? Jemné měření najde i špičky odezvy a možná krátká přerušení.
 Diagnostika: test DNS
 Test DNS s pozorovanými resolvery a kontrolou DNSSEC
 Test DNS, zde s ukázkovými hodnotami.

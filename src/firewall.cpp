@@ -6,6 +6,7 @@
 #include <initguid.h>
 #include "wfp.h"
 #include "firewall.h"
+#include "winsys.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -100,7 +101,7 @@ bool Firewall::apply(const State &s)
         std::vector<FWPM_FILTER_CONDITION0> c; std::unique_ptr<AppId> app; FWP_V4_ADDR_AND_MASK a4{}; FWP_BYTE_ARRAY16 a6{}; FWP_RANGE0 range{};
         if (!r.path.isEmpty()) {
             // Gelöschtes oder verschobenes Programm: Regel überspringen, die anderen sollen trotzdem gelten.
-            app = std::make_unique<AppId>(r.path); if (!app->blob) { skipped << r.program(); continue; }
+            app = std::make_unique<AppId>(r.path); if (!app->blob) { if (!winsys::fileAbsent(r.path)) skipped << r.program(); continue; } // ein fehlendes Programm braucht keine Meldung, Engine::cleanRules räumt auf
             c.push_back(app->condition());
         }
         const Ip ip = Ip::parse(r.ip); bool bad = false;

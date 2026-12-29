@@ -20,6 +20,7 @@ Engine::Engine(QObject *parent) : QObject(parent)
     m_router.origin = [this](const QString &p, quint16 port) -> std::optional<Router::Origin> { const auto o = m_catch.accept(Ip::parse(p), port); if (!o) return {}; return Router::Origin{o->ip.str(), o->port, winsys::process(o->pid)}; };
     m_router.released = [this](const QString &p, quint16 port) { m_catch.release(Ip::parse(p), port); }; m_router.byName = [this](const ProcInfo &p) { return cfg.namesMatter(p.exe); }; m_router.nameOf = [this](const QString &ip) { return m_table.name(Ip::parse(ip)); };
     m_table.geo = [this](const Ip &ip) { return m_geo.find(ip); }; m_table.procInfo = winsys::process;
+    bursts.second = [this](qint64 at, const auto &d, const auto &u, bool partial) { traffic.add(at, d, u, partial); };
     stability.environment = [this] { const auto s = effectiveShape(); return QJsonObject{{"bandwidth_control", m_shaper.active()}, {"mode", s.mode == shape::FqCodel ? "fq_codel" : "cake"}, {"download_mbit", s.down * 8 / 1e6}, {"upload_mbit", s.up * 8 / 1e6}, {"dynamic", s.dynamic}, {"low_latency", s.lowLatency}, {"proxy_routing", m_router.active()}}; };
 }
 
@@ -61,8 +62,8 @@ void Engine::demo(const QString &geoDir)
 void Engine::shutdown()
 {
     if (!m_running) return;
-    home.stop(); stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset(); for (auto &p : m_more) p.reset();
-    record(0); history.close(); m_running = false; m_drain.stop(); m_poll.stop(); m_tick.stop(); m_capture.stop(); if (m_namer) m_namer->wait();
+    home.stop(); fine.shutdown(); stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset(); for (auto &p : m_more) p.reset();
+    record(0); history.close(); m_running = false; m_drain.stop(); m_poll.stop(); m_tick.stop(); m_capture.stop(); if (m_namer) m_namer->wait(); if (m_cleaner) m_cleaner->wait();
     if (!cfg.savedProxy.isEmpty() && winsys::setSystemProxy(cfg.savedProxy)) cfg.savedProxy = {};
     m_router.close(); m_catch.stop(); m_fence.close(); m_fw.close(); save(); // erst die Verbindungen beenden, dann den Treiber
 }
@@ -144,12 +145,13 @@ void Engine::tick()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (m_learning && now - m_started > 60000) { m_learning = false; cfg.learned = true; applyRules(); }
     if (++m_ticks % 60 == 0) { winsys::forgetProcesses(); m_kinds.clear(); m_known.clear(); }
+    if (m_ticks % 30 == 10) cleanRules();
     if (m_ticks % 5 == 0 && m_table.namesMissing()) refreshNames();
     if (m_ticks % 15 == 0) { // neue Adressen, z. B. nach Wiederverbinden
         m_adapters = adapters();
         for (const auto &a : m_adapters) if (a.id == m_adapter) { m_table.local.clear(); for (const QString &ip : a.ips) m_table.local.insert(Ip::parse(ip)); }
     }
-    bursts.tick(now); for (auto &b : bursts.take()) { const auto f = m_table.flows().value(b.key); b.who = f ? f->label() + ", " + f->hostLabel() : b.key.rip.str(); m_bursts.push_front(std::move(b)); if (m_bursts.size() > 500) m_bursts.pop_back(); }
+    collectBursts(now); if (fine.running() && !otherTest().isEmpty()) fine.stop();
     const auto old = cfg.rules.size();
     std::erase_if(cfg.rules, [&](const FwRule &r) { return r.until && r.until <= now; });
     if (cfg.rules.size() != old) applyRules();
@@ -236,8 +238,15 @@ void Engine::applyRules()
     save(); if (m_running) m_backup.start(2000);
     if (!m_fw.active()) { emit message(tr("Regel gespeichert, aber die Firewall ist nicht aktiv. %1").arg(m_fw.error()), true); emit rulesChanged(); return; }
     const bool ok = [&] { Firewall::State s; s.rules = activeRules(); s.blockInbound = cfg.blockInbound; s.panic = m_panic; s.ask = cfg.ask && !m_learning; auto o = cfg.allowedOut | m_onceOut, i = cfg.allowedIn | m_onceIn; s.out = QStringList(o.begin(), o.end()) + builtIn(); s.in = QStringList(i.begin(), i.end()); s.catchPort = m_router.catchPort(); return m_fw.apply(s); }();
-    if (!ok || !m_fw.error().isEmpty()) emit message(m_fw.error(), true);
+    if (!ok || (!m_fw.error().isEmpty() && m_fw.error() != m_told)) emit message(m_fw.error(), true); m_told = m_fw.error(); // denselben Hinweis nicht bei jeder Änderung wiederholen
     m_router.recheck(); emit rulesChanged();
+}
+/** Regeln und Erlaubnisse löschen, deren Programm es nicht mehr gibt. Die Platte wird im Hintergrund gefragt. */
+void Engine::cleanRules()
+{
+    if (m_cleaner && m_cleaner->isRunning()) return; m_cleaner.reset(QThread::create([this, all = cfg.programs()] { QSet<QString> absent; for (const auto &p : all) if (winsys::fileGone(p)) absent.insert(p); QMetaObject::invokeMethod(this, [this, absent] {
+        if (!m_running) return; const auto gone = m_goneList.due(absent, QDateTime::currentMSecsSinceEpoch()); if (gone.isEmpty()) return; QStringList names; for (const auto &r : cfg.rules) if (!r.path.isEmpty() && gone.contains(Config::key(r.path)) && !names.contains(r.program())) names << r.program();
+        cfg.forget(gone); if (m_fw.active()) applyRules(); else { save(); m_backup.start(2000); emit rulesChanged(); } if (!names.isEmpty()) emit message(tr("Regeln gelöscht, weil es das Programm nicht mehr gibt: %1").arg(names.join(", ")), false); }, Qt::QueuedConnection); })); m_cleaner->start(QThread::LowPriority);
 }
 void Engine::setFence(const fence::Settings &s) { cfg.fence = s; save(); if (m_running) m_backup.start(2000); m_fence.apply(s, m_dataDir, m_fw.active()); emit fenceChanged(); }
 void Engine::noteBlocked(const QString &path, const QString &ip, const QString &host, bool in) const
@@ -247,7 +256,13 @@ void Engine::noteBlocked(const QString &path, const QString &ip, const QString &
 }
 void Engine::applyBurstLimit() { for (bool up : {false, true}) { const double s = lineSpeed(up); bursts.limit[up] = cfg.burstLeast > 0 ? cfg.burstLeast : s > 0 ? std::max(1.25e5, s / 2) : 12.5e6; } }
 double Engine::lineSpeed(bool up) const { const auto t = history.tests(1); return t.empty() ? 0 : up ? t[0].up : t[0].down; }
-void Engine::setPanic(bool on) { m_panic = on; m_outage.reset(); applyRules(); }
+void Engine::setPanic(bool on) { m_panic = on; m_outage.reset(); if (on) fine.hold(true); applyRules(); if (!on) fine.hold(false); }
+QString Engine::otherTest() const { return stability.busy() ? tr("Stabilitätstest") : BloatTest::anyRunning() ? tr("Lasttest") : QString(); }
+void Engine::collectBursts(qint64 now)
+{
+    bursts.tick(now); const quint64 lost = m_capture.dropped(); traffic.watch(now, m_capture.isRunning() && lost <= m_lost); m_lost = lost; // verworfene Pakete sind auch eine Lücke
+    for (auto &b : bursts.take()) { const auto f = m_table.flows().value(b.key); b.who = f ? f->label() + ", " + f->hostLabel() : b.key.rip.str(); brief::Event e; e.start = b.at; e.last = b.at + b.ms; e.end = e.last; e.peak = b.peak; e.count = b.count; e.load = std::make_shared<burst::Event>(std::move(b)); shorts.add(std::move(e)); }
+}
 void Engine::setBlockInbound(bool on) { cfg.blockInbound = on; applyRules(); }
 int Engine::ruleFor(const FwRule &r) const { for (size_t i = 0; i < cfg.rules.size(); ++i) if (cfg.rules[i].same(r)) return int(i); return -1; }
 void Engine::addRule(FwRule r)

@@ -84,6 +84,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Mesure plusieurs cibles à la fois, pendant 1 à 60 minutes ou jusqu'à l'arrêt, toutes les 0,25 à 5 secondes
 - Affiche médiane, P95, variation et absences de réponse, et reconnaît si une coupure vient du routeur ou d'au-delà
 - Test de charge au choix : de combien montent les temps de réponse à pleine réception et plein envoi ?
+- Mesures avancées en option : P99, répartition, taux de réussite, temps entre coupures, pire minute, tendance et récupération après charge. Aussi en CSV ou JSON.
 - Peut aussi mesurer le temps de réponse HTTPS de ton propre serveur. Il suffit d'une adresse qui répond avec le statut 204.
 - Export en CSV et JSON, anonymisé si tu veux
 
@@ -103,7 +104,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 | Vérifier l'adaptateur | Y a-t-il un problème de connexion, de DNS, de taille de paquet ou de câble ? |
 | Coupures | Quand la ligne est-elle tombée, et était-ce le routeur ou le fournisseur ? |
 | Sockets | Quel programme garde quelle connexion ouverte, et dans quel état TCP ? |
-| Pics de charge | Y a-t-il des pics de quelques millisecondes qu'aucun affichage par seconde ne montre ? |
+| Pics de charge | Y a-t-il des pics de quelques millisecondes qu’aucun affichage à la seconde ne montre ? Une mesure fine trouve aussi les pics de latence et les microcoupures possibles. |
 
 ### Diagnostic : test DNS
 

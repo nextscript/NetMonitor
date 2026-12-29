@@ -31,7 +31,7 @@ public:
     struct Outage { qint64 start, end; bool router; }; bool addOutage(const Outage &o); std::vector<Outage> outages(int limit) const; // Millisekunden
     struct Test { qint64 t; double down, up, ping, added; }; bool addTest(const Test &t); std::vector<Test> tests(int limit) const;
     // Stabilitätstest; start ist der Beginn der Sitzung in Millisekunden
-    bool addSession(qint64 start, const QString &id, const QJsonObject &settings); bool addProbes(qint64 start, const std::vector<stab::Row> &rows); std::vector<stab::Row> probes(qint64 start) const;
+    bool addSession(qint64 start, const QString &id, const QJsonObject &settings); bool addProbes(qint64 start, const std::vector<stab::Row> &rows); std::vector<stab::Row> probes(qint64 start) const; bool addSessionInfo(qint64 start, const QJsonObject &o); QJsonObject sessionInfo(qint64 start) const; // Lücken und Phasengrenzen; leer bei Sitzungen aus älteren Versionen
     // Welches Programm sprach an welchem Tag mit welchem Dienst; hours: Bit je Stunde
     struct Contact { QString name, service, org, country; quint32 asn = 0; double down = 0, up = 0; quint32 hours = 0; int days = 0, observed = 0, perDay = 0; qint64 first = 0, last = 0; // days von observed Tagen, an denen das Programm online war; perDay: Stunden an einem dieser Tage
         enum Habit { New, Rare, Regular, Daily }; Habit habit() const; };

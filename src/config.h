@@ -32,13 +32,21 @@ struct ProxyDef { QString name, type = "socks5", host, user, pass; int port = 10
 /** Umleitungsregel; Ziel: "direct", "block" oder Name eines Proxys. */
 struct RouteRule { QString exe, domain, target = "direct"; bool enabled = true; bool matches(const QString &e, const QString &h) const; };
 
+/** Programme, deren Datei fehlt. Erst nach zwei Minuten gelten sie als gelöscht, denn beim Aktualisieren fehlt eine EXE kurz. */
+class GoneList {
+public:
+    static constexpr qint64 Wait = 120000; QSet<QString> due(const QSet<QString> &absent, qint64 now);
+private:
+    QHash<QString, qint64> m_since;
+};
+
 struct Config {
     // Einstellungen
     QString language; // leer = wie Windows
     bool closeToTray = true, startMinimized = true, notifyNew = true, updates = true, contacts = true; double burstLeast = 0; fence::Settings fence;
     QString adapter; QByteArray geometry;
     bool widget = true, widgetPlaced = false; int widgetX = 0, widgetY = 0;
-    bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost; QJsonObject tcpOriginal, stability, dnsTest; // Leitung überwachen; TCP-Werte vor der ersten Änderung
+    bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost; QJsonObject tcpOriginal, stability, dnsTest, shortEvents; // Leitung überwachen; TCP-Werte vor der ersten Änderung
     shape::Settings shape; QMap<QString, shape::Band> bands; // Schlüssel: Programmpfad, klein geschrieben
     bool gaming = false, streaming = false; double reserve = 1e6; QMap<QString, bool> games; // Upload in Byte/s fürs Streamen; games: von Hand festgelegt, ob Spiel oder nicht
     // Firewall
@@ -56,6 +64,8 @@ struct Config {
     static QString key(const QString &path);
     Permission permission(const QString &path, bool inbound) const;
     void setPermission(const QString &path, bool inbound, Permission p);
+
+    QStringList programs() const; int forget(const QSet<QString> &keys); // alle Pfade mit Regel oder Erlaubnis; forget: gibt die Zahl gelöschter Regeln zurück
 
     static QString file();
     void load(const QString &path = file());

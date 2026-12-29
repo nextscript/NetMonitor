@@ -84,6 +84,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Měří více cílů najednou, 1 až 60 minut nebo do zastavení, každých 0,25 až 5 sekund
 - Ukazuje medián, P95, kolísání a vypršení času a pozná, zda je výpadek u routeru, nebo až za ním
 - Volitelný test zátěže: o kolik vzrostou doby odezvy při plném stahování a odesílání?
+- Na přání rozšířené hodnoty: P99, rozložení, úspěšnost, doba mezi výpadky, nejhorší minuta, trend a zotavení po zátěži. Také jako CSV nebo JSON.
 - Umí měřit i dobu odezvy HTTPS vlastního serveru. Stačí adresa, která odpoví stavem 204.
 - Export do CSV a JSON, na přání anonymně
 
@@ -103,7 +104,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 | Kontrola adaptéru | Je něco v nepořádku s připojením, DNS, velikostí paketů nebo kabelem? |
 | Výpadky | Kdy linka vypadla a mohl za to router, nebo poskytovatel? |
 | Sokety | Který program drží které spojení otevřené a v jakém stavu TCP? |
-| Špičky zatížení | Objevují se špičky dlouhé pár milisekund, které žádný sekundový ukazatel neukáže? |
+| Špičky zatížení | Vyskytují se špičky dlouhé pár milisekund, které sekundový ukazatel neukáže? Jemné měření najde i špičky odezvy a možná krátká přerušení. |
 
 ### Diagnostika: test DNS
 

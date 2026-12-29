@@ -99,8 +99,16 @@ QString startTime(quint32 pid)
 }
 
 static HMODULE dnsapi() { static const HMODULE m = LoadLibraryExW(L"dnsapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); return m; }
+QSet<QString> hostsNames(const QByteArray &file)
+{
+    QSet<QString> r; for (QByteArray l : file.split('\n')) {
+        if (const auto c = l.indexOf('#'); c >= 0) l.truncate(c); const auto p = l.simplified().split(' '); if (p.size() < 2) continue; const Ip ip = Ip::parse(QString::fromLatin1(p[0]).section('%', 0, 0)); if (ip.isNull() && p[0] != "0.0.0.0" && p[0] != "::") continue; for (int i = 1; i < p.size(); ++i) r.insert(QString::fromUtf8(p[i]).toLower());
+        QString back; if (p[0].contains(':')) { for (int i = 15; i >= 0; --i) back += QString("%1.%2.").arg(ip.b[size_t(i)] & 15, 0, 16).arg(ip.b[size_t(i)] >> 4, 0, 16); back += "ip6.arpa"; } else { for (int i = 3; i >= 0; --i) back += QString::number(ip.b[size_t(i)]) + '.'; back += "in-addr.arpa"; } r.insert(back); }
+    return r;
+}
 std::vector<DnsEntry> dnsTable()
 {
+    QSet<QString> own; for (const char *n : {"hosts", "hosts.ics"}) if (QFile file(qEnvironmentVariable("SystemRoot") + "\\System32\\drivers\\etc\\" + n); file.open(QIODevice::ReadOnly)) own += hostsNames(file.readAll()); /* hosts.ics schreibt die Internetfreigabe von Windows */ const auto fixed = [&](const QString &name, const QString &type) { return (type == "A" || type == "AAAA" || type == "PTR") && own.contains((name.endsWith('.') ? name.chopped(1) : name).toLower()); };
     struct Entry { Entry *next; PWSTR name; WORD type, len; ULONG flags; }; std::vector<DnsEntry> r; const auto get = reinterpret_cast<BOOL(WINAPI *)(Entry **)>(reinterpret_cast<void *>(GetProcAddress(dnsapi(), "DnsGetCacheDataTable"))); Entry *list = nullptr; if (!get || !get(&list)) return r;
     static const QHash<int, QString> types{{1, "A"}, {2, "NS"}, {5, "CNAME"}, {6, "SOA"}, {12, "PTR"}, {15, "MX"}, {16, "TXT"}, {28, "AAAA"}, {33, "SRV"}, {64, "SVCB"}, {65, "HTTPS"}}; const auto kind = [](int t) { return types.value(t, QString::number(t)); }; QSet<QString> seen;
     for (Entry *e = list; e;) {
@@ -110,7 +118,7 @@ std::vector<DnsEntry> dnsTable()
             if (!any && (st == DNS_INFO_NO_RECORDS || st == DNS_ERROR_RCODE_NAME_ERROR)) if (const QString key = name.toLower() + '|' + kind(e->type); !seen.contains(key)) { seen.insert(key); r.push_back({name, kind(e->type), {}, st == DNS_INFO_NO_RECORDS ? -1 : -2}); } // gemerkter Fehlschlag
             if (rec) DnsRecordListFree(rec, DnsFreeRecordList); }
         Entry *n = e->next; if (e->name) DnsFree(e->name, DnsFreeFlat); DnsFree(e, DnsFreeFlat); e = n; }
-    return r;
+    for (auto &d : r) d.hosts = fixed(d.name, d.type); return r;
 }
 bool flushDns(const QString &name)
 {
@@ -145,6 +153,12 @@ QHash<int, Counters> interfaceCounters()
     QHash<int, Counters> r; MIB_IF_TABLE2 *t = nullptr; if (GetIfTable2(&t) != NO_ERROR) return r;
     for (ULONG i = 0; i < t->NumEntries; ++i) { const auto &e = t->Table[i]; if (!e.InterfaceAndOperStatusFlags.FilterInterface) r[int(e.InterfaceIndex)] = {e.InOctets, e.OutOctets, e.OperStatus == IfOperStatusUp}; }
     FreeMibTable(t); return r;
+}
+bool fileAbsent(const QString &p) { if (GetFileAttributesW(w(p)) != INVALID_FILE_ATTRIBUTES) return false; const DWORD e = GetLastError(); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_NOT_READY || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME; }
+bool fileGone(const QString &path)
+{
+    const QString p = QDir::toNativeSeparators(path); if (p.size() < 4 || !p[0].isLetter() || p[1] != ':' || p[2] != '\\') return false; const QString root = p.left(3); // USB-Sticks und Netzlaufwerke können wiederkommen
+    if (GetDriveTypeW(w(root)) != DRIVE_FIXED || GetFileAttributesW(w(root)) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(w(p)) != INVALID_FILE_ATTRIBUTES) return false; const DWORD e = GetLastError(); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 bool driverRunning(const QString &n)
 {

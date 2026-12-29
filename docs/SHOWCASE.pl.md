@@ -84,6 +84,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Mierzy kilka celów naraz, przez 1 do 60 minut lub do zatrzymania, co 0,25 do 5 sekund
 - Pokazuje medianę, P95, wahania i brak odpowiedzi oraz rozpoznaje, czy awaria jest przy routerze, czy dalej
 - Test obciążenia na życzenie: jak bardzo rosną czasy odpowiedzi przy pełnym pobieraniu i wysyłaniu?
+- Na życzenie rozszerzone pomiary: P99, rozkład, odsetek udanych, czas między przerwami, najgorsza minuta, trend i powrót do normy po obciążeniu. Także jako CSV lub JSON.
 - Może też mierzyć czas odpowiedzi HTTPS własnego serwera. Wystarczy adres odpowiadający statusem 204.
 - Eksport do CSV i JSON, na życzenie zanonimizowany
 
@@ -103,7 +104,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 | Sprawdź kartę | Czy coś jest nie tak z połączeniem, DNS, rozmiarem pakietu lub kablem? |
 | Przerwy | Kiedy nie było łącza i czy zawinił router, czy dostawca? |
 | Gniazda | Który program utrzymuje które połączenie i w jakim stanie TCP? |
-| Skoki obciążenia | Czy są skoki trwające kilka milisekund, których nie widać we wskaźnikach sekundowych? |
+| Skoki obciążenia | Czy są skoki trwające kilka milisekund, których nie pokazuje wskaźnik sekundowy? Pomiar dokładny znajduje też skoki opóźnienia i możliwe krótkie przerwy. |
 
 ### Diagnostyka: test DNS
 

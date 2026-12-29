@@ -71,7 +71,7 @@ private:
 };
 }
 BloatTest::BloatTest(QObject *p) : QObject(p)
-{
+{ s_all.insert(this);
     m_next.setSingleShot(true); connect(&m_next, &QTimer::timeout, this, [this] { enter(Phase(m_phase + 1)); }); connect(&m_tick, &QTimer::timeout, this, &BloatTest::sample);
 }
 void BloatTest::start()

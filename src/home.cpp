@@ -196,7 +196,7 @@ void Home::looked(int adapter) { m_book.looked(networkOf(adapter)); if (!m_save.
 void Home::clearAddresses() { m_book.addresses.clear(); save(); emit changed(); }
 
 // ---- Router
-void Home::setLogin(const QString &user, const QString &pass, const QString &address) { const bool other = m_address != address; m_user = user; m_pass = pass; m_address = address; m_badLogin = false; m_info.login = false; m_info.error.clear(); if (other) { m_services.clear(); m_base.clear(); } if (m_on) refresh(); }
+void Home::setLogin(const QString &user, const QString &pass, const QString &address) { const bool other = m_address != address; m_user = user; m_pass = pass; m_address = address; m_badLogin = m_asking = false; ++m_login; m_info.login = false; m_info.error.clear(); if (other) { m_services.clear(); m_base.clear(); } if (m_on) refresh(); }
 void Home::ask(const QUrl &u, const QByteArray &body, const QString &action, std::function<void(int, const QByteArray &)> done, bool login)
 {
     QNetworkRequest q(u); q.setTransferTimeout(8000); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); q.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual); if (!body.isEmpty()) { q.setHeader(QNetworkRequest::ContentTypeHeader, "text/xml; charset=\"utf-8\""); q.setRawHeader("SOAPAction", '"' + action.toUtf8() + '"'); }
@@ -223,8 +223,8 @@ void Home::refresh()
 }
 void Home::call(const QString &type, const QString &action, bool login, std::function<void(const QHash<QString, QString> &)> done)
 {
-    for (const auto &s : login ? m_services : m_igd) if (s.type.contains(type)) return ask((login ? m_base : m_igdBase).resolved(QUrl(s.control)), soapBody(s.type, action), s.type + '#' + action, [this, login, done](int code, const QByteArray &d) {
-        if (login && code == 401) { m_badLogin = true; m_info.login = false; m_info.error = tr("Anmeldung an der FRITZ!Box abgelehnt. Benutzername und Kennwort prüfen."); emit changed(); return; } done(code == 200 ? soapValues(d) : QHash<QString, QString>{}); }, login);
+    for (const auto &s : login ? m_services : m_igd) if (s.type.contains(type)) return ask((login ? m_base : m_igdBase).resolved(QUrl(s.control)), soapBody(s.type, action), s.type + '#' + action, [this, login, done, id = m_login](int code, const QByteArray &d) {
+        if (login && id != m_login) return; if (login && code == 401) { m_asking = false; m_badLogin = true; m_info.login = false; m_info.error = tr("Anmeldung an der FRITZ!Box abgelehnt. Benutzername und Kennwort prüfen."); emit changed(); return; } done(code == 200 ? soapValues(d) : QHash<QString, QString>{}); }, login);
     done({});
 }
 void Home::askRouter() // ohne Anmeldung, bei jedem Router mit UPnP
@@ -238,8 +238,8 @@ void Home::askRouter() // ohne Anmeldung, bei jedem Router mit UPnP
 }
 void Home::askLogin()
 {
-    if (m_badLogin || m_services.empty()) return;
-    call("DeviceInfo:", "GetInfo", true, [this](const auto &v) {
+    if (m_badLogin || m_asking || m_services.empty()) return; m_asking = true; // immer nur eine Anmeldung zugleich, sonst ginge ein falsches Kennwort doppelt hinaus
+    call("DeviceInfo:", "GetInfo", true, [this](const auto &v) { m_asking = false;
         if (v.isEmpty()) { if (m_info.error.isEmpty()) m_info.error = tr("Die FRITZ!Box gibt keine Auskunft. Darf dieser Benutzer die Einstellungen sehen?"); emit changed(); return; }
         m_info.login = true; m_info.error.clear(); m_info.firmware = v.value("NewSoftwareVersion"); m_info.uptime = v.value("NewUpTime").toLongLong(); if (!v.value("NewModelName").isEmpty()) m_info.model = v["NewModelName"]; emit changed();
         call("Hosts:", "X_AVM-DE_GetHostListPath", true, [this](const auto &w) { const QString p = w.value("NewX_AVM-DE_HostListPath"); if (!p.startsWith('/')) return; ask(m_base.resolved(QUrl(p)), {}, {}, [this](int code, const QByteArray &d) { if (code != 200) return; const auto h = hostList(d); if (!h.empty()) { take(h, "fritz", true); poll(); } }, true); });

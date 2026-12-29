@@ -84,6 +84,7 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 - Mede vários destinos ao mesmo tempo, durante 1 a 60 minutos ou até parares, a cada 0,25 a 5 segundos
 - Mostra mediana, P95, variação e pedidos sem resposta, e reconhece se uma falha está no router ou depois dele
 - Teste de carga opcional: quanto sobem os tempos de resposta com transferência e envio no máximo?
+- Medições avançadas opcionais: P99, distribuição, taxa de sucesso, tempo entre quebras, pior minuto, tendência e recuperação após carga. Também em CSV ou JSON.
 - Também mede o tempo de resposta HTTPS de um servidor teu. Basta um endereço que responda com o estado 204.
 - Exportação em CSV e JSON, anónima se quiseres
 
@@ -103,7 +104,7 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 | Verificar adaptador | Há algo errado com a ligação, o DNS, o tamanho dos pacotes ou o cabo? |
 | Quebras | Quando caiu a linha, e foi o router ou o operador? |
 | Sockets | Que programa mantém que ligação aberta, e em que estado TCP? |
-| Picos de carga | Há picos de poucos milissegundos que nenhuma indicação por segundo mostra? |
+| Picos de carga | Há picos de poucos milissegundos que nenhum indicador por segundo mostra? Uma medição fina encontra também picos de latência e possíveis microquebras. |
 
 ### Diagnóstico: teste de DNS
 

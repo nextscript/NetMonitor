@@ -84,6 +84,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Meet meerdere doelen tegelijk, 1 tot 60 minuten of tot je stopt, elke 0,25 tot 5 seconden
 - Toont mediaan, P95, schommeling en time-outs, en herkent of een storing bij de router of daarachter zit
 - Belastingstest naar keuze: hoe sterk stijgen de reactietijden bij volle download en upload?
+- Desgewenst uitgebreide meetwaarden: P99, verdeling, slagingspercentage, tijd tussen uitval, slechtste minuut, trend en herstel na belasting. Ook als CSV of JSON.
 - Kan ook de HTTPS-reactietijd van een eigen server meten. Een adres dat met status 204 antwoordt is genoeg.
 - Export als CSV en JSON, desgewenst geanonimiseerd
 
@@ -103,7 +104,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 | Adapter controleren | Klopt er iets niet met verbinding, DNS, pakketgrootte of kabel? |
 | Uitval | Wanneer was de lijn weg, en lag het aan de router of de provider? |
 | Sockets | Welk programma houdt welke verbinding open, en in welke TCP-toestand? |
-| Belastingpieken | Zijn er pieken van enkele milliseconden die geen secondeweergave toont? |
+| Belastingpieken | Zijn er pieken van enkele milliseconden die geen secondeweergave laat zien? Een fijne meting vindt ook latentiepieken en mogelijke korte onderbrekingen. |
 
 ### Diagnose: DNS-test
 

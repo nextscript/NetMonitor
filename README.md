@@ -84,6 +84,7 @@ On first start, programs that are online during the first minute count as allowe
 - Measures several targets at once, for 1 to 60 minutes or until you stop it, every 0.25 to 5 seconds
 - Shows median, P95, variation and timeouts, and tells whether an outage lies at the router or beyond it
 - Optional load test: how much do response times rise during a full download and upload?
+- Optional advanced metrics: P99, distribution, success rate, time between outages, worst minute, trend and recovery after load. Also as CSV or JSON.
 - Can also measure the HTTPS response time of your own server. An address that answers with status 204 is enough.
 - Export as CSV and JSON, anonymized if you like
 
@@ -103,7 +104,7 @@ On first start, programs that are online during the first minute count as allowe
 | Check adapter | Is something wrong with the connection, DNS, packet size or cable? |
 | Outages | When was the line down, and was it the router or the provider? |
 | Sockets | Which program keeps which connection open, and in which TCP state? |
-| Load spikes | Are there spikes of a few milliseconds that no per-second display shows? |
+| Load spikes | Are there spikes of a few milliseconds that no per-second display shows? A fine measurement also finds latency spikes and possible brief interruptions. |
 
 ### Diagnostics: DNS test
 

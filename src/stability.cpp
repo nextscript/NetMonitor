@@ -44,20 +44,20 @@ QString stab::statusText(Status s, int code)
 // ---- Einstellungen
 QString Settings::problem() const
 {
-    const auto &t = targets(); if (t.empty()) return method == Https ? QObject::tr("Für HTTPS fehlt die Adresse deines eigenen Prüfendpunkts.") : QObject::tr("Es ist kein Ziel eingetragen."); QStringList seen;
+    if (fine && (method != Icmp || (interval != 50 && interval != 100 && interval != 250) || minutes < 1 || minutes > 15)) return QObject::tr("Diese Einstellungen passen nicht zur Feinmessung."); const auto &t = targets(); if (t.empty()) return method == Https ? QObject::tr("Für HTTPS fehlt die Adresse deines eigenen Prüfendpunkts.") : QObject::tr("Es ist kein Ziel eingetragen."); QStringList seen;
     for (const auto &x : t) {
         if (x.gateway) continue; const QString h = x.host.trimmed().toLower(); if (h.isEmpty()) return QObject::tr("Ein Ziel ist leer."); if (seen.contains(h)) return QObject::tr("Das Ziel %1 ist doppelt eingetragen.").arg(x.host); seen << h;
         if (method == Https) { const QUrl u(x.host.trimmed(), QUrl::StrictMode); if (!u.isValid() || u.host().isEmpty() || (u.scheme() != "https" && !(plainHttp && u.scheme() == "http"))) return QObject::tr("%1 ist keine gültige https-Adresse.").arg(x.host); if (!x.own) return QObject::tr("HTTPS-Tests sind nur für eigene oder freigegebene Ziele möglich."); }
         else if (h.contains('/') || h.contains(' ')) return QObject::tr("%1 ist kein gültiger Hostname.").arg(x.host);
-        if (interval < 1000 && !x.own) return QObject::tr("Intervalle unter einer Sekunde sind nur für eigene oder freigegebene Ziele möglich.");
+        if (interval < 1000 && !x.own && !fine) return QObject::tr("Intervalle unter einer Sekunde sind nur für eigene oder freigegebene Ziele möglich.");
     } return {};
 }
 static QJsonArray list(const std::vector<Target> &v) { QJsonArray a; for (const auto &t : v) a << QJsonObject{{"host", t.host}, {"gateway", t.gateway}, {"own", t.own}}; return a; }
-QJsonObject Settings::json() const { return {{"minutes", minutes}, {"interval", interval}, {"timeout", timeout}, {"method", method == Icmp ? "icmp" : "https"}, {"load", load}, {"limits", QJsonArray{limit[0], limit[1], limit[2]}}, {"icmp", list(icmp)}, {"https", list(https)}}; }
+QJsonObject Settings::json() const { return {{"minutes", minutes}, {"interval", interval}, {"timeout", timeout}, {"method", method == Icmp ? "icmp" : "https"}, {"load", load}, {"after_upload", after}, {"limits", QJsonArray{limit[0], limit[1], limit[2]}}, {"icmp", list(icmp)}, {"https", list(https)}}; }
 Settings Settings::from(const QJsonObject &o)
 {
     Settings s; if (o.isEmpty()) return s; const auto pick = [&](const char *k, int d, std::initializer_list<int> ok) { const int v = o[QLatin1String(k)].toInt(d); return std::find(ok.begin(), ok.end(), v) != ok.end() ? v : d; };
-    s.minutes = pick("minutes", 5, {0, 1, 5, 15, 30, 60}); s.interval = pick("interval", 1000, {250, 500, 1000, 2000, 5000}); s.timeout = std::clamp(o["timeout"].toInt(2000), 1000, 10000); s.method = o["method"].toString() == "https" ? Https : Icmp; s.load = o["load"].toBool(true);
+    s.minutes = pick("minutes", 5, {0, 1, 5, 15, 30, 60}); s.interval = pick("interval", 1000, {250, 500, 1000, 2000, 5000}); s.timeout = std::clamp(o["timeout"].toInt(2000), 1000, 10000); s.method = o["method"].toString() == "https" ? Https : Icmp; s.load = o["load"].toBool(true); s.after = o["after_upload"].toBool();
     const auto l = o["limits"].toArray(); if (l.size() == 3 && l[0].toDouble() > 0 && l[0].toDouble() < l[1].toDouble() && l[1].toDouble() < l[2].toDouble()) for (int i = 0; i < 3; ++i) s.limit[i] = l[i].toDouble();
     const auto read = [](const QJsonArray &a) { std::vector<Target> v; for (const auto &x : a) { if (v.size() == 3) break; const auto t = x.toObject(); v.push_back({t["host"].toString(), t["gateway"].toBool(), t["own"].toBool()}); } return v; };
     if (o.contains("icmp")) s.icmp = read(o["icmp"].toArray()); s.https = read(o["https"].toArray()); return s;
@@ -66,7 +66,7 @@ Settings Settings::from(const QJsonObject &o)
 // ---- Sitzung
 Session::Session(QString i, Settings st, qint64 t) : id(std::move(i)), s(std::move(st)), start(t), m_d(s.targets().size()), m_ext(m_d.size())
 {
-    for (size_t k = 0; k < m_d.size(); ++k) { const auto &x = s.targets()[k]; m_ext[k] = !x.gateway && !isPrivate(s.method == Https ? QUrl(x.host).host() : x.host); }
+    for (auto &d : m_d) d.all = Meter(s.interval, s.limit[0]); for (size_t k = 0; k < m_d.size(); ++k) { const auto &x = s.targets()[k]; m_ext[k] = !x.gateway && !isPrivate(s.method == Https ? QUrl(x.host).host() : x.host); }
 }
 bool Session::external(int i) const { const auto &a = m_d[size_t(i)].addresses; return m_ext[size_t(i)] && (a.empty() || a.back().ip.isEmpty() || !isPrivate(a.back().ip)); }
 QString Session::name(int i, bool anon) const { const auto &t = s.targets()[size_t(i)]; return t.gateway ? QObject::tr("Router") : anon ? QObject::tr("Ziel %1").arg(i + 1) : s.method == Https ? QUrl(t.host).host() : t.host; }
@@ -94,6 +94,7 @@ void Session::settle(int i)
     auto &d = m_d[size_t(i)];
     while (!d.v.empty() && d.next <= d.v.back().seq) {
         const Probe &p = d.v[d.next - d.v.front().seq]; if (p.status == Open) return; ++d.next; unsaved.push_back({i, p});
+        { if (d.parts.empty() || d.parts.back().segment != p.segment) { if (!d.parts.empty()) d.parts.back().m.finish(); d.parts.push_back({p.segment, Meter(s.interval, s.limit[0]), {}}); if (d.parts.size() > 200) d.parts.erase(d.parts.begin()); } auto &part = d.parts.back(); const auto k = p.status == Ok ? Meter::Good : fails(p.status) ? Meter::Fail : p.status == Tls || p.status == Http || p.status == Redirect ? Meter::Wrong : Meter::Skip; for (Meter *m : {&d.all, &part.m}) m->add(p.t, k, p.ms, p.gap, p.phase != None); if (k == Meter::Good) ++part.hist[int(std::lround(p.ms * 100))]; }
         if (p.gap) { d.last = -1; if (d.streak) endStreak(d, d.lastFail + s.interval, true); endSeveral(p.t, true); }
         if (p.status == Ok || fails(p.status) || p.status == Tls || p.status == Http || p.status == Redirect) {
             size_t b = size_t(std::max<qint64>(0, p.t - start) / d.width); while (b >= 4000) { std::vector<Bucket> n((d.old.size() + 1) / 2); for (size_t k = 0; k < d.old.size(); ++k) { auto &x = n[k / 2]; const auto &y = d.old[k]; if (y.ok) { x.min = x.ok ? std::min(x.min, y.min) : y.min; x.max = std::max(x.max, y.max); } x.ok += y.ok; x.bad += y.bad; } d.old = std::move(n); d.width *= 2; b /= 2; }
@@ -122,13 +123,27 @@ void Session::gapEnd(qint64 t) { if (gaps.empty() || gaps.back().to) return; aut
 void Session::segment(int n, const std::vector<Address> &a) { segments = n; for (size_t i = 0; i < m_d.size() && i < a.size(); ++i) { m_d[i].addresses.resize(size_t(n)); m_d[i].addresses.back() = a[i]; } }
 void Session::finish(qint64 t)
 {
-    if (end) return; abortOpen(); if (!gaps.empty() && !gaps.back().to) gaps.back().to = t; for (auto &d : m_d) if (d.streak) endStreak(d, d.lastFail + s.interval, true); endSeveral(t, true); end = t; ++version;
+    if (end) return; abortOpen(); if (!gaps.empty() && !gaps.back().to) gaps.back().to = t; for (auto &d : m_d) { if (d.streak) endStreak(d, d.lastFail + s.interval, true); d.all.finish(); if (!d.parts.empty()) d.parts.back().m.finish(); } endSeveral(t, true); end = t; ++version;
 }
 Metrics Session::metrics(int i) const
 {
     const auto &d = m_d[size_t(i)]; Metrics m = d.m; const quint64 n = m.ok;
-    if (n) { m.mean = d.sum / double(n); const auto at = [&](quint64 rank) { quint64 k = 0; for (const auto &[v, c] : d.hist) if ((k += c) >= rank) return v / 100.; return m.max; }; m.median = n % 2 ? at(n / 2 + 1) : (at(n / 2) + at(n / 2 + 1)) / 2; m.p95 = at((n * 95 + 99) / 100); }
+    if (n) { m.mean = d.sum / double(n); const auto q = quantiles(d.hist); m.median = q.median; m.p95 = q.p95; m.p99 = q.p99; m.p999 = q.p999; }
     if (d.jitN) m.jitter = d.jitSum / double(d.jitN); const quint64 bad = s.method == Icmp ? m.timeouts : m.timeouts + m.other; if (n + bad) m.quota = 100. * double(bad) / double(n + bad); return m;
+}
+std::vector<int> Session::segmentsOf(int i) const { std::vector<int> r; for (const auto &p : m_d[size_t(i)].parts) r.push_back(p.segment); return r; }
+Session::Advanced Session::advanced(int i, int segment) const
+{
+    Advanced a; const auto &d = m_d[size_t(i)]; a.target = i; a.segment = segment; a.limit = s.limit[0]; a.preliminary = !end; const Hist *h = &d.hist; Hist none; if (!segment) a.m = d.all; else { a.m = Meter(s.interval, s.limit[0]); h = &none; for (const auto &p : d.parts) if (p.segment == segment) { a.m = p.m; h = &p.hist; } }
+    a.q = quantiles(*h); for (auto p = d.v.rbegin(); p != d.v.rend() && p->seq >= d.next; ++p) a.open += p->status == Open && (!segment || p->segment == segment); a.why99 = !a.q.n ? NoReply : a.q.p99 < 0 ? Under100 : Known; a.why999 = !a.q.n ? NoReply : a.q.p999 < 0 ? Under1000 : Known; a.whyTry = a.m.tries ? Known : NoTry; a.whyStable = a.m.stable.n ? Known : !a.q.n ? NoReply : NoStable; a.whyWorst = a.m.worst.tries ? Known : NoMinute; for (int k : {0, 1}) a.recovery[k] = recovery(i, k, segment); return a;
+}
+/** Ein Lasttest dauert höchstens 80 Sekunden, seine Messungen liegen deshalb immer vollständig im Puffer. */
+Recovery Session::recovery(int i, bool up, int segment) const
+{
+    Recovery r; if (!loadTest) return r; const auto &v = m_d[size_t(i)].v; const qint64 from = loadEnd[up]; const auto no = [&](Why w) { r.why = w; return r; }; if (up && !s.after) return no(AfterOff); if (!from) return no(end ? Stopped : Waiting); if (!loadOk[up] && (end || loadOk[0] || loadOk[1] || !loadError.isEmpty())) return no(NoLoad);
+    if (s.interval * 3 > Watch) return no(Sparse); int part = 0; std::vector<Reply> x; bool open = false, torn = false; for (const auto &p : v) { if (p.t < from || p.t >= from + Watch || p.phase == Up) continue; if (!part) part = p.segment; torn |= p.gap || p.segment != part; if (p.status == Open) open = true; if (!open && !torn) x.push_back({p.t, p.status == Ok ? p.ms : -1}); } if (!part || (segment && segment != part)) return no(end ? Stopped : Waiting);
+    std::vector<double> idle; for (const auto &p : v) if (p.phase == Idle && p.status == Ok && p.segment == part) idle.push_back(p.ms); if (idle.size() < 5) return no(segments > 1 ? Changed : NoBase); r = recover(median(idle), from, x); if (r.seconds >= 0) { if (!loadOk[up]) r.seconds = -1, r.why = Waiting; return r; } // die Auslastung steht erst am Ende des Tests fest
+    if (torn) return no(Changed); if (open || (!end && qint64(x.size()) * s.interval + s.interval < Watch)) return no(Waiting); if (qint64(x.size()) * s.interval + s.interval < Watch) return no(Stopped); return r;
 }
 const Probe *Session::latest(int i) const { const auto &v = m_d[size_t(i)].v; for (auto p = v.rbegin(); p != v.rend(); ++p) if (p->status != Open) return &*p; return nullptr; }
 qint64 Session::active(qint64 now) const { qint64 t = (end ? end : now) - start; for (const auto &g : gaps) t -= (g.to ? g.to : end ? end : now) - g.from; return std::max<qint64>(0, t); }
@@ -161,16 +176,40 @@ QStringList Session::summary(bool anon) const
         if (!m.ok) { r << (s.method == Icmp ? O::tr("%1 antwortete nicht. Vielleicht ist Ping dort gesperrt; ein HTTPS-Test kann das klären.") : O::tr("%1 lieferte keine gültige Antwort.")).arg(n); continue; }
         QString t = !m.timeouts && !m.other ? O::tr("%1 antwortete durchgehend.").arg(n) : out == 1 ? O::tr("%1: ein möglicher Aussetzer, geschätzte Dauer %2.").arg(n, span(longest)) : out ? O::tr("%1: %2 mögliche Aussetzer, der längste dauerte geschätzt %3.").arg(n).arg(out).arg(span(longest)) : O::tr("%1 antwortete ohne längere Aussetzer.").arg(n);
         if (open) t += ' ' + O::tr("Das Ende wurde nicht beobachtet."); if (lone) { t += ' ' + O::tr("Vereinzelt ohne Antwort: %1.").arg(lone); late = true; } if (s.method == Https && m.other) t += ' ' + O::tr("Fehlerhafte Antworten: %1.").arg(m.other);
-        if (m.ok >= 20) t += ' ' + (m.p95 > m.median * 1.5 + 10 ? O::tr("Die Antwortzeiten schwanken deutlich: Median %1 ms, P95 %2 ms.") : O::tr("Die Antwortzeiten blieben gleichmäßig: Median %1 ms, P95 %2 ms.")).arg(num(m.median), num(m.p95)); gone |= out > 0 && external(i); r << t;
+        if (m.ok >= 20) t += ' ' + (m.p95 > m.median * 1.5 + 10 ? O::tr("Die Antwortzeiten schwanken deutlich: Median %1 ms, P95 %2 ms.") : O::tr("Die Antwortzeiten blieben gleichmäßig: Median %1 ms, P95 %2 ms.")).arg(num(m.median), num(m.p95)); gone |= out > 0 && external(i); if (const auto &w = m_d[size_t(i)].all.worst; w.bad) t += ' ' + O::tr("Schlechteste Minute ab %1: %2 von %3 Anfragen fehlgeschlagen.").arg(QDateTime::fromMSecsSinceEpoch(w.from).toString("HH:mm:ss")).arg(w.bad).arg(w.tries); r << t;
     }
     if (several) r << O::tr("Mehrere externe Ziele waren gleichzeitig nicht erreichbar, während der Router antwortete."); else if (gone && ext < 2) r << O::tr("Für eine Aussage über den gesamten Anschluss fehlt ein zweites externes Messziel."); else if (gone) r << O::tr("Die Aussetzer betrafen nicht alle externen Ziele gleichzeitig.");
     if (late && s.method == Icmp) r << O::tr("Ein einzelner Timeout belegt noch keinen Paketverlust des Anschlusses.");
     for (const auto &h : bloat()) r << (h.down ? O::tr("Möglicher Bufferbloat: Bei ausgelastetem Download stieg der Median zu %1 von %2 auf %3 ms.") : O::tr("Möglicher Bufferbloat: Bei ausgelastetem Upload stieg der Median zu %1 von %2 auf %3 ms.")).arg(name(h.target, anon), num(h.idle), num(h.load));
-    if (loadTest) { for (int i = 0; i < count(); ++i) { const auto f = [&](Phase p) { const double a = added(i, p); return std::isnan(a) ? O::tr("Nicht auswertbar") : (a < 0 ? "−" : "+") + num(std::abs(a)) + " ms"; }; r << O::tr("Lasttest %1: Download %2, Upload %3 gegenüber Leerlauf.").arg(name(i, anon), f(Down), f(Up)); } if (!loadError.isEmpty()) r << loadError; }
+    if (loadTest) { for (int i = 0; i < count(); ++i) { const auto f = [&](Phase p) { const double a = added(i, p); return std::isnan(a) ? O::tr("Nicht auswertbar") : (a < 0 ? "−" : "+") + num(std::abs(a)) + " ms"; }; r << O::tr("Lasttest %1: Download %2, Upload %3 gegenüber Leerlauf.").arg(name(i, anon), f(Down), f(Up)); const auto g = [&](bool up) { const auto x = recovery(i, up); return x.seconds >= 0 ? O::tr("%1 s").arg(QLocale().toString(x.seconds, 'f', 1)) : whyText(x.why); }; if (end) r << O::tr("Erholung %1: nach Download %2, nach Upload %3.").arg(name(i, anon), g(false), g(true)); } if (!loadError.isEmpty()) r << loadError; }
     return r;
 }
 std::vector<Row> Session::rows() const { std::vector<Row> r; for (int i = 0; i < count(); ++i) for (const auto &p : m_d[size_t(i)].v) r.push_back({i, p}); std::stable_sort(r.begin(), r.end(), [](const Row &a, const Row &b) { return a.p.t < b.p.t; }); return r; }
-static const char *phaseId(Phase p) { static const char *n[] = {"", "idle", "download", "recovery", "upload"}; return n[p]; }
+static const char *phaseId(Phase p) { static const char *n[] = {"", "idle", "download", "recovery", "upload", "recovery_upload"}; return n[p]; }
+static QJsonObject advancedJson(const Session::Advanced &a, bool https)
+{
+    const auto &m = a.m; QJsonObject o{{"segment", a.segment ? QJsonValue(a.segment) : QJsonValue()}, {"preliminary", a.preliminary}, {"evaluated_until", m.settled ? QJsonValue(stamp(m.settled)) : QJsonValue()}}; const auto put = [&](const char *k, double v, Why w) { o[QLatin1String(k)] = w == Known ? QJsonValue(cent(v)) : QJsonValue(); if (w != Known) o[QLatin1String(k) + QLatin1String("_reason")] = whyId(w); };
+    o["replies"] = qint64(a.q.n); put("p99_ms", a.q.p99, a.why99); put("p99_9_ms", a.q.p999, a.why999); if (a.why99 == Known) o["p99_at_sample_edge"] = a.q.edge(990); if (a.why999 == Known) o["p99_9_at_sample_edge"] = a.q.edge(999);
+    put("success_percent", m.success(), a.whyTry); o["evaluable_attempts"] = qint64(m.tries); o["excluded_measurements"] = qint64(m.skipped); o["open_measurements"] = qint64(a.open);
+    put("longest_stable_s", double(m.stable.to - m.stable.from) / 1000, a.whyStable); o["stable_limit_ms"] = a.limit; if (m.stable.n) { o["longest_stable_start"] = stamp(m.stable.from); o["longest_stable_end"] = stamp(m.stable.to); o["longest_stable_replies"] = qint64(m.stable.n); }
+    put("mtbf_s", m.mtbf(), m.whyMtbf()); put("mttr_s", m.mttr(), m.whyMttr()); o["outages"] = m.outages; o["outages_not_fully_observed"] = m.lasting(); o["mtbf_intervals"] = m.spaces; o["mttr_outages"] = m.repaired; if (https) o["recovered_with_error_response"] = m.wrongBack;
+    if (a.whyWorst == Known) o["worst_minute"] = QJsonObject{{"start", stamp(m.worst.from)}, {"end", stamp(m.worst.from + Meter::Minute)}, {"attempts", qint64(m.worst.tries)}, {"failed", qint64(m.worst.bad)}, {"p95_ms", value(m.worst.p95)}}; else { o["worst_minute"] = QJsonValue(); o["worst_minute_reason"] = whyId(a.whyWorst); }
+    put("trend_ms_per_minute", m.trend.slope(), m.whyTrend()); if (m.whyTrend() == Known) { o["trend_start"] = stamp(m.trend.from); o["trend_end"] = stamp(m.trend.to); o["trend_minutes"] = m.trend.n; o["trend_r2"] = value(m.trend.r2()); }
+    for (int k : {0, 1}) { const auto &r = a.recovery[k]; const QString n = k ? "recovery_after_upload" : "recovery_after_download"; QJsonObject x{{"seconds", r.seconds >= 0 ? QJsonValue(cent(r.seconds)) : QJsonValue()}, {"base_ms", value(r.base)}, {"limit_ms", value(r.limit)}, {"window_s", r.watched}}; if (r.why != Known) x["reason"] = whyId(r.why); o[n] = x; }
+    QJsonArray h; for (int i = 0; i < Quantiles::Classes; ++i) h << QJsonObject{{"from_ms", Quantiles::Bounds[i]}, {"below_ms", i + 1 < Quantiles::Classes ? QJsonValue(Quantiles::Bounds[i + 1]) : QJsonValue()}, {"count", qint64(a.q.classes[i])}}; o["histogram"] = h; return o;
+}
+QByteArray Session::metricsCsv(bool anon) const
+{
+    const QLocale l; const auto n = [&](double v, Why w = Known) { return w != Known ? QString() : l.toString(v, 'f', 2).remove(l.groupSeparator()); }; const auto cell = [](QString t) { if (!t.isEmpty() && QString("=+-@").contains(t[0])) t.prepend('\''); if (t.contains(';') || t.contains('"')) t = '"' + t.replace('"', "\"\"") + '"'; return t; };
+    QByteArray o = "\xEF\xBB\xBFSitzung;Ziel;Verfahren;Abschnitt;Antworten;Auswertbar;Ausgeschlossen;Erfolgsquote %;P99 ms;P99,9 ms;Stabile Phase s;Stabil bis ms;Ausfälle;Nicht vollständig beobachtet;MTBF s;MTTR s;Schlechteste Minute;Fehler darin;Anfragen darin;P95 darin ms;Trend ms/min;Trend Minuten;Erholung Download s;Erholung Upload s;Hinweise\r\n";
+    for (int i = 0; i < count(); ++i) { std::vector<int> parts{0}; if (const auto p = segmentsOf(i); p.size() > 1) parts.insert(parts.end(), p.begin(), p.end()); for (int g : parts) {
+        const auto a = advanced(i, g); const auto &m = a.m; QStringList why; for (const auto &[k, w] : {std::pair{"p99", a.why99}, {"p99_9", a.why999}, {"mtbf", m.whyMtbf()}, {"mttr", m.whyMttr()}, {"worst_minute", a.whyWorst}, {"trend", m.whyTrend()}, {"recovery_download", a.recovery[0].why}, {"recovery_upload", a.recovery[1].why}}) if (w != Known) why << QString(k) + '=' + whyId(w); const bool worst = a.whyWorst == Known;
+        o += (QStringList{id, cell(anon || s.targets()[size_t(i)].gateway ? name(i, anon) : s.targets()[size_t(i)].host), s.method == Icmp ? "ICMP" : "HTTPS", g ? QString::number(g) : QString("alle"), QString::number(a.q.n), QString::number(m.tries), QString::number(m.skipped), n(m.success(), a.whyTry), n(a.q.p99, a.why99), n(a.q.p999, a.why999), n(double(m.stable.to - m.stable.from) / 1000, a.whyStable), n(a.limit), QString::number(m.outages), QString::number(m.lasting()), n(m.mtbf(), m.whyMtbf()), n(m.mttr(), m.whyMttr()), worst ? stamp(m.worst.from) : QString(), worst ? QString::number(m.worst.bad) : QString(), worst ? QString::number(m.worst.tries) : QString(), worst && m.worst.p95 >= 0 ? n(m.worst.p95) : QString(), n(m.trend.slope(), m.whyTrend()), QString::number(m.whyTrend() == Known ? m.trend.n : 0), a.recovery[0].seconds >= 0 ? n(a.recovery[0].seconds) : QString(), a.recovery[1].seconds >= 0 ? n(a.recovery[1].seconds) : QString(), why.join(' ')}.join(';') + "\r\n").toUtf8(); } } return o;
+}
+QJsonObject Session::info() const
+{
+    static const char *why[] = {"pause", "standby", "network_change", "clock"}; QJsonArray g; for (const auto &x : gaps) g << QJsonObject{{"from", x.from}, {"to", x.to}, {"reason", why[x.reason]}}; return {{"schema_version", 1}, {"end", end}, {"gaps", g}, {"load_test", loadTest}, {"download_end", loadEnd[0] ? QJsonValue(loadEnd[0]) : QJsonValue()}, {"upload_end", loadEnd[1] ? QJsonValue(loadEnd[1]) : QJsonValue()}, {"load_ok", QJsonArray{loadOk[0], loadOk[1]}}};
+}
 QByteArray Session::csv(const std::vector<Row> &rows, bool anon) const
 {
     const QLocale l; const auto n = [&](double v) { return v < 0 ? QString() : l.toString(v, 'f', 2).remove(l.groupSeparator()); }; QByteArray o = "\xEF\xBB\xBFZeitstempel;Sitzung;Abschnitt;Ziel;Verfahren;Sequenz;Status;Antwortzeit ms;Lastphase;Download Mbit/s;Upload Mbit/s;Neue Verbindung\r\n";
@@ -184,7 +223,7 @@ QJsonObject Session::json(const std::vector<Row> &rows, bool anon) const
     for (int i = 0; i < count(); ++i) {
         const auto m = metrics(i); const auto &t = s.targets()[size_t(i)]; QJsonArray a; int k = 0; for (const auto &x : data(i).addresses) { ++k; a << (anon ? QJsonObject{{"segment", k}, {"family", x.family}} : QJsonObject{{"segment", k}, {"address", x.ip}, {"family", x.family}, {"adapter", x.adapter}}); }
         QJsonObject q{{"sent", qint64(m.sent)}, {"ok", qint64(m.ok)}, {"open", qint64(m.open())}, {"timeouts", qint64(m.timeouts)}, {"other_errors", qint64(m.other)}, {"local_errors", qint64(m.local)}, {"missed", qint64(m.missed)}, {"aborted", qint64(m.aborted)}, {"min_ms", value(m.min)}, {"mean_ms", value(m.mean)}, {"max_ms", value(m.max)}, {"median_ms", value(m.median)}, {"p95_ms", value(m.p95)}, {"variation_ms", value(m.jitter)}, {s.method == Icmp ? "timeout_percent" : "error_percent", value(m.quota)}};
-        QJsonObject x{{"id", i}, {"name", name(i, anon)}, {"gateway", t.gateway}, {"addresses", a}, {"metrics", q}}; if (!anon && !t.gateway) x["host"] = t.host; if (loadTest) for (Phase p : {Down, Up}) { const double v = added(i, p); x[p == Down ? "added_download_ms" : "added_upload_ms"] = std::isnan(v) ? QJsonValue() : QJsonValue(cent(v)); } targets << x;
+        QJsonObject x{{"id", i}, {"name", name(i, anon)}, {"gateway", t.gateway}, {"addresses", a}, {"metrics", q}}; { const bool web = s.method == Https; QJsonObject adv = advancedJson(advanced(i), web); adv["schema_version"] = 1; adv["target_id"] = i; const auto parts = segmentsOf(i); QJsonArray l; if (parts.size() > 1) for (int g : parts) l << advancedJson(advanced(i, g), web); adv["segments"] = l; x["advanced_metrics"] = adv; } if (!anon && !t.gateway) x["host"] = t.host; if (loadTest) for (Phase p : {Down, Up}) { const double v = added(i, p); x[p == Down ? "added_download_ms" : "added_upload_ms"] = std::isnan(v) ? QJsonValue() : QJsonValue(cent(v)); } targets << x;
     }
     static const char *types[] = {"timeout", "outage", "several_external", "network_change"}; for (const auto &e : events) ev << QJsonObject{{"type", e.type == Event::Change && e.reason == Standby ? "standby" : types[e.type]}, {"target", e.target < 0 ? QJsonValue() : QJsonValue(e.target)}, {"start", stamp(e.t)}, {"estimated_duration_ms", e.end - e.t}, {"count", e.count}, {"open", e.open}, {"text", eventText(e, anon)}};
     static const char *reasons[] = {"pause", "standby", "network_change"}; for (const auto &g : gaps) gp << QJsonObject{{"start", stamp(g.from)}, {"end", g.to ? QJsonValue(stamp(g.to)) : QJsonValue()}, {"reason", reasons[g.reason]}};
@@ -204,7 +243,7 @@ static QString networkNow() // Adapter, Router und eigene Adresse des Wegs ins I
 }
 static qint64 sleptNow() { ULONGLONG b = 0; QueryUnbiasedInterruptTime(&b); return qint64(GetTickCount64()) - qint64(b / 10000); }
 
-Prober::Prober(QString id, Settings s, qint64 epoch, QElapsedTimer c) : network(networkNow), slept(sleptNow), m_id(std::move(id)), m_s(std::move(s)), m_epoch(epoch), m_clock(c), m_timer(this) { m_timer.setSingleShot(true); m_timer.setTimerType(Qt::PreciseTimer); connect(&m_timer, &QTimer::timeout, this, &Prober::tick); }
+Prober::Prober(QString id, Settings s, qint64 epoch, QElapsedTimer c) : network(networkNow), slept(sleptNow), wall(QDateTime::currentMSecsSinceEpoch), m_id(std::move(id)), m_s(std::move(s)), m_epoch(epoch), m_clock(c), m_timer(this) { m_timer.setSingleShot(true); m_timer.setTimerType(Qt::PreciseTimer); connect(&m_timer, &QTimer::timeout, this, &Prober::tick); }
 Prober::~Prober()
 {
     if (m_h4) IcmpCloseHandle(m_h4); if (m_h6) IcmpCloseHandle(m_h6); m_wait.clear(); for (int i = 0; i < 20 && m_echoes; ++i) SleepEx(10, TRUE); // was dann noch offen ist, behält seinen Speicher bis zum Programmende
@@ -222,18 +261,19 @@ void Prober::look(int i, bool wait)
     if (t.gateway) { const QString g = line::route().gateway; if (g != "0.0.0.0") set(g); return; } if (SOCKADDR_INET d; destination(t.host.trimmed(), d)) { set(t.host.trimmed()); return; }
     if (wait) ++m_pending; const int seg = m_segment; QHostInfo::lookupHost(t.host.trimmed(), this, [this, i, seg, set, wait](const QHostInfo &h) { if (seg != m_segment || !m_running) return; if (wait) --m_pending; const auto l = h.addresses(); QString ip; for (const auto &a : l) if (a.protocol() == QAbstractSocket::IPv4Protocol) { ip = a.toString(); break; } if (ip.isEmpty() && !l.isEmpty()) ip = l.first().toString(); if (!ip.isEmpty()) { set(ip); emit segment(m_id, m_segment, m_a); } });
 }
-void Prober::pause() { if (!m_running || m_paused || m_ended) return; m_paused = true; const qint64 now = m_clock.elapsed(); m_active += now - m_base; emit gap(m_id, true, m_epoch + now, Pause); }
+void Prober::pause() { if (!m_running || m_paused || m_ended) return; m_paused = true; if (m_s.fine) abortAll(); const qint64 now = m_clock.elapsed(); m_active += now - m_base; emit gap(m_id, true, m_epoch + now, Pause); }
 void Prober::resume()
 {
-    if (!m_paused || m_ended) return; m_paused = false; halt = false; const qint64 now = m_clock.elapsed(); m_base = now; std::fill(m_slot.begin(), m_slot.end(), 0); m_gap.assign(m_gap.size(), true); emit gap(m_id, false, m_epoch + now, Pause); tick();
+    if (!m_paused || m_ended) return; m_paused = false; halt = false; const qint64 now = m_clock.elapsed(); m_base = now; std::fill(m_slot.begin(), m_slot.end(), 0); m_gap.assign(m_gap.size(), true); if (m_s.fine) { ++m_segment; m_epoch = wall() - now; } emit gap(m_id, false, m_epoch + now, Pause); tick();
 }
-void Prober::stop() { m_ended = true; tick(); }
+void Prober::stop() { m_ended = true; if (m_s.fine) abortAll(); tick(); }
+void Prober::abortAll() { const auto keys = m_wait.keys(); for (quint64 k : keys) done(k, Aborted, -1); }
 /** Nach Standby oder Netzwechsel: Offenes gilt als abgebrochen, der Zeitplan beginnt neu. */
 void Prober::restart(Reason r)
 {
-    const auto keys = m_wait.keys(); for (quint64 k : keys) done(k, Aborted, -1); const qint64 now = m_clock.elapsed();
+    abortAll(); const qint64 now = m_clock.elapsed();
     if (m_net) m_net->clearConnectionCache(); ++m_segment;
-    if (!m_paused) { qint64 last = m_base; for (size_t i = 0; i < m_slot.size(); ++i) if (m_slot[i]) last = std::max(last, m_base + (m_slot[i] - 1) * m_s.interval); last = r == Standby ? std::min(now, last) : now; m_active += last - m_base; m_base = now; std::fill(m_slot.begin(), m_slot.end(), 0); m_gap.assign(m_gap.size(), true); emit gap(m_id, true, m_epoch + last, r); emit gap(m_id, false, m_epoch + now, r); }
+    if (!m_paused) { qint64 last = m_base; for (size_t i = 0; i < m_slot.size(); ++i) if (m_slot[i]) last = std::max(last, m_base + (m_slot[i] - 1) * m_s.interval); last = r == Standby ? std::min(now, last) : now; m_active += last - m_base; m_base = now; std::fill(m_slot.begin(), m_slot.end(), 0); m_gap.assign(m_gap.size(), true); emit gap(m_id, true, m_epoch + last, r); if (m_s.fine) m_epoch = wall() - now; /* neuer Bezug zur Unix-Zeit */ emit gap(m_id, false, m_epoch + now, r); }
     resolve();
 }
 void Prober::tick()
@@ -241,7 +281,8 @@ void Prober::tick()
     if (!m_running) return; qint64 now = m_clock.elapsed();
     if (!m_ended) {
         if (const qint64 z = slept(); z - m_slept > 1000) { m_slept = z; m_netNow = network(); restart(Standby); m_lookAt = now + 1000; }
-        else if (now >= m_lookAt) { m_lookAt = now + 1000; m_slept = z; if (const QString n = network(); n != m_netNow) { m_netNow = n; restart(NetChange); } else if (now / 1000 % 10 == 0) for (int i = 0; i < int(m_a.size()); ++i) if (m_s.method == Icmp && m_a[size_t(i)].ip.isEmpty()) look(i); }
+        else if (m_s.fine && !m_paused && std::abs(wall() - m_epoch - now) > 500) restart(Clock);
+        else if (now >= m_lookAt) { m_lookAt = now + (m_s.fine ? 250 : 1000); m_slept = z; if (const QString n = network(); n != m_netNow) { m_netNow = n; restart(NetChange); } else if (now / 1000 % 10 == 0) for (int i = 0; i < int(m_a.size()); ++i) if (m_s.method == Icmp && m_a[size_t(i)].ip.isEmpty()) look(i); }
     }
     for (const auto &k : m_wait.keys()) if (const auto w = m_wait.value(k); w.deadline <= now) { if (w.reply) { w.reply->disconnect(this); w.reply->abort(); w.reply->deleteLater(); } done(k, Timeout, -1); }
     if (m_pending > 0 && !m_ended && now < m_lookUntil) { m_base = now; m_timer.start(20); return; } // Namen erst auflösen, sonst zählt der Anfang als DNS-Fehler
@@ -250,14 +291,14 @@ void Prober::tick()
         auto &slot = m_slot[size_t(i)]; const auto due = [&] { return m_base + slot * m_s.interval; };
         while (!halt && due() + m_s.interval <= now) { Probe p; p.t = m_epoch + due(); p.seq = ++m_seq[size_t(i)]; p.segment = m_segment; p.status = Missed; p.gap = m_gap[size_t(i)]; m_gap[size_t(i)] = false; ++slot; emit sent(m_id, i, p); } // verpasst: markieren, nicht nachholen
         if (limit && m_active + slot * m_s.interval >= limit) { m_ended = true; break; }
-        if (due() <= now && !halt) { send(i, due()); ++slot; } next = std::min(next, due());
+        if (due() <= now && !halt) { if (m_s.fine && std::count_if(m_wait.cbegin(), m_wait.cend(), [i](const Wait &w) { return w.target == i; }) >= (m_s.timeout + m_s.interval - 1) / m_s.interval + 2) { Probe p; p.t = m_epoch + due(); p.seq = ++m_seq[size_t(i)]; p.segment = m_segment; p.status = Missed; emit sent(m_id, i, p); } else send(i, due()); ++slot; } /* zu viele offene Anfragen: Termin auslassen */ next = std::min(next, due());
     }
     if (m_ended && m_wait.isEmpty() && !m_echoes) { m_running = false; emit drained(m_id); return; }
     for (const auto &w : m_wait) next = std::min(next, w.deadline); m_timer.start(int(std::max<qint64>(m_ended ? 20 : 0, next - m_clock.elapsed())));
 }
 void Prober::send(int i, qint64 due)
 {
-    const auto &a = m_a[size_t(i)]; Probe p; p.t = m_epoch + due; p.seq = ++m_seq[size_t(i)]; p.segment = m_segment; p.gap = m_gap[size_t(i)]; m_gap[size_t(i)] = false; const quint64 key = quint64(i) << 32 | p.seq; emit sent(m_id, i, p); m_wait[key] = {i, p.seq, m_clock.elapsed() + m_s.timeout};
+    const auto &a = m_a[size_t(i)]; Probe p; p.t = m_epoch + due; p.at = m_epoch + m_clock.elapsed(); p.seq = ++m_seq[size_t(i)]; p.segment = m_segment; p.gap = m_gap[size_t(i)]; m_gap[size_t(i)] = false; const quint64 key = quint64(i) << 32 | p.seq; emit sent(m_id, i, p); m_wait[key] = {i, p.seq, m_clock.elapsed() + m_s.timeout};
     if (m_s.method == Https) fetch(key, i); else if (a.ip.isEmpty()) done(key, m_s.targets()[size_t(i)].gateway ? Local : Dns, -1); else echo(key, i);
 }
 void Prober::done(quint64 key, Status s, double ms, int code, bool first)
@@ -267,15 +308,15 @@ void Prober::done(quint64 key, Status s, double ms, int code, bool first)
 void Prober::echo(quint64 key, int i)
 {
     auto *e = new Echo{this, key, {}, false, QByteArray(32, 'n'), {}}; SOCKADDR_INET d; destination(m_a[size_t(i)].ip, d); e->v6 = d.si_family == AF_INET6; void *&h = e->v6 ? m_h6 : m_h4; if (!h) h = e->v6 ? Icmp6CreateFile() : IcmpCreateFile(); if (h == INVALID_HANDLE_VALUE) { h = nullptr; delete e; done(key, Local, -1, int(GetLastError())); return; }
-    IP_OPTION_INFORMATION o{}; o.Ttl = 128; e->reply.resize(int(std::max(sizeof(ICMP_ECHO_REPLY), sizeof(ICMPV6_ECHO_REPLY))) + 32 + 64); const auto apc = reinterpret_cast<FARPROC>(&Echo::hit); QueryPerformanceCounter(&e->sent); DWORD n;
-    if (e->v6) { SOCKADDR_IN6 src{}; src.sin6_family = AF_INET6; n = Icmp6SendEcho2(h, nullptr, apc, e, &src, &d.Ipv6, e->data.data(), 32, &o, e->reply.data(), DWORD(e->reply.size()), DWORD(m_s.timeout)); }
-    else n = IcmpSendEcho2(h, nullptr, apc, e, d.Ipv4.sin_addr.S_un.S_addr, e->data.data(), 32, &o, e->reply.data(), DWORD(e->reply.size()), DWORD(m_s.timeout));
+    IP_OPTION_INFORMATION o{}; o.Ttl = 128; e->reply.resize(int(std::max(sizeof(ICMP_ECHO_REPLY), sizeof(ICMPV6_ECHO_REPLY))) + 32 + 64); const auto apc = reinterpret_cast<FARPROC>(&Echo::hit); const DWORD wait = DWORD(m_s.timeout + (m_s.fine ? 500 : 0)); /* so fallen verspätete Antworten noch auf */ QueryPerformanceCounter(&e->sent); DWORD n;
+    if (e->v6) { SOCKADDR_IN6 src{}; src.sin6_family = AF_INET6; n = Icmp6SendEcho2(h, nullptr, apc, e, &src, &d.Ipv6, e->data.data(), 32, &o, e->reply.data(), DWORD(e->reply.size()), wait); }
+    else n = IcmpSendEcho2(h, nullptr, apc, e, d.Ipv4.sin_addr.S_un.S_addr, e->data.data(), 32, &o, e->reply.data(), DWORD(e->reply.size()), wait);
     const DWORD err = GetLastError(); if (n || err == ERROR_IO_PENDING) { ++m_echoes; return; } delete e; done(key, Local, -1, int(err));
 }
 void Prober::arrived(Echo *e)
 {
     --m_echoes; const DWORD n = e->v6 ? Icmp6ParseReplies(e->reply.data(), DWORD(e->reply.size())) : IcmpParseReplies(e->reply.data(), DWORD(e->reply.size())); const DWORD st = !n ? GetLastError() : e->v6 ? reinterpret_cast<ICMPV6_ECHO_REPLY *>(e->reply.data())->Status : reinterpret_cast<ICMP_ECHO_REPLY *>(e->reply.data())->Status;
-    const bool lost = st == IP_REQ_TIMED_OUT || (st == IP_SUCCESS && (!n || e->ms > m_s.timeout)), away = (st >= IP_DEST_NET_UNREACHABLE && st <= IP_DEST_PORT_UNREACHABLE) || st == IP_TTL_EXPIRED_TRANSIT; done(e->key, lost ? Timeout : st == IP_SUCCESS ? Ok : away ? Unreachable : Local, lost || st != IP_SUCCESS ? -1 : e->ms, st == IP_SUCCESS ? 0 : int(st)); delete e;
+    const bool lost = st == IP_REQ_TIMED_OUT || (st == IP_SUCCESS && (!n || e->ms > m_s.timeout)), away = (st >= IP_DEST_NET_UNREACHABLE && st <= IP_DEST_PORT_UNREACHABLE) || st == IP_TTL_EXPIRED_TRANSIT; const bool late = m_s.fine && !m_ended && n && st == IP_SUCCESS && (lost || !m_wait.contains(e->key)); done(e->key, lost ? Timeout : st == IP_SUCCESS ? Ok : away ? Unreachable : Local, lost || st != IP_SUCCESS ? -1 : e->ms, st == IP_SUCCESS ? 0 : int(st)); if (late) emit result(m_id, int(e->key >> 32), quint32(e->key), Ok, e->ms, 0, false); delete e;
 }
 void Prober::fetch(quint64 key, int i)
 {
@@ -289,9 +330,11 @@ void Prober::fetch(quint64 key, int i)
 }
 
 // ---- Ablauf
-Stability::Stability(History *h, QObject *p) : QObject(p), m_history(h) { qRegisterMetaType<stab::Probe>(); qRegisterMetaType<std::vector<stab::Address>>(); m_flush.setInterval(10000); connect(&m_flush, &QTimer::timeout, this, &Stability::flush); }
+Stability::Stability(History *h, QObject *p) : QObject(p), m_history(h) { qRegisterMetaType<stab::Probe>(); qRegisterMetaType<std::vector<stab::Address>>(); m_flush.setInterval(10000); m_after.setSingleShot(true); connect(&m_after, &QTimer::timeout, this, &Stability::stop); connect(&m_flush, &QTimer::timeout, this, &Stability::flush); }
 Stability::~Stability() { shutdown(); }
 void Stability::set(State s) { if (m_state == s) return; m_state = s; emit stateChanged(); }
+/** Die Abschnitte des Lasttests haben eigene Nummern. */
+void Stability::setPhase(int p) { switch (p) { case BloatTest::Idle: m_phase = Idle; break; case BloatTest::Down: m_phase = Down; break; case BloatTest::Rest: m_phase = Rest; m_session->loadEnd[0] = now(); break; case BloatTest::Up: m_phase = Up; break; default: m_phase = None; } m_phaseClock.start(); emit stateChanged(); }
 void Stability::dropWorker() { if (!m_thread) return; m_prober->halt = true; m_prober->disconnect(this); m_thread->quit(); m_thread->wait(); delete m_thread; m_thread = nullptr; m_prober = nullptr; }
 bool Stability::start(const Settings &s, bool loadTest)
 {
@@ -306,24 +349,24 @@ bool Stability::start(const Settings &s, bool loadTest)
     connect(m_prober, &Prober::drained, this, [=, this](const QString &id) { if (mine(id)) close(); });
     if (loadTest) {
         m_load = std::make_unique<BloatTest>(); m_load->secIdle = m_load->secLoad = 20; m_load->secRest = 10; m_load->ownPing = false; if (prepareLoad) prepareLoad(m_load.get());
-        connect(m_load.get(), &BloatTest::phaseChanged, this, [this](int p) { m_phase = p == BloatTest::Done ? None : p; m_phaseClock.start(); emit stateChanged(); });
-        connect(m_load.get(), &BloatTest::finished, this, [this](const QString &e) { if (!m_session) return; const auto &r = m_load->result(); m_session->loadRate[0] = r.downRate; m_session->loadRate[1] = r.upRate; m_session->loadError = e; for (int i = 0; i < 2; ++i) { const double v = m_session->loadRate[i]; m_session->loadOk[i] = v >= 125000 && v >= capacity[i] * .25; } stop(); }); // unter einem Viertel des bekannten Tempos war die Leitung nicht ausgelastet
+        connect(m_load.get(), &BloatTest::phaseChanged, this, [this](int p) { if (m_session && !m_session->end && p != BloatTest::Done) setPhase(p); });
+        connect(m_load.get(), &BloatTest::finished, this, [this](const QString &e) { if (!m_session) return; const auto &r = m_load->result(); m_session->loadRate[0] = r.downRate; m_session->loadRate[1] = r.upRate; m_session->loadError = e; for (int i = 0; i < 2; ++i) { const double v = m_session->loadRate[i]; m_session->loadOk[i] = v >= 125000 && v >= capacity[i] * .25; } if (m_phase == Up) { m_session->loadEnd[1] = now(); if (m_state == Running && m_session->s.after && e.isEmpty() && m_session->loadOk[1]) { m_phase = After; m_phaseClock.start(); m_after.start(int(Session::Watch)); emit stateChanged(); return; } } stop(); }); // unter einem Viertel des bekannten Tempos war die Leitung nicht ausgelastet
     }
     if (m_history && m_history->ok()) { if (!m_history->addSession(m_epoch, m_session->id, use.json())) { m_storage = m_history->error(); emit storageFailed(m_storage); } } else m_storage = tr("Der lokale Speicher ist nicht verfügbar.");
     m_flush.start(); m_state = Running; m_thread->start(QThread::TimeCriticalPriority); QMetaObject::invokeMethod(m_prober, &Prober::begin); if (m_load) m_load->start(); emit stateChanged(); return true;
 }
 void Stability::pause() { if (m_state != Running || m_load) return; m_prober->halt = true; QMetaObject::invokeMethod(m_prober, &Prober::pause); set(Paused); }
 void Stability::resume() { if (m_state != Paused) return; QMetaObject::invokeMethod(m_prober, &Prober::resume); set(Running); }
-void Stability::stop() { if (m_state != Running && m_state != Paused) return; m_prober->halt = true; if (m_load) m_load->cancel(); m_phase = None; QMetaObject::invokeMethod(m_prober, &Prober::stop); set(Finishing); }
-void Stability::close() { m_session->finish(now()); m_flush.stop(); flush(); if (m_load) m_load.release()->deleteLater(); dropWorker(); set(Done); }
+void Stability::stop() { if (m_state != Running && m_state != Paused) return; m_after.stop(); m_prober->halt = true; if (m_load) m_load->cancel(); m_phase = None; QMetaObject::invokeMethod(m_prober, &Prober::stop); set(Finishing); }
+void Stability::close() { m_after.stop(); m_session->finish(now()); m_flush.stop(); flush(); if (m_history) m_history->addSessionInfo(m_epoch, m_session->info()); if (m_load) m_load.release()->deleteLater(); dropWorker(); set(Done); }
 void Stability::reset() { if (busy()) return; m_session.reset(); m_storage.clear(); set(Off); }
-void Stability::shutdown() { m_flush.stop(); if (m_load) { m_load->cancel(); m_load->disconnect(this); m_load.reset(); } dropWorker(); if (m_session && busy()) { m_session->finish(now()); flush(); m_state = Done; } }
+void Stability::shutdown() { m_flush.stop(); m_after.stop(); if (m_load) { m_load->cancel(); m_load->disconnect(this); m_load.reset(); } dropWorker(); if (m_session && busy()) { m_session->finish(now()); flush(); if (m_history) m_history->addSessionInfo(m_epoch, m_session->info()); m_state = Done; } }
 void Stability::flush()
 {
     if (!m_session || m_session->unsaved.empty()) return; auto &u = m_session->unsaved; if (m_history && m_history->addProbes(m_epoch, u)) { u.clear(); if (!m_storage.isEmpty()) { m_storage.clear(); emit stateChanged(); } return; }
     const bool fresh = m_storage.isEmpty(); m_storage = m_history && m_history->ok() ? m_history->error() : tr("Der lokale Speicher ist nicht verfügbar."); if (fresh) emit storageFailed(m_storage); if (u.size() > Session::Keep * 3) u.erase(u.begin(), u.begin() + long(u.size() - Session::Keep * 3)); // nicht unbegrenzt sammeln
 }
-qint64 Stability::phaseLeft() const { const int s = m_phase == Idle || m_phase == Down || m_phase == Up ? 20 : m_phase == Rest ? 10 : 0; return m_load ? std::max<qint64>(0, s * 1000 - m_phaseClock.elapsed()) : 0; }
+qint64 Stability::phaseLeft() const { const int s = m_phase == Idle || m_phase == Down || m_phase == Up ? 20 : m_phase == Rest || m_phase == After ? 10 : 0; return m_load ? std::max<qint64>(0, s * 1000 - m_phaseClock.elapsed()) : 0; }
 /** Für den Export: ältere Teile langer Sitzungen kommen aus dem Speicher. */
 std::vector<Row> Stability::rows(bool *complete) const
 {

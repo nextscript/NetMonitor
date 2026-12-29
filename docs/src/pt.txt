@@ -57,6 +57,7 @@ Tempos de resposta do router e da Internet comparados, aqui com valores de exemp
 Mede vários destinos ao mesmo tempo, durante 1 a 60 minutos ou até parares, a cada 0,25 a 5 segundos
 Mostra mediana, P95, variação e pedidos sem resposta, e reconhece se uma falha está no router ou depois dele
 Teste de carga opcional: quanto sobem os tempos de resposta com transferência e envio no máximo?
+Medições avançadas opcionais: P99, distribuição, taxa de sucesso, tempo entre quebras, pior minuto, tendência e recuperação após carga. Também em CSV ou JSON.
 Também mede o tempo de resposta HTTPS de um servidor teu. Basta um endereço que responda com o estado 204.
 Exportação em CSV e JSON, anónima se quiseres
 Diagnóstico: encontrar a falha
@@ -83,7 +84,7 @@ Quando caiu a linha, e foi o router ou o operador?
 Sockets
 Que programa mantém que ligação aberta, e em que estado TCP?
 Picos de carga
-Há picos de poucos milissegundos que nenhuma indicação por segundo mostra?
+Há picos de poucos milissegundos que nenhum indicador por segundo mostra? Uma medição fina encontra também picos de latência e possíveis microquebras.
 Diagnóstico: teste de DNS
 Teste de DNS com os resolvedores observados e a verificação DNSSEC
 O teste de DNS, aqui com valores de exemplo.

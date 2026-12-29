@@ -3,9 +3,11 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QThread>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <algorithm>
 #include <atomic>
 #include <deque>
 #include <functional>
@@ -59,7 +61,7 @@ public:
         /** Deutliche Spitzen, die es ohne Last nicht gab. Ändert die Note nicht. */
         bool spikes(bool upload) const { const double m = upload ? up : down, p = upload ? up95 : down95; return p > m * 1.5 + 10 && p > idle95 * 1.5 + 10; } };
     explicit BloatTest(QObject *p = nullptr);
-    ~BloatTest() override { cancel(); }
+    ~BloatTest() override { cancel(); s_all.remove(this); } static bool anyRunning() { return std::any_of(s_all.cbegin(), s_all.cend(), [](const BloatTest *b) { return b->m_phase != Off && b->m_phase != Done; }); }
     // Die Verbindungen verteilen sich auf alle Server; lehnt einer ab oder schweigt er, wechselt nur diese Verbindung zum nächsten.
     // Hetzner erlaubt zwei Verbindungen je Standort. Cloudflare sperrt große Downloads nach wenigen Tests für etwa eine Stunde, Uploads nicht.
     QStringList downServers{"https://fsn1-speed.hetzner.com/10GB.bin", "https://nbg1-speed.hetzner.com/10GB.bin", "https://hel1-speed.hetzner.com/10GB.bin", "https://speed.fs-it.systems/backend/garbage.php?ckSize=1000", "https://fra.speedtest.clouvider.net/backend/garbage.php?ckSize=1000"};
@@ -74,6 +76,7 @@ signals:
     void speed(double bytesPerSecond);
     void finished(const QString &error);
 private:
+    static inline QSet<BloatTest *> s_all;
     void enter(Phase p); void open(int server); void sample(); void stopLoad(); void end(const QString &err);
     QNetworkAccessManager *m_net = nullptr; std::unique_ptr<Pinger> m_ping; QTimer m_next, m_tick; QElapsedTimer m_clock; Phase m_phase = Off; Result m_r;
     std::vector<double> m_ms[6], m_rate; quint64 m_bytes = 0, m_last = 0; int m_lost = 0, m_sent = 0, m_errors = 0; QString m_error; QList<QPointer<QObject>> m_replies;

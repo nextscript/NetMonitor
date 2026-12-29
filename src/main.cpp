@@ -1,5 +1,7 @@
 #include "mainwindow.h"
+#include "stabilitypage.h"
 #include "lang.h"
+#include <QScrollBar>
 #include <QStandardPaths>
 #include <QDir>
 #include <QApplication>
@@ -18,12 +20,15 @@ int main(int argc, char **argv)
 #else
     app.setApplicationName("NetMonitor");
 #endif
-    QCommandLineParser args; QCommandLineOption autostart("autostart"), shot("shot", {}, "prefix"), language("lang", {}, "id"), show("showcase", {}, "folder"); args.addOptions({autostart, shot, language, show}); args.process(app);
+    QCommandLineParser args; QCommandLineOption autostart("autostart"), shot("shot", {}, "prefix"), language("lang", {}, "id"), show("showcase", {}, "folder"), focus("focus", {}, "WxH"); args.addOptions({autostart, shot, language, show, focus}); args.process(app);
 
 #ifdef NM_DEV
     if (args.isSet(show)) { // Bilder für docs/img: nur Beispieldaten, unsichtbare Fenster, eigene Einstellungen
         struct Hide : QObject { bool eventFilter(QObject *o, QEvent *e) override { if (e->type() == QEvent::Polish) if (auto *x = qobject_cast<QWidget *>(o); x && x->isWindow()) x->setAttribute(Qt::WA_DontShowOnScreen); return false; } } hide; app.installEventFilter(&hide);
         QStandardPaths::setTestModeEnabled(true); const QString dir = args.value(show) + '/'; QDir().mkpath(dir); Engine engine; engine.cfg.ask = false; engine.cfg.learned = true; lang::install(args.value(language), lang::folder()); MainWindow w(&engine); w.resize(1440, 900); w.show(); engine.demo(app.applicationDirPath() + "/data"); int at = 0;
+        if (args.isSet(focus)) { // nur Stabilitätstest, Lastspitzen und DNS-Cache in einer bestimmten Fenstergröße
+            const auto wh = args.value(focus).split('x'); w.resize(wh[0].toInt(), wh.value(1).toInt()); const auto grab = [&w, dir](const QString &n) { w.grab().save(dir + n + ".png"); }; const auto scroll = [&w](bool end) { for (auto *b : w.findChildren<QScrollBar *>()) if (b->isVisible() && b->orientation() == Qt::Vertical && b->maximum() > 0) b->setValue(end ? b->maximum() : 0); }; int t = 4500; const auto step = [&](int wait, std::function<void()> go) { QTimer::singleShot(t, Qt::PreciseTimer, &w, go); t += wait; };
+            step(1500, [&] { for (auto *x : w.findChildren<StabilityPage *>()) x->setProperty("more", true); w.linePage()->demo(); w.showPage(4); w.linePage()->showTab(5); }); step(300, [=] { grab("a"); scroll(true); }); step(300, [=] { grab("b"); }); step(1500, [&] { w.diagPage()->demo(false); w.showPage(5); w.diagPage()->showTab(7); }); step(100, [=] { grab("c"); scroll(true); }); step(300, [=] { grab("d"); }); for (int i : {8, 9}) { step(900, [&w, i] { w.diagPage()->showTab(i); }); step(100, [=] { grab(QString("t%1").arg(i)); }); } QTimer::singleShot(t + 100, &app, [&] { w.prepareQuit(); std::_Exit(0); }); return app.exec(); }
         const auto page = [&](int wait, const QString &name, std::function<void()> go, int height) { QTimer::singleShot(at, Qt::PreciseTimer, &w, go); at += wait; QTimer::singleShot(at, Qt::PreciseTimer, &w, [&w, dir, name, height] { w.grab(QRect(0, 57, w.width(), height)).save(dir + name); }); at += 60; };
         QTimer::singleShot(4500, &w, [&] { w.findChild<NetView *>()->grab().save(dir + "netz.png"); for (auto *t : app.topLevelWidgets()) if (qobject_cast<TrafficWidget *>(t)) t->grab().save(dir + "widget.png"); emit engine.permissionWanted({"C:\\Windows\\System32\\curl.exe", false, "140.82.121.4", 443}); }); QTimer::singleShot(5000, &w, [&] { for (auto *t : app.topLevelWidgets()) if (qobject_cast<QDialog *>(t)) { t->grab().save(dir + "nachfrage.png"); t->close(); } });
         at = 5200; page(1300, "leitung.png", [&] { w.linePage()->demo(); w.showPage(4); w.linePage()->showTab(0); }, 560); QTimer::singleShot(at, Qt::PreciseTimer, &w, [&] { w.linePage()->showTab(4); }); at += 2200; QTimer::singleShot(at, Qt::PreciseTimer, &w, [&] { w.linePage()->findChild<QWidget *>("shapeView")->parentWidget()->grab().save(dir + "bandbreite.png"); }); at += 60;

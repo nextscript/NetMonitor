@@ -12,6 +12,7 @@
 #include "modes.h"
 #include "home.h"
 #include "burst.h"
+#include "shortevents.h"
 #include <QTimer>
 
 /** Verbindet Aufzeichnung, Firewall und Umleitung; die Oberfläche spricht nur hiermit. */
@@ -52,7 +53,7 @@ public:
     const Quota &quota() const { return m_quota; } void setLimit(const QString &name, const DataLimit &l); void liftLimit(const QString &name);
     void setFence(const fence::Settings &s); const fence::Guard &fence() const { return m_fence; } QString dataDir() const { return m_dataDir; }
     struct Blocked { qint64 at = 0; QString path, ip, host, country, org; bool inbound = false; int count = 1; }; const std::deque<Blocked> &blocked() const { return m_blocked; } // neueste zuerst
-    burst::Detector bursts; const std::deque<burst::Event> &burstLog() const { return m_bursts; } void clearBursts() { m_bursts.clear(); } void applyBurstLimit(); double lineSpeed(bool up) const; // Byte/s aus dem letzten Speedtest, 0 unbekannt
+    burst::Detector bursts; brief::Log shorts; brief::Traffic traffic; FineProbe fine{shorts}; void collectBursts(qint64 now); QString otherTest() const; /* aktiver Test, neben dem keine Feinmessung laufen soll */ void applyBurstLimit(); double lineSpeed(bool up) const; // Byte/s aus dem letzten Speedtest, 0 unbekannt
     static QString backupDir(); void restoreRules(const QJsonObject &firewall, bool add);
     const LineStats &lineStats(bool gateway) const { return m_line[gateway ? 0 : 1]; }
     GeoInfo geoOf(const Ip &ip) { return m_geo.find(ip); }
@@ -99,8 +100,8 @@ signals:
     void proxyTested(const QString &name, bool ok, const QString &text);
 private:
     void applyRules(); std::vector<FwRule> activeRules() const { auto r = cfg.rules; r.insert(r.end(), m_quotaRules.begin(), m_quotaRules.end()); return r; } void checkLimits(qint64 now); bool limitRules(qint64 sec);
-    fence::Guard m_fence; QString m_dataDir; mutable std::deque<Blocked> m_blocked; void noteBlocked(const QString &path, const QString &ip, const QString &host, bool inbound) const; std::deque<burst::Event> m_bursts; QHash<QString, History::Contact> m_contacts;
-    Quota m_quota; std::vector<FwRule> m_quotaRules; QTimer m_backup;
+    fence::Guard m_fence; QString m_dataDir; mutable std::deque<Blocked> m_blocked; void noteBlocked(const QString &path, const QString &ip, const QString &host, bool inbound) const; QHash<QString, History::Contact> m_contacts;
+    Quota m_quota; std::vector<FwRule> m_quotaRules; QTimer m_backup; quint64 m_lost = 0;
     void wantPermission(Firewall::Drop d) const;
     bool mayConnect(const QString &path) const;
     void drain();
@@ -117,5 +118,5 @@ private:
     std::unique_ptr<Pinger> m_ping[2]; LineStats m_line[2]; diag::OutageDetector m_outage; shape::Driver m_shaper; shape::Driver::State m_shapeState; QString m_shapeError; QStringList m_shapeKeys; QHash<QString, int> m_shapeIds; QHash<quint32, std::pair<int, qint64>> m_shapePorts; QString m_gateway; struct Seen { quint64 down, up; }; QHash<quint64, Seen> m_seen; QHash<QString, History::Program> m_use; double m_minDown = 0, m_minUp = 0; qint64 m_minute = 0;
     Geo m_geo; FlowTable m_table; Capture m_capture; Firewall m_fw; Router m_router;
     std::vector<Adapter> m_adapters; QString m_adapter; bool m_panic = false, m_learning = false, m_running = false;
-    QTimer m_drain, m_poll, m_tick; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer; QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
+    QTimer m_drain, m_poll, m_tick; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
 };

@@ -2,6 +2,8 @@
 #include "flows.h"
 #include <array>
 #include <deque>
+#include <functional>
+#include <memory>
 
 /** Sehr kurze Lastspitzen: Verkehr je Millisekunde statt je Sekunde. */
 namespace burst {
@@ -13,9 +15,10 @@ public:
     double limit[2] = {12.5e6, 12.5e6};              // Byte/s: Download, Upload
     void add(const FlowKey &k, qint64 ts, bool out, quint32 len);
     void tick(qint64 now);                           // schließt die Sekunde ab, wenn nichts mehr kommt
-    std::vector<Event> take() { return std::exchange(m_found, {}); } const Second &last(bool out) const { return m_last[out]; } qint64 lastAt() const { return m_lastAt; }
+    std::vector<Event> take() { return std::exchange(m_found, {}); } const Second &last(bool out) const { return *m_last[out]; } qint64 lastAt() const { return m_lastAt; }
+    std::function<void(qint64 at, const std::shared_ptr<const Second> &down, const std::shared_ptr<const Second> &up, bool partial)> second; // jede abgeschlossene Sekunde; partial: zu viele Pakete, nicht alle gezählt
     double peak(bool out) const;                     // höchster Wert der letzten Sekunde, Byte/s
 private:
-    void close(); struct Hit { int ms; bool out; quint32 len; FlowKey key; }; std::vector<Hit> m_hits; qint64 m_sec = 0, m_lastAt = 0; Second m_last[2]{}; std::vector<Event> m_found;
+    void close(); struct Hit { int ms; bool out; quint32 len; FlowKey key; }; std::vector<Hit> m_hits; qint64 m_sec = 0, m_lastAt = 0; bool m_over = false; static inline const std::shared_ptr<const Second> Nothing = std::make_shared<Second>(); std::shared_ptr<const Second> m_last[2]{Nothing, Nothing}; std::vector<Event> m_found;
 };
 }

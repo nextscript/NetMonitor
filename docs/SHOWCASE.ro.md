@@ -84,6 +84,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Măsoară mai multe ținte simultan, timp de 1 până la 60 de minute sau până la oprire, la fiecare 0,25 până la 5 secunde
 - Arată mediana, P95, variația și lipsa răspunsului și recunoaște dacă o întrerupere este la router sau dincolo de el
 - Test de sarcină la alegere: cât cresc timpii de răspuns la descărcare și încărcare maximă?
+- Opțional, măsurători avansate: P99, distribuție, rata de succes, timp între căderi, cel mai slab minut, tendință și revenire după sarcină. Și ca CSV sau JSON.
 - Poate măsura și timpul de răspuns HTTPS al unui server propriu. Ajunge o adresă care răspunde cu starea 204.
 - Export în CSV și JSON, la dorință anonim
 
@@ -103,7 +104,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 | Verifică adaptorul | Este ceva în neregulă cu conexiunea, DNS, dimensiunea pachetelor sau cablul? |
 | Căderi | Când a căzut linia și a fost routerul sau furnizorul? |
 | Socketuri | Ce program ține deschisă ce conexiune și în ce stare TCP? |
-| Vârfuri de sarcină | Există vârfuri de câteva milisecunde pe care niciun afișaj pe secundă nu le arată? |
+| Vârfuri de sarcină | Există vârfuri de câteva milisecunde pe care niciun afișaj pe secundă nu le arată? O măsurare fină găsește și vârfuri de latență și posibile întreruperi scurte. |
 
 ### Diagnostic: test DNS
 

@@ -84,6 +84,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - Birden çok hedefi aynı anda ölçer; 1 ila 60 dakika boyunca veya durdurana kadar, 0,25 ila 5 saniyede bir
 - Medyan, P95, dalgalanma ve zaman aşımlarını gösterir; kesintinin yönlendiricide mi yoksa ötesinde mi olduğunu anlar
 - İsteğe bağlı yük testi: tam indirme ve yüklemede yanıt süreleri ne kadar artıyor?
+- İsteğe bağlı gelişmiş ölçümler: P99, dağılım, başarı oranı, kesintiler arası süre, en kötü dakika, eğilim ve yük sonrası toparlanma. CSV veya JSON olarak da.
 - Kendi sunucunun HTTPS yanıt süresini de ölçebilir. 204 durumuyla yanıt veren bir adres yeterlidir.
 - CSV ve JSON olarak dışa aktarma, istenirse anonim
 
@@ -103,7 +104,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 | Bağdaştırıcıyı denetle | Bağlantı, DNS, paket boyutu veya kabloda bir sorun mu var? |
 | Kesintiler | Hat ne zaman gitti, sorun yönlendiricide miydi yoksa sağlayıcıda mı? |
 | Soketler | Hangi program hangi bağlantıyı açık tutuyor ve hangi TCP durumunda? |
-| Yük sıçramaları | Hiçbir saniyelik göstergenin göstermediği, birkaç milisaniyelik sıçramalar var mı? |
+| Yük sıçramaları | Saniyelik göstergede görünmeyen, birkaç milisaniyelik sıçramalar var mı? Hassas ölçüm, gecikme sıçramalarını ve olası kısa kesintileri de bulur. |
 
 ### Tanılama: DNS testi
 
