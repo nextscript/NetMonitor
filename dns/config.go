@@ -193,7 +193,7 @@ func plainHost(s string) bool {
 		b := s[i]
 		switch {
 		case b == '.':
-			if l == 0 || s[i-1] == '-' {
+			if l == 0 {
 				return false
 			}
 			l = 0
@@ -210,7 +210,7 @@ func plainHost(s string) bool {
 			return false
 		}
 	}
-	return l > 0 && s[len(s)-1] != '-'
+	return l > 0 // ein Strich am Ende ist gegen die Regeln, aber im DNS gibt es solche Namen
 }
 func isIP(s string) bool { _, err := netip.ParseAddr(s); return err == nil }
 

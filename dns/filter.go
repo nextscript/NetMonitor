@@ -116,7 +116,9 @@ func (t *table) add(s string, kind, list int) bool {
 
 type listStat struct {
 	Lines       int `json:"lines"`
-	Rules       int `json:"rules"` // gültig, ohne Wiederholungen innerhalb der Liste
+	Rules       int `json:"rules"`    // Regeln, wie sie in der Datei stehen
+	Used        int `json:"used"`     // davon wirksam, jede nur einmal gezählt
+	Repeated    int `json:"repeated"` // stehen schon weiter oben
 	Invalid     int `json:"invalid"`
 	Unsupported int `json:"unsupported"`
 	Unique      int `json:"unique"` // nur in dieser Liste
@@ -165,6 +167,7 @@ const (
 	ok
 	invalid
 	unsupported
+	idle // Eintrag ohne Wirkung, etwa localhost
 )
 
 var systemNames = map[string]bool{"localhost": true, "localhost.localdomain": true, "local": true, "broadcasthost": true, "ip6-localhost": true, "ip6-loopback": true, "ip6-localnet": true, "ip6-mcastprefix": true, "ip6-allnodes": true, "ip6-allrouters": true, "ip6-allhosts": true, "0.0.0.0": true}
@@ -173,6 +176,9 @@ var systemNames = map[string]bool{"localhost": true, "localhost.localdomain": tr
 func parseLine(s string, emit func(domain string, kind int), regex func(src string, allow bool) bool) parsed {
 	s = strings.TrimSpace(strings.TrimPrefix(s, "\ufeff"))
 	if s == "" || s[0] == '#' || s[0] == '!' || s[0] == ';' || (s[0] == '[' && strings.HasSuffix(s, "]")) {
+		if h := strings.TrimLeft(s, "#"); h == "" || h[0] == ' ' || h[0] == '\t' {
+			return skip // Kommentar oder Überschrift
+		}
 		if strings.HasPrefix(s, "##") || strings.HasPrefix(s, "#@") || strings.HasPrefix(s, "#?") {
 			return unsupported // kosmetische Regel
 		}
@@ -193,6 +199,9 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 		}
 		return ok
 	}
+	if strings.HasPrefix(body, "|| ") {
+		body = "||" + strings.TrimSpace(body[2:])
+	}
 	if i := strings.Index(body, " #"); i > 0 {
 		body = strings.TrimSpace(body[:i])
 	}
@@ -203,7 +212,7 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 		if f[0] != "0.0.0.0" && f[0] != "127.0.0.1" && f[0] != "::" && f[0] != "::1" && f[0] != "::0" {
 			return unsupported // Umleitung auf eine fremde Adresse
 		}
-		r := skip
+		r := idle
 		for _, h := range f[1:] {
 			if h[0] == '#' {
 				break
@@ -241,6 +250,11 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 		body = strings.TrimSuffix(strings.TrimSuffix(body[1:], "|"), "^")
 	case allow:
 		body = strings.TrimSuffix(body, "^")
+	case strings.HasSuffix(body, "^"):
+		body, kind = strings.TrimSuffix(body, "^"), subBlock
+	}
+	if len(body) > 1 && body[0] == '.' { // .example.com meint die Domain samt Subdomains
+		body, kind = body[1:], subBlock
 	}
 	if strings.ContainsAny(body, "/:?=&^|") {
 		if isIP(body) {
@@ -279,6 +293,27 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 	return ok
 }
 
+var matrixTypes = map[string]bool{"*": true, "cookie": true, "css": true, "doc": true, "fetch": true, "frame": true, "image": true, "media": true, "other": true, "plugin": true, "script": true, "xhr": true}
+
+// matrix liest eine uMatrix-Regel: Quelle Ziel Art allow|block. Im DNS ist nur das Ziel bekannt. Eine Whitelist erlaubt es darum ganz;
+// eine Blacklist sperrt es nur, wenn die Regel für jede Seite und jede Art gilt.
+func matrix(s string, white bool) (domain string, r parsed, is bool) {
+	s = strings.TrimSpace(s)
+	if !strings.HasSuffix(s, " allow") && !strings.HasSuffix(s, " block") {
+		return
+	}
+	f := strings.Fields(s)
+	if len(f) != 4 || !matrixTypes[f[2]] || f[0] != "*" && normal(f[0]) == "" {
+		return
+	}
+	allow := f[3] == "allow"
+	n := normal(f[1])
+	if n == "" || isIP(n) || n == "1st-party" || systemNames[n] || allow != white || !allow && (f[0] != "*" || f[2] != "*") {
+		return "", unsupported, true
+	}
+	return n, ok, true
+}
+
 // load liest eine Liste ein; idx ist ihr Bit.
 func (f *Filter) load(l List, r io.Reader) error {
 	idx := len(f.lists)
@@ -295,26 +330,40 @@ func (f *Filter) load(l List, r io.Reader) error {
 	nre := 0
 	for sc.Scan() {
 		st.Lines++
-		switch parseLine(sc.Text(), func(d string, k int) {
+		found := 0
+		add := func(d string, k int) {
 			if l.Allow && k < exactAllow {
 				k += exactAllow
 			}
+			found++
 			if f.t.add(d, k, idx) {
-				st.Rules++
+				st.Used++
+			} else {
+				st.Repeated++
 			}
-		}, func(src string, allow bool) bool {
-			if nre >= 500 || len(src) > 500 {
-				return false
-			}
-			re, err := regexp.Compile(src)
-			if err != nil {
-				return false
-			}
-			nre++
-			f.regex = append(f.regex, listRegex{re, src, idx, allow || l.Allow})
-			st.Rules++
-			return true
-		}) {
+		}
+		d, r, is := matrix(sc.Text(), l.Allow)
+		if !is {
+			r = parseLine(sc.Text(), add, func(src string, allow bool) bool {
+				if nre >= 500 || len(src) > 500 {
+					return false
+				}
+				re, err := regexp.Compile(src)
+				if err != nil {
+					return false
+				}
+				nre++
+				f.regex = append(f.regex, listRegex{re, src, idx, allow || l.Allow})
+				st.Used++
+				return true
+			})
+		} else if r == ok {
+			add(d, subBlock)
+		}
+		if r != skip {
+			st.Rules += max(found, 1) // eine Hosts-Zeile kann mehrere Namen nennen
+		}
+		switch r {
 		case invalid:
 			st.Invalid++
 		case unsupported:

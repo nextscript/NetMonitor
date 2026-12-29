@@ -104,6 +104,11 @@ func newLists(dir string, dial func(ctx context.Context, network, addr string) (
 	if l.meta == nil {
 		l.meta = map[string]*listMeta{}
 	}
+	for _, m := range l.meta { // nach einem Neustart gleich noch einmal versuchen; eine neue Fassung liest vielleicht mehr
+		if m != nil && m.Error != "" {
+			m.Next, m.Fails = 0, 0
+		}
+	}
 	l.client = &http.Client{Timeout: 3 * time.Minute, Transport: &http.Transport{DialContext: dial, TLSHandshakeTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second, IdleConnTimeout: 30 * time.Second, ForceAttemptHTTP2: true},
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
 			if len(via) > 3 || (r.URL.Scheme != "https" && !l.open) {
@@ -136,20 +141,20 @@ func (l *Lists) save() {
 }
 
 // validate liest eine Liste probeweise; eine leere oder überwiegend unlesbare gilt nie als Erfolg.
-func validate(b []byte) (listStat, error) {
+func validate(b []byte, allow bool) (listStat, error) {
 	head := strings.ToLower(string(bytes.TrimSpace(b[:min(len(b), 512)])))
 	if strings.HasPrefix(head, "<!doctype") || strings.HasPrefix(head, "<html") || strings.HasPrefix(head, "{") {
 		return listStat{}, errors.New("not a list")
 	}
 	f := newFilter()
-	if err := f.load(List{ID: "x"}, bytes.NewReader(b)); err != nil {
+	if err := f.load(List{ID: "x", Allow: allow}, bytes.NewReader(b)); err != nil {
 		return listStat{}, err
 	}
 	s := f.stats[0]
-	if s.Rules == 0 {
+	if s.Used == 0 {
 		return s, errors.New("no rules")
 	}
-	if s.Invalid > s.Rules+20 {
+	if s.Invalid > s.Used+s.Repeated+20 {
 		return s, errors.New("mostly invalid")
 	}
 	return s, nil
@@ -201,7 +206,7 @@ func (l *Lists) fetch(ctx context.Context, li List) (bool, error) {
 		if len(b) > maxList {
 			return false, 0, "", "", "", errors.New("too large")
 		}
-		if _, err = validate(b); err != nil {
+		if _, err = validate(b, li.Allow); err != nil {
 			return false, 0, "", "", "", err
 		}
 		h := sha256.Sum256(b)
@@ -231,11 +236,11 @@ func (l *Lists) fetch(ctx context.Context, li List) (bool, error) {
 }
 
 // importText nimmt eine eingefügte oder aus einer Datei gelesene Liste an.
-func (l *Lists) importText(id, text string) (listStat, error) {
+func (l *Lists) importText(id, text string, allow bool) (listStat, error) {
 	if len(text) > maxList {
 		return listStat{}, fail("list", "too large")
 	}
-	s, err := validate([]byte(text))
+	s, err := validate([]byte(text), allow)
 	if err != nil {
 		return s, fail("list", err)
 	}

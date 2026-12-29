@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "chybné: %1, nepoužitelné jako pravidlo DNS: %2",
   "Filterliste hinzufügen": "Přidat seznam filtrů",
   "Sperrlisten": "Seznamy blokování",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "Seznam obsahuje pravidla: %1. Účinných je %2, opakuje se %3.",
   "Import und Export": "Import a export",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Ulož nastavení, seznamy blokování, seznamy povolených a vlastní pravidla jako adblock.json, nebo je odtud načti.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "Čitelná a vždy aktuální kopie je zde: %1",

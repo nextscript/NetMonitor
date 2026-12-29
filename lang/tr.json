@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "%1 hatalı, %2 DNS kuralı olarak kullanılamaz",
   "Filterliste hinzufügen": "Filtre listesi ekle",
   "Sperrlisten": "Engelleme listeleri",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "Listede %1 kural var. Bunların %2 tanesi etkili, %3 tanesi yineleniyor.",
   "Import und Export": "İçe ve dışa aktarma",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Ayarları, engelleme listelerini, izin listelerini ve kendi kurallarını adblock.json olarak kaydet veya oradan al.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "Okunabilir ve her zaman güncel bir kopya burada: %1",

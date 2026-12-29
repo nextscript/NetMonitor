@@ -198,7 +198,7 @@ func (a *App) command(q request) (any, error) {
 		} else if li := a.cfg().list(id); li == nil || li.URL != "" {
 			return nil, fail("list", id)
 		}
-		s, err := a.lists.importText(id, d.Text)
+		s, err := a.lists.importText(id, d.Text, d.Allow)
 		if err != nil {
 			return nil, err
 		}

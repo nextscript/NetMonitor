@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "%1 εσφαλμένοι, %2 δεν χρησιμοποιούνται ως κανόνας DNS",
   "Filterliste hinzufügen": "Προσθήκη λίστας φίλτρων",
   "Sperrlisten": "Λίστες αποκλεισμού",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "Η λίστα περιέχει %1 κανόνες. Ισχύουν %2, επαναλαμβάνονται %3.",
   "Import und Export": "Εισαγωγή και εξαγωγή",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Αποθηκεύστε τις ρυθμίσεις, τις λίστες αποκλεισμού, τις λίστες επιτρεπόμενων και τους δικούς σας κανόνες ως adblock.json ή φορτώστε τα από εκεί.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "Ένα ευανάγνωστο, πάντα ενημερωμένο αντίγραφο βρίσκεται εδώ: %1",

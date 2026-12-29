@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "%1 greșite, %2 neutilizabile ca regulă DNS",
   "Filterliste hinzufügen": "Adaugă listă de filtre",
   "Sperrlisten": "Liste de blocare",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "Lista conține %1 reguli. %2 au efect, %3 sunt duplicate.",
   "Import und Export": "Import și export",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Salvează setările, listele de blocare, listele permise și regulile proprii ca adblock.json sau preia-le de acolo.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "O copie lizibilă și mereu actuală se află aici: %1",

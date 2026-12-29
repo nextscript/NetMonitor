@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "с ошибками: %1, непригодно как правило DNS: %2",
   "Filterliste hinzufügen": "Добавить список фильтров",
   "Sperrlisten": "Списки блокировки",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "Правил в списке: %1. Из них действуют: %2, повторяются: %3.",
   "Import und Export": "Импорт и экспорт",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Сохранить настройки, списки блокировки, списки разрешений и свои правила в adblock.json или загрузить их оттуда.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "Читаемая и всегда актуальная копия лежит здесь: %1",

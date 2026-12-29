@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "%1 faulty, %2 not usable as a DNS rule",
   "Filterliste hinzufügen": "Add filter list",
   "Sperrlisten": "Block lists",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "The list contains %1 rules. %2 of them take effect, %3 are duplicates.",
   "Import und Export": "Import and export",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Save settings, block lists, allow lists and your own rules as adblock.json, or load them from there.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "A readable, always current copy is here: %1",

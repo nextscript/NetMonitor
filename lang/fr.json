@@ -664,6 +664,7 @@
   "%1 fehlerhaft, %2 nicht als DNS-Regel nutzbar": "%1 erronées, %2 inutilisables comme règle DNS",
   "Filterliste hinzufügen": "Ajouter une liste de filtres",
   "Sperrlisten": "Listes de blocage",
+  "%1 Regeln stehen in der Liste. Davon wirken %2, %3 sind doppelt.": "La liste contient %1 règles. %2 sont actives, %3 sont des doublons.",
   "Import und Export": "Import et export",
   "Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln als adblock.json sichern oder von dort übernehmen.": "Enregistrer les paramètres, les listes de blocage, les listes d’autorisation et tes règles dans adblock.json, ou les reprendre de là.",
   "Eine lesbare Kopie liegt immer aktuell hier: %1": "Une copie lisible et toujours à jour se trouve ici : %1",

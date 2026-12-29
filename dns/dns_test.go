@@ -192,7 +192,8 @@ func TestParse(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"example.com": "0 example.com", "*.example.com": "2 example.com", "0.0.0.0 Example.COM": "0 example.com", "127.0.0.1\tads.example # x": "0 ads.example", "||example.com^": "1 example.com", "||example.com^|": "1 example.com", "@@||example.com^": "4 example.com", "@@||example.com^|": "4 example.com", "||müller.example^": "1 xn--mller-kva.example", "example.com.": "0 example.com", "||x.example^$important": "1 x.example", "||*.x.example^": "2 x.example", "0.0.0.0 a.example b.example": "0 a.example,0 b.example",
-		"# x": "skip", "! x": "skip", "": "skip", "[Adblock Plus]": "skip", "127.0.0.1 localhost": "skip", "::1 localhost": "skip",
+		"# x": "skip", "! x": "skip", "": "skip", "[Adblock Plus]": "skip", "## Apple": "skip", "###": "skip", "127.0.0.1 localhost": "idle", "::1 localhost": "idle",
+		"@@||.x.example^$important": "4 x.example", "|| x.example^$important": "1 x.example", "0.0.0.0 aes-.x.example": "0 aes-.x.example", "x.example^$important": "1 x.example", ".x.example": "1 x.example", "##.ad": "unsupported",
 		"example.com##.ad": "unsupported", "||example.com/ads.js": "unsupported", "||example.com^$third-party": "unsupported", "1.2.3.4": "unsupported", "||1.2.3.4^": "unsupported", "93.184.216.34 example.com": "unsupported", "@@||x.example^$dnstype=A": "unsupported", "/(a/": "unsupported",
 		"foo bar": "invalid", "ex ample": "invalid", "-x.example": "invalid", "a..b": "invalid", "||*^": "invalid",
 		"/^ad[0-9]+\\./": "re ^ad[0-9]+\\.", "||ads*.example.com^": `re (^|\.)ads.*\.example\.com$`,
@@ -207,7 +208,7 @@ func TestParse(t *testing.T) {
 		})
 		x := strings.Join(got, ",")
 		if x == "" {
-			x = map[parsed]string{skip: "skip", invalid: "invalid", unsupported: "unsupported", ok: "ok"}[r]
+			x = map[parsed]string{skip: "skip", invalid: "invalid", unsupported: "unsupported", ok: "ok", idle: "idle"}[r]
 		}
 		eq(t, x, want, in)
 	}
@@ -220,12 +221,33 @@ func TestFilter(t *testing.T) {
 	_ = f.load(List{ID: "k", Category: "tracking", Classify: true}, strings.NewReader("||ads.example^\n||only-kind.example^\n"))
 	f.finish()
 	eq(t, f.Count, 7, "Anzahl") // ads, exact, wild, both (mit Subdomains), both (nur genau), re, bad
-	eq(t, f.stats[0].Rules, 6)
+	eq(t, f.stats[0].Rules, 7)
+	eq(t, f.stats[0].Used, 6)
+	eq(t, f.stats[0].Repeated, 1)
 	eq(t, f.stats[1].Unique, 2)
 	g := f.withRules([]Rule{{ID: "1", Domain: "bad.example", Kind: "exact", Allow: true, On: true}, {ID: "2", Domain: "own.example", Kind: "wild", On: true}, {ID: "3", Domain: "off.example", Kind: "sub"}, {ID: "4", Domain: "gone.example", Kind: "sub", On: true, Until: 1}, {ID: "5", Domain: "^x[0-9]\\.r$", Kind: "regex", On: true}, {ID: "6", Domain: "x5.r", Kind: "exact", Allow: true, On: true}}, (&Hits{}).of)
 	for n, want := range map[string]string{"ads.example": "list a tracking", "x.y.ads.example": "list a tracking", "good.ads.example": "list-allow a ", "nads.example": "  ", "exact.example": "list a ads", "sub.exact.example": "  ", "wild.example": "  ", "a.wild.example": "list a ads", "both.example": "list a malware", "sub.both.example": "list a ads", "re12.x": "list a ads", "only-kind.example": "  ", "bad.example": "user-allow  ", "sub.bad.example": "list m malware", "own.example": "  ", "a.own.example": "user-block  other", "off.example": "  ", "gone.example": "  ", "x1.r": "user-block  other", "x5.r": "user-allow  "} {
 		v := g.Check(n, time.Now())
 		eq(t, v.Reason+" "+v.List+" "+v.Cat, want, n)
+	}
+}
+func TestCounts(t *testing.T) { // die Anzahl entspricht den Zeilen der Datei, der Rest steht daneben
+	t.Parallel()
+	in := "! Titel\n# Kommentar\n## Abschnitt\n\n127.0.0.1 localhost\na.example\na.example\n0.0.0.0 b.example c.example\n@@||d.example^$app=x.y\nkein name\n"
+	f := newFilter()
+	_ = f.load(List{ID: "a"}, strings.NewReader(in))
+	eq(t, f.stats[0], listStat{Lines: 10, Rules: 7, Used: 3, Repeated: 1, Invalid: 1, Unsupported: 1})
+	readme := "# uMatrix\nText dazu\n```\nyoutube.com ytimg.com image allow\nyoutube.com ytimg.com script allow\n* bad.example * block\nslack.com only.example css block\nshop.example 127.0.0.1 xhr allow\n```\n"
+	_, err := validate([]byte(readme), true)
+	eq(t, err, nil)
+	for _, white := range []bool{true, false} {
+		f = newFilter()
+		_ = f.load(List{ID: "a", Allow: white}, strings.NewReader(readme))
+		_ = f.load(List{ID: "b"}, strings.NewReader("||ytimg.com^\n"))
+		f.finish()
+		eq(t, f.Check("i.ytimg.com", time.Now()).Blocked, !white)
+		eq(t, f.Check("x.bad.example", time.Now()).Blocked, !white)
+		eq(t, f.Check("only.example", time.Now()).Reason, "")
 	}
 }
 func TestStrict(t *testing.T) { // kein Programm mit eigenem DNS am Filter vorbei
@@ -588,9 +610,9 @@ func TestLists(t *testing.T) {
 	for a, want := range map[string]bool{"1.1.1.1": true, "192.168.0.1": false, "127.0.0.1": false, "169.254.1.1": false, "100.64.1.1": false, "::1": false, "fe80::1": false, "fd00::1": false, "2606:4700::1": true, "::ffff:10.0.0.1": false, "0.1.2.3": false} {
 		eq(t, public(netip.MustParseAddr(a)), want, a)
 	}
-	_, err = l.importText("own-1", "||mine.example^")
+	_, err = l.importText("own-1", "||mine.example^", false)
 	eq(t, err, nil)
-	_, err = l.importText("own-2", "")
+	_, err = l.importText("own-2", "", false)
 	eq(t, err != nil, true)
 	c.Lists = []List{li}
 	l.clean()
