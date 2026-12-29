@@ -19,7 +19,7 @@ NetMonitor, Windows bilgisayarındaki hangi programların şu anda kiminle bağl
 **Daha az uygun olduğu durumlar**
 
 - **Çok bilgisayarlı şirketler:** merkezi yönetim yoktur.
-- **Tüm ev ağını denetlemek:** NetMonitor yalnızca çalıştığı bilgisayarı görür ve yavaşlatır.
+- **Tüm ev ağının yönetimi:** NetMonitor ev ağındaki cihazları gösterir, ama yalnızca üzerinde çalıştığı bilgisayarı ölçer ve sınırlar.
 - **Virüsten koruma yerine kullanmak:** zararlı yazılımları tanımaz.
 - **Yönetici hakkı olmayan bilgisayarlar:** program başlarken bu hakkı ister.
 
@@ -44,6 +44,9 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - Bağlantı noktası açma, istenirse yalnızca ev ağı için
 - Gelen TCP bağlantılarını tek kutuyla engelleme
 - *Tümünü engelle* bilgisayarı ağdan hemen ayırır
+- Ülkeleri ve ağ işletmecilerini tümüyle engelleme, programlar ve adresler için istisnalarla
+- *Gizlilik* görünümü: hangi program hangi hizmetle ne kadar düzenli konuşuyor; bilinen reklam ve istatistik hizmetleri işaretlidir
+- Kuralları dışa ve içe aktarma, önceki sürümlere dönme
 
 İlk açılışta, ilk dakikada çevrimiçi olan programlar izinli sayılır. Windows çekirdek hizmetleri ve ev ağına giden bağlantılar sorulmadan çıkar.
 
@@ -54,6 +57,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 
 - Hattı programlar arasında adil paylaştırır ve kuyrukları kısa tutar (CAKE ve FQ-CoDel yöntemlerine göre)
 - Program başına: en yüksek hız, güvenceli en düşük hız ve öncelik
+- İsteğe bağlı ve otomatik: çalışan oyunlara öncelik, OBS ve diğer yayın programlarına ayrılmış yükleme
 - Hattın kapasitesini tek düğmeyle ölçer
 - Yük altında yanıt süreleri artınca hızı kendiliğinden düşürür
 - Ev ağındaki trafiğe dokunmaz
@@ -64,10 +68,13 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 *Yönlendiriciye ve internete sürekli ölçüm, burada örnek değerlerle.*
 
 - Her saniye ping, jitter ve paket kaybı, yönlendirici ve internet için ayrı ayrı
-- A+ ile F arası notla bufferbloat testi: hat tam yük altında ne kadar ağırlaşıyor?
+- A+ ile F arası notla bufferbloat testi: hat tam yük altında ne kadar ağırlaşıyor? Kısa sıçramaları da gösterir (P95).
 - En çok tüketen programlarla birlikte 12 aya kadar geçmiş
 - Sesli ve görüntülü aramaları (Discord, Teams, Zoom, TeamSpeak …) ve paket kayıplarını tanır
 - Uygun paket boyutunu (MTU) bulur ve TCP değerlerini ayarlar. İlk TCP değerleri geri yüklenebilir.
+- Bağlantının hangi saatlerde kötü olduğunu gösteren haftalık görünüm
+- Program başına günlük, haftalık ve aylık veri sınırları, bildirim ve isteğe bağlı engelleme
+- Yönlendiriciden veya FRITZ!Box'tan bilgi ve genel IP adresinin geçmişi
 
 ### Hat: kararlılık testi
 
@@ -90,10 +97,13 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 | Hız testi | Hat ne kadar hızlı, önceden nasıldı? |
 | DNS | Hangi DNS sunucusu en hızlı yanıt veriyor? |
 | DNS testi | İnternet hangi DNS sunucularını görüyor, bunlar sahte yanıtları tanıyor mu? |
+| DNS önbelleği | Windows hangi adları saklamış? Arama ve temizleme. |
 | Rota (traceroute, MTR) | Paketler hangi durakta kayboluyor? CSV olarak dışa aktarma. |
 | Wi-Fi | Çekim ne kadar iyi, hangi kanal boş? |
 | Bağdaştırıcıyı denetle | Bağlantı, DNS, paket boyutu veya kabloda bir sorun mu var? |
 | Kesintiler | Hat ne zaman gitti, sorun yönlendiricide miydi yoksa sağlayıcıda mı? |
+| Soketler | Hangi program hangi bağlantıyı açık tutuyor ve hangi TCP durumunda? |
+| Yük sıçramaları | Hiçbir saniyelik göstergenin göstermediği, birkaç milisaniyelik sıçramalar var mı? |
 
 ### Tanılama: DNS testi
 
@@ -108,7 +118,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 ### Yönlendirme: program veya alan adı başına proxy
 
 - Tek tek programları veya alan adlarını SOCKS5 ya da HTTP proxy üzerinden gönderir, örneğin çalışan bir Tor hizmetinden
-- Windows proxy ayarına uyan programlarda çalışır; yani tarayıcılarda ve birçok uygulamada
+- Windows proxy ayarına uyan programlarda, istersen uymayanlarda da çalışır
 - **Oyunlar ve UDP trafiği için geçerli değildir.** Bunlar doğrudan bağlanmaya devam eder.
 - Kapatıldığında önceki Windows proxy ayarını geri yükler
 
@@ -117,12 +127,16 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - IP adresi, ağ geçidi, DNS, MTU, metrik, sürücü seçenekleri ve protokoller tek yerde
 - Uygulamadan önce neyin değişeceğini gösterir
 - Ardından bağlantının hâlâ çalışıp çalışmadığını sorar. Yanıt gelmezse 30 saniye sonra eski değerleri geri yükler.
+- Bir bağdaştırıcıya çift tıklamak ağdaki cihazları harita veya liste olarak gösterir: IP, MAC, üretici ve kendi verdiğin adlar
+- Cihaz türü yalnızca cihaz veya FRITZ!Box bildirirse ya da kesin ise görünür. Aksi halde türü sen belirlersin.
 
 ### Ayrıca
 
 <img src="img/tr/widget.png" width="264" alt="İndirme ve yüklemeyi gösteren masaüstü widget'ı">
 
 Masaüstündeki küçük bir widget indirme ve yüklemeyi gösterir. Ayrıca saatin yanında bir simge, otomatik başlatma ve yeni programlar ya da kesintiler için bildirimler vardır.
+
+NetMonitor kendini güncel tutar: yeni sürümleri GitHub'dan indirir, imzalarını denetler ve sakin bir anda kurar. Bu özellik kapatılabilir.
 
 ### Diller
 
@@ -157,11 +171,15 @@ Masaüstündeki küçük bir widget indirme ve yüklemeyi gösterir. Ayrıca saa
 
 - **Engelleme, yönlendirme ve bant genişliği denetimi yalnızca NetMonitor çalışırken etkilidir.** Windows güvenlik duvarı bundan bağımsız olarak etkin kalır.
 - **Veri tüketimi:** Hız testi, bufferbloat testi ve kalibrasyon hıza göre 1 GB'a kadar, kararlılık testindeki yük testi ise hızlı hatlarda birkaç GB tüketir. Testler Hetzner, Cloudflare, FS IT-Systeme, Clouvider ve CESNET sunucularına dağıtılır.
-- **Hat izleme:** Her saniye yönlendiricine ve 1.1.1.1 adresine (Cloudflare) küçük bir test paketi gönderir ve kapatılabilir.
+- **Hat izleme:** Her saniye yönlendiricine ve 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) ve 9.9.9.9 (Quad9) adreslerine küçük bir test paketi gönderir ve kapatılabilir.
 - **DNS testi:** Harici testte dnscheck.tools hizmeti DNS çözümleyicilerinin adreslerini, ipify.org ise genel IP'ni görür. Yalnızca düğmeye basınca başlar.
 - **Saklanan veriler:** Ayarlar ve geçmiş bilgisayarında `%APPDATA%\NetMonitor` altında durur. Kararlılık testi ölçümleri 30 gün sonra silinir, DNS testi sonuçları hiç saklanmaz. Proxy parolaları şifreli saklanır.
-- **Virüsten koruma:** Bant genişliği denetimi WinDivert sürücüsünü kullanır. Bazı koruma programları bunu engeller.
+- **Ev ağı:** Cihaz görünümü açılınca NetMonitor kendi ağındaki cihazları sorgular (ARP, Bonjour, UPnP, NetBIOS). FRITZ!Box'ta oturum açmak isteğe bağlıdır, parola bilgisayarda şifreli saklanır. Yönlendirici genel IP'yi söylemezse NetMonitor yalnızca onayınla Cloudflare'a sorar.
+- **Güncellemeler ve temaslar:** NetMonitor günde bir kez GitHub'a yeni sürüm sorar. *Gizlilik* altındaki liste bilgisayarında kalır, 90 gün sonra silinir ve kapatılabilir.
+- **Virüsten koruma:** Bant genişliği denetimi ve Windows proxy ayarını yok sayan programların yönlendirilmesi WinDivert sürücüsünü kullanır. Bazı koruma programları bunu engeller.
 
 ## Kullanılan bileşenler
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 veya GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) ve [Route Views](https://www.routeviews.org) AS verileri (CC BY 4.0).
+
+Üretici listesi IEEE'den, logolar [Simple Icons](https://simpleicons.org)'dan (CC0) gelir. Tüm markalar sahiplerine aittir.

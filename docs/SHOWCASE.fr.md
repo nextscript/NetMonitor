@@ -19,7 +19,7 @@ NetMonitor montre quels programmes de ton PC Windows communiquent avec qui et te
 **Moins adapté**
 
 - **Aux entreprises avec beaucoup de PC :** il n'y a pas de gestion centralisée.
-- **Au contrôle de tout le réseau domestique :** NetMonitor ne voit et ne freine que le PC sur lequel il tourne.
+- **Piloter tout le réseau domestique :** NetMonitor montre les appareils du réseau, mais ne mesure et ne limite que le PC sur lequel il tourne.
 - **Au remplacement d'un antivirus :** il ne détecte pas les logiciels malveillants.
 - **Aux PC sans droits d'administrateur :** le programme les demande au démarrage.
 
@@ -44,6 +44,9 @@ Les lieux viennent d'une base de données fournie. Rien n'est demandé sur Inter
 - Ouverture de ports, au choix pour le réseau domestique seulement
 - Blocage des connexions TCP entrantes en une case à cocher
 - *Tout bloquer* coupe aussitôt le PC du réseau
+- Bloquer des pays entiers et des opérateurs réseau, avec des exceptions pour programmes et adresses
+- Vue *Vie privée* : quel programme parle à quel service et à quelle fréquence ; les services connus de publicité et de statistiques sont signalés
+- Exporter et importer les règles ou revenir à des versions précédentes
 
 Au premier démarrage, les programmes en ligne pendant la première minute sont considérés comme autorisés. Les services essentiels de Windows et les connexions au réseau domestique sortent sans question.
 
@@ -54,6 +57,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 
 - Partage la ligne équitablement entre les programmes et garde les files d'attente courtes (d'après les méthodes CAKE et FQ-CoDel)
 - Par programme : débit maximal, minimum garanti et priorité
+- En option et automatiquement : priorité aux jeux lancés et envoi réservé à OBS et aux autres programmes de streaming
 - Mesure la capacité de la ligne en un clic
 - Réduit le débit de lui-même quand les temps de réponse montent sous charge
 - Ne touche pas au trafic du réseau domestique
@@ -64,10 +68,13 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 *Mesure continue vers le routeur et Internet, ici avec des valeurs d'exemple.*
 
 - Ping, gigue et perte de paquets chaque seconde, séparément pour le routeur et Internet
-- Test bufferbloat noté de A+ à F : à quel point la ligne devient-elle lente à pleine charge ?
+- Test bufferbloat noté de A+ à F : à quel point la ligne devient-elle lente à pleine charge ? Signale aussi les pointes brèves (P95).
 - Historique jusqu'à 12 mois, avec les programmes qui consomment le plus
 - Reconnaît les appels audio et vidéo (Discord, Teams, Zoom, TeamSpeak …) et leur perte de paquets
 - Trouve la bonne taille de paquet (MTU) et règle les valeurs TCP. Les valeurs TCP d'origine peuvent être rétablies.
+- Vue hebdomadaire des heures où la connexion est mauvaise
+- Limites de données par programme, par jour, semaine et mois, avec message et blocage facultatif
+- Informations du routeur ou de la FRITZ!Box et historique de l'adresse IP publique
 
 ### Ligne : test de stabilité
 
@@ -90,10 +97,13 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 | Test de débit | Quelle est la vitesse de la ligne, et comment était-elle avant ? |
 | DNS | Quel serveur DNS répond le plus vite ? |
 | Test DNS | Quels serveurs DNS Internet voit-il, et détectent-ils les réponses falsifiées ? |
+| Cache DNS | Quels noms Windows a-t-il mémorisés ? Les chercher et les vider. |
 | Route (traceroute, MTR) | À quelle étape des paquets se perdent-ils ? Export en CSV. |
 | Wi-Fi | La réception est-elle bonne, quel canal est libre ? |
 | Vérifier l'adaptateur | Y a-t-il un problème de connexion, de DNS, de taille de paquet ou de câble ? |
 | Coupures | Quand la ligne est-elle tombée, et était-ce le routeur ou le fournisseur ? |
+| Sockets | Quel programme garde quelle connexion ouverte, et dans quel état TCP ? |
+| Pics de charge | Y a-t-il des pics de quelques millisecondes qu'aucun affichage par seconde ne montre ? |
 
 ### Diagnostic : test DNS
 
@@ -108,7 +118,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 ### Redirection : proxys par programme ou domaine
 
 - Envoie certains programmes ou domaines par des proxys SOCKS5 ou HTTP, par exemple par un service Tor en marche
-- Agit sur les programmes qui respectent le proxy de Windows, donc les navigateurs et beaucoup d'applications
+- Agit sur les programmes qui respectent le proxy de Windows et, si tu veux, aussi sur ceux qui l'ignorent
 - **Ne vaut pas pour les jeux ni le trafic UDP.** Ceux-ci continuent de passer directement.
 - Rétablit l'ancien proxy de Windows à la désactivation
 
@@ -117,12 +127,16 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Adresse IP, passerelle, DNS, MTU, métrique, options du pilote et protocoles au même endroit
 - Montre ce qui va changer avant de l'appliquer
 - Demande ensuite si la connexion fonctionne encore. Sans réponse, il rétablit les anciennes valeurs après 30 secondes.
+- Un double-clic sur une carte réseau montre les appareils du réseau en maillage ou en liste, avec IP, MAC, fabricant et noms personnalisés
+- Un type d'appareil n'apparaît que si l'appareil ou la FRITZ!Box l'indique ou s'il est sans équivoque. Sinon, tu le définis toi-même.
 
 ### En plus
 
 <img src="img/fr/widget.png" width="264" alt="Widget de bureau avec réception et envoi">
 
 Un petit widget sur le bureau affiche réception et envoi. S'y ajoutent une icône près de l'horloge, le démarrage automatique et des avis pour les nouveaux programmes ou les coupures.
+
+NetMonitor se tient à jour tout seul : il télécharge les nouvelles versions depuis GitHub, vérifie leur signature et les installe dans un moment calme. Cela peut être désactivé.
 
 ### Langues
 
@@ -157,11 +171,15 @@ Un petit widget sur le bureau affiche réception et envoi. S'y ajoutent une icô
 
 - **Le blocage, la redirection et le contrôle de la bande passante n'agissent que pendant que NetMonitor tourne.** Le pare-feu Windows reste actif indépendamment.
 - **Consommation de données :** le test de débit, le test bufferbloat et l'étalonnage consomment jusqu'à 1 Go selon la vitesse, le test de charge du test de stabilité plusieurs Go sur les lignes rapides. Les tests se répartissent sur des serveurs de Hetzner, Cloudflare, FS IT-Systeme, Clouvider et CESNET.
-- **Surveillance de la ligne :** elle envoie chaque seconde un petit paquet de test à ton routeur et à 1.1.1.1 (Cloudflare) et peut être désactivée.
+- **Surveillance de la ligne :** elle envoie chaque seconde un petit paquet de test à ton routeur et à 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) et 9.9.9.9 (Quad9) et peut être désactivée.
 - **Test DNS :** avec le test externe, le service dnscheck.tools voit les adresses de tes résolveurs DNS, et ipify.org voit ton IP publique. Il ne démarre que quand tu cliques.
 - **Données enregistrées :** réglages et historique se trouvent sur ton PC dans `%APPDATA%\NetMonitor`. Les mesures du test de stabilité sont supprimées après 30 jours ; les résultats du test DNS ne sont pas enregistrés du tout. Les mots de passe des proxys sont enregistrés chiffrés.
-- **Antivirus :** le contrôle de la bande passante utilise le pilote WinDivert. Certains logiciels de protection le bloquent.
+- **Réseau domestique :** À l'ouverture de la vue des appareils, NetMonitor interroge ceux du réseau local (ARP, Bonjour, UPnP, NetBIOS). La connexion à la FRITZ!Box est facultative et le mot de passe est stocké chiffré sur le PC. Si le routeur n'indique pas l'IP publique, NetMonitor n'interroge Cloudflare qu'avec ton accord.
+- **Mises à jour et contacts :** Une fois par jour, NetMonitor demande à GitHub s'il existe une nouvelle version. La liste sous *Vie privée* reste sur ton PC, est supprimée après 90 jours et peut être désactivée.
+- **Antivirus :** le contrôle de la bande passante et la redirection des programmes qui ignorent le proxy de Windows utilisent le pilote WinDivert. Certains logiciels de protection le bloquent.
 
 ## Composants utilisés
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) et données AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).
+
+La liste des fabricants vient de l'IEEE, les logos de [Simple Icons](https://simpleicons.org) (CC0). Toutes les marques appartiennent à leurs propriétaires.

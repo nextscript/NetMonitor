@@ -19,7 +19,7 @@ NetMonitor shows which programs on your Windows PC are talking to whom, and lets
 **Less suited to**
 
 - **Companies with many PCs:** there is no central management.
-- **Controlling a whole home network:** NetMonitor only sees and throttles the PC it runs on.
+- **Controlling the whole home network:** NetMonitor shows the devices in the home network, but only measures and limits the PC it runs on.
 - **Replacing antivirus software:** it does not detect malware.
 - **PCs without admin rights:** the program requires them at startup.
 
@@ -44,6 +44,9 @@ Locations come from a bundled database. No online lookup is needed.
 - Open ports, optionally for the home network only
 - Block incoming TCP connections with one checkbox
 - *Block everything* cuts the PC off the network immediately
+- Block whole countries and network operators, with exceptions for programs and addresses
+- *Privacy* overview: which program talks to which service and how regularly, with known advertising and statistics services marked
+- Export and import rules or go back to earlier versions
 
 On first start, programs that are online during the first minute count as allowed. Core Windows services and connections to the home network go out without a prompt.
 
@@ -54,6 +57,7 @@ On first start, programs that are online during the first minute count as allowe
 
 - Shares the line fairly between programs and keeps queues short (based on the CAKE and FQ-CoDel methods)
 - Per program: maximum speed, guaranteed minimum and priority
+- Optional and automatic: priority for running games and reserved upload for OBS and other streaming programs
 - Measures the capacity of your line at the push of a button
 - Lowers the speed automatically when response times rise under load
 - Leaves home network traffic alone
@@ -64,10 +68,13 @@ On first start, programs that are online during the first minute count as allowe
 *Continuous measurement to the router and to the internet, shown with sample values.*
 
 - Ping, jitter and packet loss every second, separately for router and internet
-- Bufferbloat test with a grade from A+ to F: how sluggish does the line get under full load?
+- Bufferbloat test with a grade from A+ to F: how sluggish does the line get under full load? Also points out short spikes (P95).
 - History of up to 12 months, including the programs that use the most data
 - Detects voice and video calls (Discord, Teams, Zoom, TeamSpeak …) and their packet loss
 - Finds the right packet size (MTU) and adjusts TCP settings. The original TCP values can be restored.
+- Weekly overview of the times of day when the connection is bad
+- Data limits per program for the day, week and month, with a message and an optional block
+- Information from the router or FRITZ!Box and a history of the public IP address
 
 ### Line: stability test
 
@@ -90,10 +97,13 @@ On first start, programs that are online during the first minute count as allowe
 | Speed test | How fast is the line, and how was it before? |
 | DNS | Which DNS server answers fastest? |
 | DNS test | Which DNS servers does the internet see, and do they detect forged answers? |
+| DNS cache | Which names has Windows stored? Search and clear them. |
 | Route (traceroute, MTR) | At which hop are packets lost? CSV export. |
 | Wi-Fi | How good is the signal, and which channel is free? |
 | Check adapter | Is something wrong with the connection, DNS, packet size or cable? |
 | Outages | When was the line down, and was it the router or the provider? |
+| Sockets | Which program keeps which connection open, and in which TCP state? |
+| Load spikes | Are there spikes of a few milliseconds that no per-second display shows? |
 
 ### Diagnostics: DNS test
 
@@ -108,7 +118,7 @@ On first start, programs that are online during the first minute count as allowe
 ### Rerouting: proxies per program or domain
 
 - Sends individual programs or domains through SOCKS5 or HTTP proxies, for example a running Tor service
-- Works for programs that respect the Windows proxy, which means browsers and many apps
+- Works for programs that respect the Windows proxy and, if you like, also for those that ignore it
 - **Does not cover games or UDP traffic.** These still connect directly.
 - Restores the previous Windows proxy when switched off
 
@@ -117,12 +127,16 @@ On first start, programs that are online during the first minute count as allowe
 - IP address, gateway, DNS, MTU, metric, driver options and protocols in one place
 - Shows what will change before applying it
 - Then asks whether the connection still works. Without an answer, it restores the old values after 30 seconds.
+- Double-clicking an adapter shows the devices on the network as a mesh or list, with IP, MAC, manufacturer and your own names
+- A device type only appears if the device or the FRITZ!Box states it or it is unambiguous. Otherwise you set it yourself.
 
 ### On the side
 
 <img src="img/en/widget.png" width="264" alt="Desktop widget showing download and upload">
 
 A small desktop widget shows download and upload. There is also a tray icon, autostart, and notifications for new programs or outages.
+
+NetMonitor keeps itself up to date: it downloads new versions from GitHub, checks their signature and installs them in a quiet moment. This can be switched off.
 
 ### Languages
 
@@ -157,11 +171,15 @@ A small desktop widget shows download and upload. There is also a tray icon, aut
 
 - **Blocking, rerouting and bandwidth control only work while NetMonitor is running.** The Windows firewall stays active independently.
 - **Data usage:** the speed test, bufferbloat test and calibration use up to 1 GB each, depending on your speed; the load test in the stability test uses several GB on fast lines. The tests are spread over servers of Hetzner, Cloudflare, FS IT-Systeme, Clouvider and CESNET.
-- **Line monitoring:** it sends one small test packet per second to your router and to 1.1.1.1 (Cloudflare), and can be switched off.
+- **Line monitoring:** it sends one small test packet per second to your router and to 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) and 9.9.9.9 (Quad9), and can be switched off.
 - **DNS test:** with the external test, the service dnscheck.tools sees the addresses of your DNS resolvers, and ipify.org sees your public IP. It only starts at the push of a button.
 - **Stored data:** settings and history are kept on your PC in `%APPDATA%\NetMonitor`. Stability test measurements are deleted after 30 days; DNS test results are not stored at all. Proxy passwords are stored encrypted.
-- **Antivirus software:** bandwidth control uses the WinDivert driver, which some security programs block.
+- **Home network:** When you open the device view, NetMonitor queries the devices in your own network (ARP, Bonjour, UPnP, NetBIOS). Logging in to the FRITZ!Box is optional and the password is stored encrypted on the PC. If the router does not tell the public IP, NetMonitor asks Cloudflare only with your consent.
+- **Updates and contacts:** Once a day NetMonitor asks GitHub for a new version. The list under *Privacy* stays on your PC, is deleted after 90 days and can be switched off.
+- **Antivirus software:** bandwidth control and rerouting of programs that ignore the Windows proxy use the WinDivert driver, which some security programs block.
 
 ## Components used
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 or GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) and AS data from [Route Views](https://www.routeviews.org) (CC BY 4.0).
+
+The manufacturer list comes from the IEEE, the logos from [Simple Icons](https://simpleicons.org) (CC0). All trademarks belong to their owners.

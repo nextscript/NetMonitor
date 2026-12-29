@@ -110,11 +110,12 @@ std::vector<Finding> check(const QJsonObject &a, const Probe &p)
     for (const auto &x : a["bind"].toArray()) if (const auto o = x.toObject(); o["on"].toBool() && o["id"].toString().contains("cfos", Qt::CaseInsensitive)) add(1, tr("cFosSpeed steuert diesen Adapter"), tr("Es verteilt die Bandbreite bereits. Alle Messwerte entstehen mit cFosSpeed.")); return r;
 }
 
-OutageDetector::Event OutageDetector::add(bool g, qint64 t, bool ok)
+OutageDetector::Event OutageDetector::add(int i, qint64 t, bool ok)
 {
-    const int i = g ? 0 : 1; if (ok) { m_seen[i] = true; m_miss[i] = 0; if (!g && m_down) { m_down = false; current.end = t; return Ended; } return None; }
+    if (ok) { m_seen[i] = true; m_miss[i] = 0; if (i && m_down) { m_down = false; current.end = t; return Ended; } return None; }
     if (!m_seen[i]) return None; // hat noch nie geantwortet: sagt nichts über einen Abbruch
-    if (!m_miss[i]++) m_first[i] = t; if (m_down && g && m_miss[0] >= 3) current.router = true; if (g || m_down || m_miss[1] < 3) return None;
-    m_down = true; current = {m_first[1], 0, m_seen[0] && m_miss[0] >= 2}; return Began;
+    if (!m_miss[i]++) m_first[i] = t; if (m_down && !i && m_miss[0] >= 3) current.router = true; if (!i || m_down) return None;
+    qint64 from = 0; for (int k = 1; k < Targets; ++k) if (m_seen[k]) { if (m_miss[k] < 3) return None; from = std::max(from, m_first[k]); } // Beginn: als auch das letzte Ziel verstummte
+    m_down = true; current = {from, 0, m_seen[0] && m_miss[0] >= 2}; return Began;
 }
 }

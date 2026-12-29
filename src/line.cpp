@@ -15,6 +15,7 @@ double LineStats::loss() const { return v.empty() ? 0 : 100. * double(std::count
 double LineStats::average() const { double s = 0; int n = 0; for (const auto &x : v) if (x.ms >= 0) { s += x.ms; ++n; } return n ? s / n : -1; }
 double LineStats::jitter() const { double s = 0, last = -1; int n = 0; for (const auto &x : v) { if (x.ms < 0) continue; if (last >= 0) { s += std::abs(x.ms - last); ++n; } last = x.ms; } return n ? s / n : 0; }
 double LineStats::median(std::vector<double> x) { if (x.empty()) return -1; std::sort(x.begin(), x.end()); const size_t n = x.size(); return n % 2 ? x[n / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; }
+double LineStats::percentile95(std::vector<double> x) { if (x.empty()) return -1; std::sort(x.begin(), x.end()); return x[(x.size() * 95 + 99) / 100 - 1]; }
 
 double Pinger::once(const QString &ip, int timeout, int payload, bool df, quint32 *status)
 {
@@ -102,7 +103,8 @@ void BloatTest::sample() { const double s = double(m_bytes - m_last) * 4; m_last
 void BloatTest::stopLoad() { const auto l = std::exchange(m_replies, {}); for (const auto &o : l) if (auto *r = qobject_cast<QNetworkReply *>(o.data())) { r->disconnect(this); r->abort(); r->deleteLater(); } }
 void BloatTest::end(const QString &err)
 {
-    m_tick.stop(); m_next.stop(); stopLoad(); m_ping.reset(); m_phase = Done; m_r.idle = LineStats::median(m_ms[Idle]); m_r.down = LineStats::median(m_ms[Down]); m_r.up = LineStats::median(m_ms[Up]); m_r.loss = m_sent ? 100. * m_lost / m_sent : 0; m_r.bytes = m_bytes;
+    m_tick.stop(); m_next.stop(); stopLoad(); m_ping.reset(); m_phase = Done; m_r.idle = LineStats::median(m_ms[Idle]); m_r.down = LineStats::median(m_ms[Down]); m_r.up = LineStats::median(m_ms[Up]);
+    const auto p95 = [this](Phase p) { return m_ms[p].size() < 20 ? -1. : LineStats::percentile95(m_ms[p]); }; m_r.idle95 = p95(Idle); m_r.down95 = p95(Down); m_r.up95 = p95(Up); m_r.loss = m_sent ? 100. * m_lost / m_sent : 0; m_r.bytes = m_bytes;
     if (m_net) { m_net->deleteLater(); m_net = nullptr; } emit phaseChanged(Done); emit finished(err);
 }
 void BloatTest::cancel() { m_tick.stop(); m_next.stop(); m_phase = Off; stopLoad(); m_ping.reset(); if (m_net) { m_net->deleteLater(); m_net = nullptr; } }

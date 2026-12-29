@@ -51,7 +51,7 @@ struct Flow {
 };
 using FlowPtr = std::shared_ptr<Flow>;
 
-struct ConnRow { quint8 proto; Ip lip; quint16 lport; Ip rip; quint16 rport; quint32 pid; bool listening; };
+struct ConnRow { quint8 proto; Ip lip; quint16 lport; Ip rip; quint16 rport; quint32 pid; bool listening; int state = 0; }; // state: MIB_TCP_STATE_*, bei UDP 0
 
 struct PacketRow { qint64 ts; bool out; quint32 len; quint8 flags; QString info; FlowPtr flow; };
 

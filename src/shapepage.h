@@ -24,6 +24,6 @@ signals:
 protected:
     void showEvent(QShowEvent *) override { fill(); live(); }
 private:
-    void fill(); void live(); void store(); void calibrate(); void edit(const QString &path);
-    Engine *m_e; ShapeView *m_view; QCheckBox *m_on, *m_dyn, *m_jit, *m_low; QComboBox *m_mode; QDoubleSpinBox *m_down, *m_up; QLabel *m_state, *m_hint; QPushButton *m_cal; QTableWidget *m_apps; BloatTest m_test; bool m_filling = false;
+    void fill(); void live(); void store(); void storeModes(); void calibrate(); void edit(const QString &path);
+    Engine *m_e; ShapeView *m_view; QCheckBox *m_on, *m_dyn, *m_jit, *m_low, *m_game, *m_stream; QComboBox *m_mode; QDoubleSpinBox *m_down, *m_up, *m_reserve; QLabel *m_modes, *m_state, *m_hint; QPushButton *m_cal; QTableWidget *m_apps; BloatTest m_test; bool m_filling = false;
 };

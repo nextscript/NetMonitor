@@ -55,9 +55,9 @@ std::vector<ConnRow> connections()
 {
     std::vector<ConnRow> r;
     table<MIB_TCPTABLE_OWNER_PID>([](void *b, DWORD *s) { return GetExtendedTcpTable(b, s, FALSE, AF_INET, TCP_TABLE_OWNER_PID_ALL, 0); }, [&](const auto &e) {
-        r.push_back({6, ip4(e.dwLocalAddr), port(e.dwLocalPort), ip4(e.dwRemoteAddr), port(e.dwRemotePort), e.dwOwningPid, e.dwState == MIB_TCP_STATE_LISTEN}); });
+        r.push_back({6, ip4(e.dwLocalAddr), port(e.dwLocalPort), ip4(e.dwRemoteAddr), port(e.dwRemotePort), e.dwOwningPid, e.dwState == MIB_TCP_STATE_LISTEN, int(e.dwState)}); });
     table<MIB_TCP6TABLE_OWNER_PID>([](void *b, DWORD *s) { return GetExtendedTcpTable(b, s, FALSE, AF_INET6, TCP_TABLE_OWNER_PID_ALL, 0); }, [&](const auto &e) {
-        r.push_back({6, Ip::v6From(e.ucLocalAddr), port(e.dwLocalPort), Ip::v6From(e.ucRemoteAddr), port(e.dwRemotePort), e.dwOwningPid, e.dwState == MIB_TCP_STATE_LISTEN}); });
+        r.push_back({6, Ip::v6From(e.ucLocalAddr), port(e.dwLocalPort), Ip::v6From(e.ucRemoteAddr), port(e.dwRemotePort), e.dwOwningPid, e.dwState == MIB_TCP_STATE_LISTEN, int(e.dwState)}); });
     table<MIB_UDPTABLE_OWNER_PID>([](void *b, DWORD *s) { return GetExtendedUdpTable(b, s, FALSE, AF_INET, UDP_TABLE_OWNER_PID, 0); }, [&](const auto &e) {
         r.push_back({17, ip4(e.dwLocalAddr), port(e.dwLocalPort), {}, 0, e.dwOwningPid, false}); });
     table<MIB_UDP6TABLE_OWNER_PID>([](void *b, DWORD *s) { return GetExtendedUdpTable(b, s, FALSE, AF_INET6, UDP_TABLE_OWNER_PID, 0); }, [&](const auto &e) {
@@ -98,6 +98,25 @@ QString startTime(quint32 pid)
     return QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms), QLocale::ShortFormat);
 }
 
+static HMODULE dnsapi() { static const HMODULE m = LoadLibraryExW(L"dnsapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); return m; }
+std::vector<DnsEntry> dnsTable()
+{
+    struct Entry { Entry *next; PWSTR name; WORD type, len; ULONG flags; }; std::vector<DnsEntry> r; const auto get = reinterpret_cast<BOOL(WINAPI *)(Entry **)>(reinterpret_cast<void *>(GetProcAddress(dnsapi(), "DnsGetCacheDataTable"))); Entry *list = nullptr; if (!get || !get(&list)) return r;
+    static const QHash<int, QString> types{{1, "A"}, {2, "NS"}, {5, "CNAME"}, {6, "SOA"}, {12, "PTR"}, {15, "MX"}, {16, "TXT"}, {28, "AAAA"}, {33, "SRV"}, {64, "SVCB"}, {65, "HTTPS"}}; const auto kind = [](int t) { return types.value(t, QString::number(t)); }; QSet<QString> seen;
+    for (Entry *e = list; e;) {
+        if (e->name) { const QString name = QString::fromWCharArray(e->name); PDNS_RECORD rec = nullptr; const DNS_STATUS st = DnsQuery_W(e->name, e->type, DNS_QUERY_NO_WIRE_QUERY, nullptr, &rec, nullptr); bool any = false;
+            if (!st) for (auto *q = rec; q; q = q->pNext) { DnsEntry d{QString::fromWCharArray(q->pName), kind(q->wType), {}, qint64(q->dwTtl)}; if (q->wType == DNS_TYPE_A) d.data = ip4(q->Data.A.IpAddress).str(); else if (q->wType == DNS_TYPE_AAAA) d.data = Ip::v6From(reinterpret_cast<const quint8 *>(&q->Data.AAAA.Ip6Address)).str(); else if (q->wType == DNS_TYPE_CNAME || q->wType == DNS_TYPE_PTR || q->wType == DNS_TYPE_NS) d.data = QString::fromWCharArray(q->Data.CNAME.pNameHost); else if (q->wType == DNS_TYPE_SRV) d.data = QString("%1:%2").arg(QString::fromWCharArray(q->Data.SRV.pNameTarget)).arg(q->Data.SRV.wPort); else if (q->wType == DNS_TYPE_MX) d.data = QString::fromWCharArray(q->Data.MX.pNameExchange); else if (q->wType == DNS_TYPE_TEXT) { QStringList t; for (DWORD i = 0; i < q->Data.TXT.dwStringCount; ++i) t << QString::fromWCharArray(q->Data.TXT.pStringArray[i]); d.data = t.join(' '); }
+                any = true; const QString key = d.name.toLower() + '|' + d.type + '|' + d.data; if (!seen.contains(key)) { seen.insert(key); r.push_back(d); } }
+            if (!any && (st == DNS_INFO_NO_RECORDS || st == DNS_ERROR_RCODE_NAME_ERROR)) if (const QString key = name.toLower() + '|' + kind(e->type); !seen.contains(key)) { seen.insert(key); r.push_back({name, kind(e->type), {}, st == DNS_INFO_NO_RECORDS ? -1 : -2}); } // gemerkter Fehlschlag
+            if (rec) DnsRecordListFree(rec, DnsFreeRecordList); }
+        Entry *n = e->next; if (e->name) DnsFree(e->name, DnsFreeFlat); DnsFree(e, DnsFreeFlat); e = n; }
+    return r;
+}
+bool flushDns(const QString &name)
+{
+    if (name.isEmpty()) { const auto f = reinterpret_cast<BOOL(WINAPI *)()>(reinterpret_cast<void *>(GetProcAddress(dnsapi(), "DnsFlushResolverCache"))); return f && f(); }
+    const auto f = reinterpret_cast<BOOL(WINAPI *)(PCWSTR)>(reinterpret_cast<void *>(GetProcAddress(dnsapi(), "DnsFlushResolverCacheEntry_W"))); return f && f(reinterpret_cast<const wchar_t *>(name.utf16()));
+}
 std::vector<std::pair<Ip, QString>> dnsCache()
 {
     // DnsGetCacheDataTable ist nicht dokumentiert; fehlt sie, gibt es eben keine Vorbelegung.

@@ -19,7 +19,7 @@ NetMonitor arată ce programe de pe PC-ul tău cu Windows comunică acum și cu 
 **Mai puțin potrivit pentru**
 
 - **Firme cu multe PC-uri:** nu există administrare centrală.
-- **Controlul întregii rețele de acasă:** NetMonitor vede și încetinește doar PC-ul pe care rulează.
+- **Controlul întregii rețele de acasă:** NetMonitor arată dispozitivele din rețea, dar măsoară și limitează doar PC-ul pe care rulează.
 - **Înlocuirea unui antivirus:** nu recunoaște programe dăunătoare.
 - **PC-uri fără drepturi de administrator:** programul le cere la pornire.
 
@@ -44,6 +44,9 @@ Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet p
 - Deschiderea porturilor, la dorință doar pentru rețeaua de acasă
 - Blocarea conexiunilor TCP de intrare cu o singură bifă
 - *Blochează tot* deconectează imediat PC-ul de la rețea
+- Blocarea unor țări întregi și a operatorilor de rețea, cu excepții pentru programe și adrese
+- Vedere *Confidențialitate*: ce program vorbește cu ce serviciu și cât de regulat; serviciile cunoscute de publicitate și statistică sunt marcate
+- Export și import de reguli și revenire la versiuni anterioare
 
 La prima pornire, programele care sunt online în primul minut sunt considerate permise. Serviciile de bază Windows și conexiunile către rețeaua de acasă ies fără întrebare.
 
@@ -54,6 +57,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 
 - Împarte linia corect între programe și ține cozile scurte (după metodele CAKE și FQ-CoDel)
 - Pe program: viteză maximă, minim garantat și prioritate
+- Opțional și automat: prioritate pentru jocurile pornite și încărcare rezervată pentru OBS și alte programe de streaming
 - Măsoară capacitatea liniei cu un singur buton
 - Scade singur viteza când timpii de răspuns cresc sub sarcină
 - Nu atinge traficul din rețeaua de acasă
@@ -64,10 +68,13 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 *Măsurare continuă către router și internet, aici cu valori de exemplu.*
 
 - Ping, jitter și pierdere de pachete în fiecare secundă, separat pentru router și internet
-- Test bufferbloat cu notă de la A+ la F: cât de greoaie devine linia la sarcină maximă?
+- Test bufferbloat cu notă de la A+ la F: cât de greoaie devine linia la sarcină maximă? Semnalează și vârfurile scurte (P95).
 - Istoric de până la 12 luni, cu programele care consumă cel mai mult
 - Recunoaște apelurile vocale și video (Discord, Teams, Zoom, TeamSpeak …) și pierderea lor de pachete
 - Găsește dimensiunea potrivită a pachetelor (MTU) și reglează valorile TCP. Valorile TCP inițiale pot fi restabilite.
+- Privire săptămânală asupra orelor la care conexiunea este proastă
+- Limite de date pe program pentru zi, săptămână și lună, cu mesaj și blocare opțională
+- Informații de la router sau FRITZ!Box și istoricul adresei IP publice
 
 ### Linie: test de stabilitate
 
@@ -90,10 +97,13 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 | Test de viteză | Cât de rapidă este linia și cum era înainte? |
 | DNS | Ce server DNS răspunde cel mai repede? |
 | Test DNS | Ce servere DNS vede internetul și recunosc ele răspunsurile falsificate? |
+| Cache DNS | Ce nume a memorat Windows? Căutare și golire. |
 | Rută (traceroute, MTR) | La ce stație se pierd pachete? Export în CSV. |
 | Wi-Fi | Cât de bun este semnalul și ce canal este liber? |
 | Verifică adaptorul | Este ceva în neregulă cu conexiunea, DNS, dimensiunea pachetelor sau cablul? |
 | Căderi | Când a căzut linia și a fost routerul sau furnizorul? |
+| Socketuri | Ce program ține deschisă ce conexiune și în ce stare TCP? |
+| Vârfuri de sarcină | Există vârfuri de câteva milisecunde pe care niciun afișaj pe secundă nu le arată? |
 
 ### Diagnostic: test DNS
 
@@ -108,7 +118,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 ### Redirecționare: proxy pe program sau domeniu
 
 - Trimite programe sau domenii prin proxy SOCKS5 sau HTTP, de exemplu printr-un serviciu Tor pornit
-- Funcționează cu programele care respectă proxy-ul Windows, adică browsere și multe aplicații
+- Funcționează cu programele care respectă proxy-ul Windows și, la cerere, și cu cele care îl ignoră
 - **Nu se aplică jocurilor și traficului UDP.** Acestea ies în continuare direct.
 - La oprire restabilește proxy-ul Windows anterior
 
@@ -117,12 +127,16 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Adresă IP, gateway, DNS, MTU, metrică, opțiuni de driver și protocoale într-un singur loc
 - Arată ce se va schimba înainte de aplicare
 - Apoi întreabă dacă mai merge conexiunea. Fără răspuns, după 30 de secunde restabilește valorile vechi.
+- Dublu clic pe un adaptor arată dispozitivele din rețea ca mesh sau listă, cu IP, MAC, producător și nume proprii
+- Tipul dispozitivului apare doar dacă îl spune dispozitivul sau FRITZ!Box ori dacă este fără echivoc. Altfel îl stabilești tu.
 
 ### În plus
 
 <img src="img/ro/widget.png" width="264" alt="Widget de desktop cu descărcare și încărcare">
 
 Un mic widget pe desktop arată descărcarea și încărcarea. Mai există o pictogramă lângă ceas, pornire automată și notificări pentru programe noi sau căderi.
+
+NetMonitor se ține singur la zi: descarcă versiunile noi de pe GitHub, le verifică semnătura și le instalează într-un moment liniștit. Se poate dezactiva.
 
 ### Limbi
 
@@ -157,11 +171,15 @@ Un mic widget pe desktop arată descărcarea și încărcarea. Mai există o pic
 
 - **Blocarea, redirecționarea și controlul lățimii de bandă acționează doar cât timp rulează NetMonitor.** Firewallul Windows rămâne activ independent.
 - **Consum de date:** testul de viteză, testul bufferbloat și calibrarea consumă în funcție de viteză până la 1 GB, iar testul de sarcină din testul de stabilitate mai mulți GB pe linii rapide. Testele se împart pe servere Hetzner, Cloudflare, FS IT-Systeme, Clouvider și CESNET.
-- **Monitorizarea liniei:** trimite în fiecare secundă un mic pachet de test către routerul tău și către 1.1.1.1 (Cloudflare) și poate fi oprită.
+- **Monitorizarea liniei:** trimite în fiecare secundă un mic pachet de test către routerul tău și către 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) și 9.9.9.9 (Quad9) și poate fi oprită.
 - **Test DNS:** la testul extern, serviciul dnscheck.tools vede adresele resolverelor tale DNS, iar ipify.org vede IP-ul tău public. Pornește doar la apăsarea butonului.
 - **Date salvate:** setările și istoricul se află pe PC-ul tău în `%APPDATA%\NetMonitor`. Măsurătorile testului de stabilitate se șterg după 30 de zile, iar rezultatele testului DNS nu se salvează deloc. Parolele de proxy se salvează criptat.
-- **Antivirus:** controlul lățimii de bandă folosește driverul WinDivert. Unele programe de protecție îl blochează.
+- **Rețeaua de acasă:** La deschiderea vederii cu dispozitive, NetMonitor le interoghează pe cele din rețeaua proprie (ARP, Bonjour, UPnP, NetBIOS). Autentificarea la FRITZ!Box este opțională, iar parola este salvată criptat pe PC. Dacă routerul nu spune IP-ul public, NetMonitor întreabă Cloudflare doar cu acordul tău.
+- **Actualizări și contacte:** O dată pe zi NetMonitor întreabă GitHub de o versiune nouă. Lista din *Confidențialitate* rămâne pe PC-ul tău, se șterge după 90 de zile și se poate dezactiva.
+- **Antivirus:** controlul lățimii de bandă și redirecționarea programelor care ignoră proxy-ul Windows folosesc driverul WinDivert. Unele programe de protecție îl blochează.
 
 ## Componente folosite
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 sau GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) și date AS de la [Route Views](https://www.routeviews.org) (CC BY 4.0).
+
+Lista producătorilor provine de la IEEE, siglele de la [Simple Icons](https://simpleicons.org) (CC0). Toate mărcile aparțin proprietarilor lor.

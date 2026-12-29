@@ -4,8 +4,9 @@
 #include <iphlpapi.h>
 #include <windows.h>
 #include <initguid.h>
-#include <fwpmu.h>
+#include "wfp.h"
 #include "firewall.h"
+#include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
 #include <memory>
@@ -30,7 +31,7 @@ void Firewall::event(const void *p)
 {
     const auto *e = static_cast<const FWPM_NET_EVENT1 *>(p);
     if (e->type != FWPM_NET_EVENT_TYPE_CLASSIFY_DROP || !e->classifyDrop || !(e->header.flags & FWPM_NET_EVENT_FLAG_APP_ID_SET) || !e->header.appId.data) return;
-    Drop d; { QMutexLocker l(&m_mutex); d.inbound = m_askIn.contains(e->classifyDrop->filterId); if (!d.inbound && !m_askOut.contains(e->classifyDrop->filterId)) return; }
+    Drop d; { QMutexLocker l(&m_mutex); const quint64 id = e->classifyDrop->filterId; d.fence = m_fence.contains(id); d.inbound = d.fence ? e->classifyDrop->msFwpDirection == FWP_DIRECTION_INBOUND || e->classifyDrop->msFwpDirection == 0x3900 : m_askIn.contains(id); if (!d.fence && !d.inbound && !m_askOut.contains(id)) return; }
     d.path = dosPath(QString::fromWCharArray(reinterpret_cast<const wchar_t *>(e->header.appId.data), e->header.appId.size / 2).remove(QChar(0)));
     if (e->header.flags & FWPM_NET_EVENT_FLAG_REMOTE_ADDR_SET) {
         if (e->header.ipVersion == FWP_IP_VERSION_V4) { const quint32 a = htonl(e->header.remoteAddrV4); d.ip = Ip::v4(reinterpret_cast<const quint8 *>(&a)).str(); }
@@ -40,19 +41,6 @@ void Firewall::event(const void *p)
     if (d.inbound && (e->header.flags & FWPM_NET_EVENT_FLAG_LOCAL_PORT_SET)) d.port = e->header.localPort;
     if (onDrop) onDrop(d);
 }
-
-/** Kennung eines Programms für WFP; "System" steht für den Windows-Kern. */
-struct AppId {
-    FWP_BYTE_BLOB *blob = nullptr; FWP_BYTE_BLOB own{}; bool alloc = false;
-    explicit AppId(const QString &path)
-    {
-        if (path.compare("system", Qt::CaseInsensitive) == 0) { static wchar_t s[] = L"System"; own = {sizeof s, reinterpret_cast<UINT8 *>(s)}; blob = &own; }
-        else alloc = FwpmGetAppIdFromFileName0(reinterpret_cast<const wchar_t *>(path.utf16()), &blob) == 0;
-    }
-    AppId(const AppId &) = delete;
-    ~AppId() { if (alloc) FwpmFreeMemory0(reinterpret_cast<void **>(&blob)); }
-    FWPM_FILTER_CONDITION0 condition() const { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_ALE_APP_ID; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_BYTE_BLOB_TYPE; x.conditionValue.byteBlob = blob; return x; }
-};
 
 bool Firewall::fail(const char *what, unsigned long code)
 {
@@ -66,7 +54,7 @@ bool Firewall::open()
     if (m_engine) return true;
     FWPM_SESSION0 s{}; s.flags = FWPM_SESSION_FLAG_DYNAMIC; s.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); s.txnWaitTimeoutInMSec = 5000;
     if (DWORD e = FwpmEngineOpen0(nullptr, RPC_C_AUTHN_WINNT, nullptr, &s, &m_engine)) { m_engine = nullptr; return fail(QT_TR_NOOP("Firewall lässt sich nicht öffnen"), e); }
-    FWPM_SUBLAYER0 l{}; l.subLayerKey = kSublayer; l.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); l.weight = 0xFFFF;
+    FWPM_SUBLAYER0 l{}; l.subLayerKey = own(kSublayer); l.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); l.weight = 0xFFFE; // darüber liegen nur die Ländersperren
     if (DWORD e = FwpmSubLayerAdd0(m_engine, &l, nullptr)) { close(); return fail(QT_TR_NOOP("Firewall lässt sich nicht einrichten"), e); }
     FWP_VALUE0 *v = nullptr; // Meldungen über Sperren sind normalerweise schon an
     if (!FwpmEngineGetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &v) && v) { if (!v->uint32) { FWP_VALUE0 on{}; on.type = FWP_UINT32; on.uint32 = 1; FwpmEngineSetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &on); } FwpmFreeMemory0(reinterpret_cast<void **>(&v)); }
@@ -85,7 +73,7 @@ bool Firewall::apply(const State &s)
 
     const auto add = [&](const GUID &layer, quint8 weight, bool permit, std::vector<FWPM_FILTER_CONDITION0> c, bool hard = false) {
         if (err) return;
-        FWPM_FILTER0 f{}; f.displayData.name = const_cast<wchar_t *>(L"NetMonitor-Regel"); f.layerKey = layer; f.subLayerKey = kSublayer;
+        FWPM_FILTER0 f{}; f.displayData.name = const_cast<wchar_t *>(L"NetMonitor-Regel"); f.layerKey = layer; f.subLayerKey = own(kSublayer);
         f.weight.type = FWP_UINT8; f.weight.uint8 = weight; f.action.type = permit ? FWP_ACTION_PERMIT : FWP_ACTION_BLOCK;
         f.numFilterConditions = UINT32(c.size()); f.filterCondition = c.data();
         if (hard) f.flags = FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT; // Freigabe gilt auch gegen die Standardsperre der Windows-Firewall
@@ -97,6 +85,11 @@ bool Firewall::apply(const State &s)
     FWPM_FILTER_CONDITION0 loop{}; loop.fieldKey = FWPM_CONDITION_FLAGS; loop.matchType = FWP_MATCH_FLAGS_ALL_SET; loop.conditionValue.type = FWP_UINT32; loop.conditionValue.uint32 = FWP_CONDITION_FLAG_IS_LOOPBACK;
     for (const GUID &l : {out4, out6, in4, in6}) add(l, 15, true, {loop});
     if (s.panic) for (const GUID &l : {out4, out6, in4, in6}) add(l, 14, false, {});
+    if (s.catchPort) if (const AppId me(QDir::toNativeSeparators(QCoreApplication::applicationFilePath())); me.blob) {
+        FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_LOCAL_PORT; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_UINT16; x.conditionValue.uint16 = s.catchPort;
+        FWPM_FILTER_CONDITION0 t{}; t.fieldKey = FWPM_CONDITION_IP_PROTOCOL; t.matchType = FWP_MATCH_EQUAL; t.conditionValue.type = FWP_UINT8; t.conditionValue.uint8 = IPPROTO_TCP;
+        for (const GUID &l : {in4, in6}) add(l, 13, true, {me.condition(), x, t}, true);
+    }
     if (s.blockInbound) {
         FWPM_FILTER_CONDITION0 tcp{}; tcp.fieldKey = FWPM_CONDITION_IP_PROTOCOL; tcp.matchType = FWP_MATCH_EQUAL; tcp.conditionValue.type = FWP_UINT8; tcp.conditionValue.uint8 = IPPROTO_TCP;
         for (const GUID &l : {in4, in6}) add(l, 8, false, {tcp});

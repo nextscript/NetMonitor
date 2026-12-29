@@ -1,5 +1,7 @@
 #pragma once
+#include "geofence.h"
 #include "shaper.h"
+#include "quota.h"
 #include <QJsonObject>
 #include <QMap>
 #include <QSet>
@@ -33,18 +35,21 @@ struct RouteRule { QString exe, domain, target = "direct"; bool enabled = true; 
 struct Config {
     // Einstellungen
     QString language; // leer = wie Windows
-    bool closeToTray = true, startMinimized = true, notifyNew = true;
+    bool closeToTray = true, startMinimized = true, notifyNew = true, updates = true, contacts = true; double burstLeast = 0; fence::Settings fence;
     QString adapter; QByteArray geometry;
     bool widget = true, widgetPlaced = false; int widgetX = 0, widgetY = 0;
-    bool monitor = true, notifyOutage = true; QJsonObject tcpOriginal, stability, dnsTest; // Leitung überwachen; TCP-Werte vor der ersten Änderung
+    bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost; QJsonObject tcpOriginal, stability, dnsTest; // Leitung überwachen; TCP-Werte vor der ersten Änderung
     shape::Settings shape; QMap<QString, shape::Band> bands; // Schlüssel: Programmpfad, klein geschrieben
+    bool gaming = false, streaming = false; double reserve = 1e6; QMap<QString, bool> games; // Upload in Byte/s fürs Streamen; games: von Hand festgelegt, ob Spiel oder nicht
     // Firewall
     bool blockInbound = false; std::vector<FwRule> rules;
     bool ask = true, learned = false;      // neue Programme brauchen eine Erlaubnis
     QSet<QString> allowedOut, allowedIn;   // Programmpfade, klein geschrieben
     QSet<QString> known;
+    QMap<QString, DataLimit> limits; QJsonObject quotaState; // Schlüssel: Programmname, klein geschrieben
+    QJsonObject firewallJson() const; void setFirewallJson(const QJsonObject &o, bool add = false); // für Sicherungen; add: Vorhandenes behalten
     // Umleitung
-    bool routing = false; QString defaultTarget = "direct"; std::vector<ProxyDef> proxies; std::vector<RouteRule> routes;
+    bool routing = false, catchAll = false; /* auch ohne Windows-Proxy umleiten */ QString defaultTarget = "direct"; std::vector<ProxyDef> proxies; std::vector<RouteRule> routes;
     QJsonObject savedProxy; // Windows-Proxy vor dem Einschalten
 
     enum Permission { Ask, Allowed, Blocked };
@@ -57,4 +62,6 @@ struct Config {
     bool save(const QString &path = file()) const;
     const ProxyDef *proxy(const QString &name) const;
     QString routeFor(const QString &exe, const QString &host) const;
+    bool namesMatter(const QString &exe) const; // hängt das Ziel dieses Programms vom Namen der Gegenstelle ab?
+    bool mayRoute(const QString &exe) const; // kann irgendein Ziel dieses Programms etwas anderes als "direkt" ergeben?
 };

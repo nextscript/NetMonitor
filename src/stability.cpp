@@ -29,7 +29,7 @@ static QJsonValue value(double v) { return v < 0 || std::isnan(v) ? QJsonValue()
 static QString stamp(qint64 t) { const auto d = QDateTime::fromMSecsSinceEpoch(t); return d.toOffsetFromUtc(d.offsetFromUtc()).toString(Qt::ISODateWithMs); }
 
 double stab::median(std::vector<double> v) { return LineStats::median(std::move(v)); }
-double stab::percentile95(std::vector<double> v) { if (v.empty()) return -1; std::sort(v.begin(), v.end()); return v[(v.size() * 95 + 99) / 100 - 1]; }
+double stab::percentile95(std::vector<double> v) { return LineStats::percentile95(std::move(v)); }
 bool stab::fails(Status s) { return s == Timeout || s == Unreachable || s == Dns || s == Network; }
 bool stab::isPrivate(const QString &ip) { const QHostAddress a(ip); return a.isLoopback() || a.isLinkLocal() || a.isUniqueLocalUnicast() || a.isPrivateUse(); }
 QString stab::statusId(Status s) { static const char *n[] = {"open", "ok", "timeout", "unreachable", "dns_error", "tls_error", "http_error", "redirect", "network_error", "local_error", "aborted", "missed"}; return n[s]; }

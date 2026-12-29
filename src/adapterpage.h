@@ -1,5 +1,6 @@
 #pragma once
 #include "adapterview.h"
+#include "homepage.h"
 #include <QJsonObject>
 #include <QStackedWidget>
 
@@ -9,7 +10,7 @@ class QLabel; class QLineEdit; class QPushButton; class QTableWidget; class QChe
 class AdapterPage : public QWidget {
     Q_OBJECT
 public:
-    explicit AdapterPage(QWidget *parent = nullptr);
+    explicit AdapterPage(Engine *e, QWidget *parent = nullptr); void openDevices(int index); // Geräte an diesem Adapter, 0: der gewählte
     void showTab(int i);
 signals:
     void message(const QString &text, bool error);
@@ -30,6 +31,6 @@ private:
     QWidget *buildFamily(Family &f, bool v6);
     QJsonObject collect() const;
     void fade();
-    AdapterView *m_view; QStackedWidget *m_tabs; QTableWidget *m_adv; QWidget *m_body; QVBoxLayout *m_bind; QLineEdit *m_name, *m_find; QLabel *m_title, *m_info, *m_state; QPushButton *m_apply, *m_reset, *m_power, *m_reload; std::vector<QPushButton *> m_tabButtons; std::vector<QCheckBox *> m_binds;
+    HomePage *m_devices; QStackedWidget *m_stack; AdapterView *m_view; QStackedWidget *m_tabs; QTableWidget *m_adv; QWidget *m_body; QVBoxLayout *m_bind; QLineEdit *m_name, *m_find; QLabel *m_title, *m_info, *m_state; QPushButton *m_apply, *m_reset, *m_power, *m_reload, *m_show; std::vector<QPushButton *> m_tabButtons; std::vector<QCheckBox *> m_binds;
     Family m_f[2]{}; QJsonArray m_all; QJsonObject m_old; QHash<QString, QString> m_advNew; bool m_filling = false, m_busy = false, m_loaded = false; QTimer m_sample;
 };

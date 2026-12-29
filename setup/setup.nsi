@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include WinVer.nsh
 !include FileFunc.nsh
-!define VERSION "1.0.2"
+!define VERSION "1.0.3"
 !ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
   !define ROOT HKCU
   !define KEY "Software\NetMonitorSetupTest"
@@ -49,12 +49,19 @@ VIAddVersionKey LegalCopyright ""
 
 !macro WAITCLOSED ; eine laufende EXE lässt sich nicht zum Schreiben öffnen
   ${If} ${FileExists} "$INSTDIR\NetMonitor.exe"
+    StrCpy $9 0
     ${Do}
       ClearErrors
       FileOpen $0 "$INSTDIR\NetMonitor.exe" a
       ${IfNot} ${Errors}
         FileClose $0
         ${Break}
+      ${EndIf}
+      ${If} ${Silent} ; beim Update beendet sich NetMonitor gerade selbst
+      ${AndIf} $9 < 60
+        IntOp $9 $9 + 1
+        Sleep 500
+        ${Continue}
       ${EndIf}
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "NetMonitor läuft noch. Bitte beenden: Rechtsklick auf das Symbol neben der Uhr, dann Beenden." /SD IDCANCEL IDRETRY +3
       SetErrorLevel 2
@@ -83,7 +90,17 @@ Function .onVerifyInstDir ; immer ein eigener Ordner
   ${EndIf}
 FunctionEnd
 Function Launch
-  Exec '"$INSTDIR\NetMonitor.exe"'
+  !ifdef TEST
+    FileOpen $0 "$INSTDIR\gestartet.txt" w
+    FileWrite $0 "$2"
+    FileClose $0
+  !else
+    ${If} $2 == "=tray" ; war vor dem Update nur neben der Uhr zu sehen
+      Exec '"$INSTDIR\NetMonitor.exe" --autostart'
+    ${Else}
+      Exec '"$INSTDIR\NetMonitor.exe"'
+    ${EndIf}
+  !endif
 FunctionEnd
 
 Function Npcap ; aktuelle Version von npcap.com holen, falls sie fehlt oder veraltet ist
@@ -149,6 +166,12 @@ Section "NetMonitor" Main
   WriteRegDWORD ${ROOT} "${KEY}" "EstimatedSize" $0
   ${IfNot} ${Silent} ; der freie Npcap-Installer lässt sich nur sichtbar ausführen
     Call Npcap
+  ${EndIf}
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/UPDATE" $2
+  ${IfNot} ${Errors}
+    Call Launch
   ${EndIf}
 SectionEnd
 Section /o "Symbol auf dem Desktop" Desk

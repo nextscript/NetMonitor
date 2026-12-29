@@ -51,20 +51,20 @@ private:
 };
 
 /** Seite "Leitung": Überwachung, Lasttest, Verlauf und Optimierung. */
-class ShapePage; class StabilityPage;
+class ShapePage; class StabilityPage; class StatsPage;
 class LinePage : public QWidget {
     Q_OBJECT
 public:
     explicit LinePage(Engine *e);
-    void showTab(int i);
+    void showTab(int i); bool testing() const { return m_test.phase() != BloatTest::Off && m_test.phase() != BloatTest::Done; }
     void demo(); // Beispieldaten für Bildschirmfotos
 signals:
     void message(const QString &text, bool error); void testRunning(bool on);
 private:
     QWidget *buildMonitor(); QWidget *buildBloat(); QWidget *buildHistory(); QWidget *buildTune();
-    void stats(); void fillHistory(); void readTcp(const QJsonArray &set = QJsonArray()); void showResult(const QString &err); void findMtu(); void setMtu(int mtu);
+    void stats(); void fillHistory(); void readTcp(const QJsonArray &set = QJsonArray()); void showResult(const QString &err); void fillBloat(const BloatTest::Result &r); void findMtu(); void setMtu(int mtu);
     QJsonArray tcpChanges(const QJsonObject &want) const;
-    Engine *m_e; ShapePage *m_shape; StabilityPage *m_stable; QStackedWidget *m_tabs; std::vector<QPushButton *> m_tabButtons; QLabel *m_tile[4]{}, *m_hint, *m_bloatText, *m_bloatTiles[5]{}, *m_sum, *m_mtuText, *m_tcpState; QTableWidget *m_live, *m_progs; PingView *m_ping; BloatView *m_bloat; HistoryView *m_hist; QComboBox *m_range; QPushButton *m_start, *m_mtuSet, *m_mtuFind, *m_tcpApply, *m_tcpBack, *m_tcpBest; BloatTest m_test; QHash<QString, QComboBox *> m_tcp; QJsonObject m_tcpNow; int m_mtu = 0; bool m_tcpRead = false; std::unique_ptr<QThread> m_worker;
+    Engine *m_e; ShapePage *m_shape; StabilityPage *m_stable; StatsPage *m_stats; QStackedWidget *m_tabs; std::vector<QPushButton *> m_tabButtons; QLabel *m_tile[4]{}, *m_hint, *m_bloatText, *m_bloatTiles[5]{}, *m_sum, *m_mtuText, *m_tcpState; QTableWidget *m_live, *m_progs; PingView *m_ping; BloatView *m_bloat; HistoryView *m_hist; QComboBox *m_range; QPushButton *m_start, *m_mtuSet, *m_mtuFind, *m_tcpApply, *m_tcpBack, *m_tcpBest; BloatTest m_test; QHash<QString, QComboBox *> m_tcp; QJsonObject m_tcpNow; int m_mtu = 0; bool m_tcpRead = false; std::unique_ptr<QThread> m_worker;
 public:
     ~LinePage() override { if (m_worker) m_worker->wait(); }
 };

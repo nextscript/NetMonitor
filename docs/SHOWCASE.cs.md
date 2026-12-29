@@ -19,7 +19,7 @@ NetMonitor ukazuje, které programy na vašem počítači s Windows právě s k�
 **Méně se hodí pro**
 
 - **Firmy s mnoha počítači:** chybí centrální správa.
-- **Řízení celé domácí sítě:** NetMonitor vidí a zpomaluje jen počítač, na kterém běží.
+- **Řízení celé domácí sítě:** NetMonitor ukazuje zařízení v domácí síti, měří a omezuje ale jen PC, na kterém běží.
 - **Náhradu antiviru:** nerozpozná škodlivý software.
 - **Počítače bez práv správce:** program je při spuštění vyžaduje.
 
@@ -44,6 +44,9 @@ Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na 
 - Otevření portů, na přání jen pro domácí síť
 - Blokování příchozích připojení TCP jedním zaškrtnutím
 - *Blokovat vše* okamžitě odpojí počítač od sítě
+- Blokování celých zemí a síťových operátorů s výjimkami pro programy a adresy
+- Přehled *Soukromí*: který program jak pravidelně mluví s kterou službou; známé reklamní a statistické služby jsou označené
+- Export a import pravidel a návrat k dřívějším verzím
 
 Při prvním spuštění se programy, které jsou online v první minutě, považují za povolené. Základní služby Windows a připojení do domácí sítě odcházejí bez dotazu.
 
@@ -54,6 +57,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 
 - Dělí linku spravedlivě mezi programy a drží krátké fronty (podle metod CAKE a FQ-CoDel)
 - Pro každý program: nejvyšší rychlost, zaručené minimum a priorita
+- Volitelně automaticky: přednost pro spuštěné hry a rezervované odesílání pro OBS a další streamovací programy
 - Změří kapacitu linky jedním tlačítkem
 - Sám sníží rychlost, když při zátěži rostou doby odezvy
 - Provozu v domácí síti se nedotýká
@@ -64,10 +68,13 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 *Průběžné měření k routeru a do internetu, zde s ukázkovými hodnotami.*
 
 - Ping, jitter a ztráta paketů každou sekundu, zvlášť pro router a internet
-- Test bufferbloatu se známkou od A+ do F: jak moc linka zpomalí při plné zátěži?
+- Test bufferbloatu se známkou od A+ do F: jak moc linka zpomalí při plné zátěži? Upozorní i na krátké špičky (P95).
 - Historie až 12 měsíců s programy, které spotřebují nejvíc
 - Rozpozná hlasové a video hovory (Discord, Teams, Zoom, TeamSpeak …) a jejich ztrátu paketů
 - Najde vhodnou velikost paketů (MTU) a nastaví hodnoty TCP. Původní hodnoty TCP lze obnovit.
+- Týdenní přehled hodin, kdy je připojení špatné
+- Datové limity pro programy na den, týden a měsíc, s hlášením a volitelným blokováním
+- Informace z routeru nebo FRITZ!Boxu a historie veřejné IP adresy
 
 ### Linka: test stability
 
@@ -90,10 +97,13 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 | Test rychlosti | Jak rychlá je linka a jaká byla dřív? |
 | DNS | Který server DNS odpovídá nejrychleji? |
 | Test DNS | Které servery DNS vidí internet a poznají podvržené odpovědi? |
+| Mezipaměť DNS | Které názvy si Windows uložil? Prohledat a vyprázdnit. |
 | Trasa (traceroute, MTR) | Na které zastávce se ztrácejí pakety? Export do CSV. |
 | Wi-Fi | Jak dobrý je příjem a který kanál je volný? |
 | Kontrola adaptéru | Je něco v nepořádku s připojením, DNS, velikostí paketů nebo kabelem? |
 | Výpadky | Kdy linka vypadla a mohl za to router, nebo poskytovatel? |
+| Sokety | Který program drží které spojení otevřené a v jakém stavu TCP? |
+| Špičky zatížení | Objevují se špičky dlouhé pár milisekund, které žádný sekundový ukazatel neukáže? |
 
 ### Diagnostika: test DNS
 
@@ -108,7 +118,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 ### Přesměrování: proxy podle programu nebo domény
 
 - Posílá jednotlivé programy nebo domény přes proxy SOCKS5 nebo HTTP, například přes běžící službu Tor
-- Funguje u programů, které respektují proxy Windows, tedy u prohlížečů a mnoha aplikací
+- Funguje u programů, které respektují proxy Windows, a volitelně i u těch, které ji ignorují
 - **Neplatí pro hry a provoz UDP.** Ty jdou dál přímo do sítě.
 - Při vypnutí obnoví předchozí proxy Windows
 
@@ -117,12 +127,16 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Adresa IP, brána, DNS, MTU, metrika, volby ovladače a protokoly na jednom místě
 - Před použitím ukáže, co se změní
 - Potom se zeptá, zda připojení ještě funguje. Bez odpovědi po 30 sekundách vrátí staré hodnoty.
+- Dvojklik na adaptér ukáže zařízení v síti jako mesh nebo seznam, s IP, MAC, výrobcem a vlastními názvy
+- Typ zařízení se zobrazí, jen když ho uvede zařízení nebo FRITZ!Box, nebo když je jednoznačný. Jinak ho nastavíte sami.
 
 ### A navíc
 
 <img src="img/cs/widget.png" width="264" alt="Widget na ploše se stahováním a odesíláním">
 
 Malý widget na ploše ukazuje stahování a odesílání. K tomu ikona vedle hodin, automatické spouštění a upozornění na nové programy nebo výpadky.
+
+NetMonitor se sám udržuje aktuální: stahuje nové verze z GitHubu, kontroluje jejich podpis a instaluje je v klidné chvíli. Lze to vypnout.
 
 ### Jazyky
 
@@ -157,11 +171,15 @@ Malý widget na ploše ukazuje stahování a odesílání. K tomu ikona vedle ho
 
 - **Blokování, přesměrování a řízení šířky pásma působí jen tehdy, když NetMonitor běží.** Firewall Windows zůstává nezávisle aktivní.
 - **Spotřeba dat:** test rychlosti, test bufferbloatu a kalibrace spotřebují podle rychlosti až 1 GB, test zátěže v testu stability na rychlých linkách několik GB. Testy se rozdělují na servery Hetzner, Cloudflare, FS IT-Systeme, Clouvider a CESNET.
-- **Sledování linky:** každou sekundu posílá malý testovací paket na váš router a na 1.1.1.1 (Cloudflare) a lze je vypnout.
+- **Sledování linky:** každou sekundu posílá malý testovací paket na váš router a na 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) a 9.9.9.9 (Quad9) a lze je vypnout.
 - **Test DNS:** při externím testu vidí služba dnscheck.tools adresy vašich resolverů DNS a ipify.org vaši veřejnou IP. Spustí se jen stiskem tlačítka.
 - **Uložená data:** nastavení a historie jsou ve vašem počítači v `%APPDATA%\NetMonitor`. Měření testu stability se po 30 dnech mažou, výsledky testu DNS se vůbec neukládají. Hesla k proxy se ukládají šifrovaně.
-- **Antivirus:** řízení šířky pásma používá ovladač WinDivert. Některé ochranné programy ho blokují.
+- **Domácí síť:** Při otevření přehledu zařízení se NetMonitor dotazuje zařízení ve vlastní síti (ARP, Bonjour, UPnP, NetBIOS). Přihlášení k FRITZ!Boxu je dobrovolné a heslo je v PC uloženo šifrovaně. Pokud router veřejnou IP nesdělí, ptá se NetMonitor služby Cloudflare jen s vaším souhlasem.
+- **Aktualizace a kontakty:** Jednou denně se NetMonitor ptá GitHubu na novou verzi. Seznam v části *Soukromí* zůstává ve vašem PC, po 90 dnech se smaže a lze ho vypnout.
+- **Antivirus:** řízení šířky pásma a přesměrování programů, které ignorují proxy Windows, používají ovladač WinDivert. Některé ochranné programy ho blokují.
 
 ## Použité součásti
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 nebo GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) a data AS z [Route Views](https://www.routeviews.org) (CC BY 4.0).
+
+Seznam výrobců pochází od IEEE, loga ze [Simple Icons](https://simpleicons.org) (CC0). Všechny ochranné známky patří jejich vlastníkům.

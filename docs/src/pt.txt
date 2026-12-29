@@ -9,7 +9,7 @@ Adequado para
 **Interessados em tecnologia** que querem ajustar adaptadores, DNS, MTU e valores TCP num só sítio.
 Menos adequado para
 **Empresas com muitos PC:** não há gestão central.
-**Controlar toda a rede doméstica:** o NetMonitor só vê e trava o PC em que está a correr.
+**Controlar toda a rede doméstica:** O NetMonitor mostra os dispositivos da rede, mas só mede e limita o PC em que funciona.
 **Substituir um antivírus:** não deteta software malicioso.
 **PC sem direitos de administrador:** o programa pede-os ao arrancar.
 O que faz
@@ -27,12 +27,16 @@ Regras próprias para programas, endereços e portas, com prazo se quiseres
 Abrir portas, se quiseres só para a rede doméstica
 Bloquear ligações TCP de entrada com uma caixa de seleção
 *Bloquear tudo* desliga logo o PC da rede
+Bloquear países inteiros e operadores de rede, com exceções para programas e endereços
+Vista *Privacidade*: que programa fala com que serviço e com que regularidade; os serviços conhecidos de publicidade e estatísticas estão assinalados
+Exportar e importar regras ou voltar a versões anteriores
 No primeiro arranque, os programas que estiverem em linha no primeiro minuto contam como permitidos. Os serviços essenciais do Windows e as ligações à rede doméstica saem sem perguntar.
 Linha: repartir a largura de banda
 Controlo da largura de banda com transferência e envio
 Controlo da largura de banda, aqui com valores de exemplo.
 Reparte a linha de forma justa entre os programas e mantém as filas curtas (segundo os métodos CAKE e FQ-CoDel)
 Por programa: velocidade máxima, mínimo garantido e prioridade
+Opcional e automático: prioridade para jogos em execução e envio reservado para o OBS e outros programas de streaming
 Mede a capacidade da linha com um botão
 Baixa a velocidade sozinho quando os tempos de resposta sobem sob carga
 Não mexe no tráfego da rede doméstica
@@ -40,10 +44,13 @@ Linha: monitorizar e testar
 Monitorização da linha com ping, jitter e perda de pacotes
 Medição contínua até ao router e à Internet, aqui com valores de exemplo.
 Ping, jitter e perda de pacotes a cada segundo, em separado para router e Internet
-Teste de bufferbloat com nota de A+ a F: quão lenta fica a linha em plena carga?
+Teste de bufferbloat com nota de A+ a F: quão lenta fica a linha em plena carga? Assinala também picos breves (P95).
 Histórico até 12 meses, com os programas que mais gastam
 Reconhece chamadas de voz e vídeo (Discord, Teams, Zoom, TeamSpeak …) e a sua perda de pacotes
 Encontra o tamanho certo dos pacotes (MTU) e ajusta valores TCP. Os valores TCP originais podem ser repostos.
+Vista semanal das horas em que a ligação é má
+Limites de dados por programa por dia, semana e mês, com aviso e bloqueio opcional
+Informações do router ou da FRITZ!Box e histórico do endereço IP público
 Linha: teste de estabilidade
 Teste de estabilidade com o router e dois destinos na Internet
 Tempos de resposta do router e da Internet comparados, aqui com valores de exemplo. Cada ponto na linha é um pedido real.
@@ -63,6 +70,8 @@ DNS
 Que servidor DNS responde mais depressa?
 Teste de DNS
 Que servidores DNS vê a Internet, e detetam respostas falsificadas?
+Cache DNS
+Que nomes guardou o Windows? Procurá-los e limpá-los.
 Rota (traceroute, MTR)
 Em que etapa se perdem pacotes? Exportação em CSV.
 Wi-Fi
@@ -71,6 +80,10 @@ Verificar adaptador
 Há algo errado com a ligação, o DNS, o tamanho dos pacotes ou o cabo?
 Quebras
 Quando caiu a linha, e foi o router ou o operador?
+Sockets
+Que programa mantém que ligação aberta, e em que estado TCP?
+Picos de carga
+Há picos de poucos milissegundos que nenhuma indicação por segundo mostra?
 Diagnóstico: teste de DNS
 Teste de DNS com os resolvedores observados e a verificação DNSSEC
 O teste de DNS, aqui com valores de exemplo.
@@ -80,16 +93,19 @@ Verifica com respostas válidas e propositadamente incorretas se o DNSSEC funcio
 O modo *Local* só verifica se os servidores DNS da tua rede doméstica respondem e não envia nada para a Internet. As exportações podem ser mascaradas.
 Desvio: proxies por programa ou domínio
 Envia programas ou domínios por proxies SOCKS5 ou HTTP, por exemplo por um serviço Tor em execução
-Funciona com programas que respeitam o proxy do Windows, ou seja, navegadores e muitas aplicações
+Funciona com programas que respeitam o proxy do Windows e, se quiseres, também com os que o ignoram
 **Não se aplica a jogos nem a tráfego UDP.** Estes continuam a sair diretamente.
 Ao desligar, repõe o proxy anterior do Windows
 Adaptadores: definições com caminho de volta
 Endereço IP, gateway, DNS, MTU, métrica, opções do controlador e protocolos num só sítio
 Mostra o que vai mudar antes de aplicar
 Depois pergunta se a ligação ainda funciona. Sem resposta, repõe os valores antigos ao fim de 30 segundos.
+Um duplo clique num adaptador mostra os dispositivos da rede em malha ou lista, com IP, MAC, fabricante e nomes próprios
+O tipo de dispositivo só aparece se o dispositivo ou a FRITZ!Box o indicar ou se for inequívoco. Caso contrário, é definido por si.
 E ainda
 Widget de secretária com transferência e envio
 Um pequeno widget na secretária mostra transferência e envio. Há também um ícone junto ao relógio, arranque automático e avisos de programas novos ou quebras.
+O NetMonitor mantém-se atualizado: transfere novas versões do GitHub, verifica a sua assinatura e instala-as num momento calmo. Pode ser desligado.
 Línguas
 Alemão, inglês, espanhol, polaco, grego, francês, italiano, português, neerlandês, turco, checo, romeno e russo
 Escolhe-se em *Definições*; caso contrário, o NetMonitor segue o Windows
@@ -122,9 +138,12 @@ Inicia o NetMonitor e confirma o pedido de administrador.
 Bom saber
 **Bloqueio, desvio e controlo da largura de banda só atuam enquanto o NetMonitor está a correr.** A firewall do Windows continua ativa por si.
 **Consumo de dados:** o teste de velocidade, o teste de bufferbloat e a calibração gastam até 1 GB conforme a velocidade, e o teste de carga do teste de estabilidade vários GB em linhas rápidas. Os testes repartem-se por servidores da Hetzner, Cloudflare, FS IT-Systeme, Clouvider e CESNET.
-**Monitorização da linha:** envia a cada segundo um pequeno pacote de teste ao teu router e a 1.1.1.1 (Cloudflare) e pode ser desligada.
+**Monitorização da linha:** envia a cada segundo um pequeno pacote de teste ao teu router e a 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) e 9.9.9.9 (Quad9) e pode ser desligada.
 **Teste de DNS:** com o teste externo, o serviço dnscheck.tools vê os endereços dos teus resolvedores DNS e o ipify.org vê o teu IP público. Só começa quando carregas no botão.
 **Dados guardados:** definições e histórico ficam no teu PC em `%APPDATA%\NetMonitor`. As medições do teste de estabilidade são apagadas ao fim de 30 dias; os resultados do teste de DNS não são guardados. As palavras-passe dos proxies são guardadas cifradas.
-**Antivírus:** o controlo da largura de banda usa o controlador WinDivert. Alguns programas de proteção bloqueiam-no.
+**Rede doméstica:** Ao abrir a vista de dispositivos, o NetMonitor consulta os da própria rede (ARP, Bonjour, UPnP, NetBIOS). O início de sessão na FRITZ!Box é opcional e a palavra-passe fica cifrada no PC. Se o router não indicar o IP público, o NetMonitor só pergunta à Cloudflare com o seu consentimento.
+**Atualizações e contactos:** Uma vez por dia, o NetMonitor pergunta ao GitHub por uma nova versão. A lista em *Privacidade* fica no seu PC, é apagada após 90 dias e pode ser desligada.
+**Antivírus:** o controlo da largura de banda e o redirecionamento de programas que ignoram o proxy do Windows usam o controlador WinDivert. Alguns programas de proteção bloqueiam-no.
 Componentes usados
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) e dados AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).
+A lista de fabricantes vem do IEEE, os logótipos do [Simple Icons](https://simpleicons.org) (CC0). Todas as marcas pertencem aos seus titulares.

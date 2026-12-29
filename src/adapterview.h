@@ -15,11 +15,11 @@ public:
     void sample(); // einmal pro Sekunde
     QSize sizeHint() const override { return {std::max(400, int(m_cards.size()) * 206 + 14), 262}; }
 signals:
-    void picked(int index);
+    void picked(int index); void opened(int index);
 protected:
     void paintEvent(QPaintEvent *) override;
     void mouseMoveEvent(QMouseEvent *e) override;
-    void mousePressEvent(QMouseEvent *e) override;
+    void mousePressEvent(QMouseEvent *e) override; void mouseDoubleClickEvent(QMouseEvent *e) override;
     void leaveEvent(QEvent *) override { m_hover = -1; }
     void showEvent(QShowEvent *) override { m_clock.restart(); m_timer.start(m_calm ? 500 : 33); }
     void hideEvent(QHideEvent *) override { m_timer.stop(); }

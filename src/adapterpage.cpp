@@ -11,11 +11,12 @@ protected:
 };
 static QFrame *box(QVBoxLayout *&l) { auto *f = new QFrame; f->setObjectName("card"); l = new QVBoxLayout(f); l->setContentsMargins(16, 14, 16, 14); l->setSpacing(9); return f; }
 
-AdapterPage::AdapterPage(QWidget *parent) : QWidget(parent)
+void AdapterPage::openDevices(int i) { QString n = m_old["name"].toString(); for (const auto &a : m_all) if (a.toObject()["index"].toInt() == i) n = a.toObject()["name"].toString(); m_devices->open(i ? i : current(), n); m_stack->setCurrentIndex(1); }
+AdapterPage::AdapterPage(Engine *e, QWidget *parent) : QWidget(parent)
 {
-    setObjectName("page"); auto *l = new QVBoxLayout(this); l->setContentsMargins(20, 12, 20, 14); l->setSpacing(10);
-    m_view = new AdapterView; auto *vs = new QScrollArea; vs->setWidget(m_view); vs->setWidgetResizable(true); vs->setFrameShape(QFrame::NoFrame); vs->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); vs->setFixedHeight(272); vs->setStyleSheet("QScrollArea,QScrollArea>QWidget>QWidget{background:transparent}"); l->addWidget(vs); connect(m_view, &AdapterView::picked, this, &AdapterPage::pick);
-    auto *h = new QHBoxLayout; m_title = text({}, "h2"); h->addWidget(m_title); m_info = text({}, "mute"); m_info->setTextInteractionFlags(Qt::TextSelectableByMouse); m_info->setMinimumWidth(50); m_info->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); h->addWidget(m_info, 1);
+    setObjectName("page"); auto *all = new QVBoxLayout(this); all->setContentsMargins(0, 0, 0, 0); m_stack = new QStackedWidget; all->addWidget(m_stack); auto *main = new QWidget; m_stack->addWidget(main); m_stack->addWidget(m_devices = new HomePage(e)); connect(m_devices, &HomePage::back, this, [this] { m_stack->setCurrentIndex(0); m_view->setFocus(); }); auto *l = new QVBoxLayout(main); l->setContentsMargins(20, 12, 20, 14); l->setSpacing(10);
+    m_view = new AdapterView; auto *vs = new QScrollArea; vs->setWidget(m_view); vs->setWidgetResizable(true); vs->setFrameShape(QFrame::NoFrame); vs->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff); vs->setFixedHeight(272); vs->setStyleSheet("QScrollArea,QScrollArea>QWidget>QWidget{background:transparent}"); l->addWidget(vs); connect(m_view, &AdapterView::picked, this, &AdapterPage::pick); connect(m_view, &AdapterView::opened, this, &AdapterPage::openDevices); m_view->setToolTip(tr("Doppelklick: Geräte an diesem Adapter zeigen"));
+    auto *h = new QHBoxLayout; m_title = text({}, "h2"); h->addWidget(m_title); m_info = text({}, "mute"); m_info->setTextInteractionFlags(Qt::TextSelectableByMouse); m_info->setMinimumWidth(50); m_info->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); h->addWidget(m_info, 1); m_show = new QPushButton(tr("Geräte zeigen")); m_show->setToolTip(tr("Auch per Doppelklick auf den Adapter")); connect(m_show, &QPushButton::clicked, this, [this] { openDevices(0); }); h->addWidget(m_show); h->addSpacing(10);
     const char *names[] = {QT_TR_NOOP("Adresse"), QT_TR_NOOP("Erweitert"), QT_TR_NOOP("Protokolle")}; auto *g = new QButtonGroup(this); for (int i = 0; i < 3; ++i) { auto *b = new QPushButton(tr(names[i])); b->setCheckable(true); b->setProperty("nav", true); b->setChecked(!i); g->addButton(b, i); h->addWidget(b); m_tabButtons.push_back(b); } connect(g, &QButtonGroup::idClicked, this, &AdapterPage::showTab); l->addLayout(h);
 
     m_body = new QWidget; auto *bl = new QVBoxLayout(m_body); bl->setContentsMargins(0, 0, 0, 0); m_tabs = new QStackedWidget; bl->addWidget(m_tabs); l->addWidget(m_body, 1);
@@ -46,7 +47,7 @@ void AdapterPage::fade()
 {
     auto *e = new QGraphicsOpacityEffect(m_body); m_body->setGraphicsEffect(e); auto *a = new QPropertyAnimation(e, "opacity", e); a->setDuration(220); a->setStartValue(0.); a->setEndValue(1.); a->setEasingCurve(QEasingCurve::OutCubic); connect(a, &QAbstractAnimation::finished, this, [this, e] { if (m_body->graphicsEffect() == e) m_body->setGraphicsEffect(nullptr); }, Qt::QueuedConnection); a->start();
 }
-void AdapterPage::busy(bool on, const QString &t) { m_busy = on; m_body->setEnabled(!on && !m_old.isEmpty()); m_reload->setEnabled(!on); m_power->setEnabled(!on && !m_old.isEmpty()); m_view->setEnabled(!on); if (on) { m_apply->setEnabled(false); m_reset->setEnabled(false); m_state->setText(t); } else changed(); }
+void AdapterPage::busy(bool on, const QString &t) { m_busy = on; m_body->setEnabled(!on && !m_old.isEmpty()); m_reload->setEnabled(!on); m_power->setEnabled(!on && !m_old.isEmpty()); m_view->setEnabled(!on); m_show->setEnabled(!on && !m_old.isEmpty()); if (on) { m_apply->setEnabled(false); m_reset->setEnabled(false); m_state->setText(t); } else changed(); }
 void AdapterPage::reload(int sel)
 {
     busy(true, tr("Adapter werden gelesen …"));

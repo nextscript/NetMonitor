@@ -76,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_DIR\bin;$env:PATH"
-          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore stabilityMath stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter -o tests.txt,txt
+          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup burstMath contactHistory socketStates fenceRanges homeRouter -o tests.txt,txt
           $code = $LASTEXITCODE
           Get-Content tests.txt
           exit $code
@@ -118,8 +118,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
           (cd release && sha256sum -c <(tr -d '\r' < SHA256SUMS.txt))
+          # NetMonitor nimmt nur Updates an, deren Beschreibung mit diesem Schlüssel unterschrieben ist.
+          test -n "$UPDATE_KEY" || { echo "::error::Secret UPDATE_KEY is missing, it must contain the private update key (PEM)"; exit 1; }
+          f=release/NetMonitor-Setup.exe
+          printf '{"product":"NetMonitor","version":"%s","file":"NetMonitor-Setup.exe","size":%s,"sha256":"%s"}' "${TAG#v}" "$(stat -c %s $f)" "$(sha256sum $f | cut -d' ' -f1)" > release/update.json
+          openssl dgst -sha256 -sign <(printf '%s\n' "$UPDATE_KEY") -out release/update.json.sig release/update.json
           cat > notes.md <<'NOTES'
           **NetMonitor-Setup.exe** installs NetMonitor for Windows 10 (1809 or later) and Windows 11, 64-bit. If [Npcap](https://npcap.com) is missing, the installer downloads it and starts its setup.
 

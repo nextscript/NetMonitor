@@ -19,7 +19,7 @@ NetMonitor muestra qué programas de tu PC con Windows están hablando con quié
 **Menos adecuado para**
 
 - **Empresas con muchos PC:** no hay administración central.
-- **Controlar toda la red doméstica:** NetMonitor solo ve y frena el PC en el que se ejecuta.
+- **Controlar toda la red doméstica:** NetMonitor muestra los dispositivos de la red, pero solo mide y limita el PC en el que se ejecuta.
 - **Sustituir a un antivirus:** no detecta software malicioso.
 - **PC sin derechos de administrador:** el programa los pide al iniciarse.
 
@@ -44,6 +44,9 @@ Los lugares proceden de una base de datos incluida. No se consulta nada en Inter
 - Abrir puertos, si quieres solo para la red doméstica
 - Bloquear las conexiones TCP entrantes con una casilla
 - *Bloquear todo* desconecta el PC de la red al instante
+- Bloquear países enteros y operadores de red, con excepciones para programas y direcciones
+- Vista *Privacidad*: qué programa habla con qué servicio y con qué regularidad; los servicios conocidos de publicidad y estadísticas están marcados
+- Exportar e importar reglas o volver a versiones anteriores
 
 En el primer inicio, los programas que estén en línea durante el primer minuto se consideran permitidos. Los servicios básicos de Windows y las conexiones a la red doméstica salen sin preguntar.
 
@@ -54,6 +57,7 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 
 - Reparte la línea de forma justa entre los programas y mantiene cortas las colas (según los métodos CAKE y FQ-CoDel)
 - Por programa: velocidad máxima, mínimo garantizado y prioridad
+- Opcional y automático: prioridad para los juegos en marcha y subida reservada para OBS y otros programas de streaming
 - Mide la capacidad de la línea con un botón
 - Baja la velocidad por sí solo cuando los tiempos de respuesta suben con carga
 - No toca el tráfico de la red doméstica
@@ -64,10 +68,13 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 *Medición continua al router y a Internet, aquí con valores de ejemplo.*
 
 - Ping, jitter y pérdida de paquetes cada segundo, por separado para router e Internet
-- Test de bufferbloat con nota de A+ a F: ¿cuánto se ralentiza la línea a plena carga?
+- Test de bufferbloat con nota de A+ a F: ¿cuánto se ralentiza la línea a plena carga? También avisa de picos breves (P95).
 - Historial de hasta 12 meses, con los programas que más consumen
 - Detecta llamadas de voz y vídeo (Discord, Teams, Zoom, TeamSpeak …) y su pérdida de paquetes
 - Encuentra el tamaño de paquete adecuado (MTU) y ajusta los valores TCP. Los valores TCP originales se pueden restaurar.
+- Vista semanal de las horas en que la conexión va mal
+- Límites de datos por programa al día, a la semana y al mes, con aviso y bloqueo opcional
+- Información del router o de la FRITZ!Box e historial de la dirección IP pública
 
 ### Línea: test de estabilidad
 
@@ -90,10 +97,13 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 | Test de velocidad | ¿Qué velocidad tiene la línea y cuál tenía antes? |
 | DNS | ¿Qué servidor DNS responde más rápido? |
 | Prueba de DNS | ¿Qué servidores DNS ve Internet y detectan respuestas falsificadas? |
+| Caché DNS | ¿Qué nombres ha guardado Windows? Buscarlos y vaciarlos. |
 | Ruta (traceroute, MTR) | ¿En qué salto se pierden paquetes? Exportación en CSV. |
 | Wifi | ¿Qué tal es la señal y qué canal está libre? |
 | Revisar adaptador | ¿Falla algo en la conexión, el DNS, el tamaño de paquete o el cable? |
 | Cortes | ¿Cuándo se cayó la línea, y fue el router o el proveedor? |
+| Sockets | ¿Qué programa mantiene abierta qué conexión y en qué estado TCP? |
+| Picos de carga | ¿Hay picos de pocos milisegundos que ningún indicador por segundos muestra? |
 
 ### Diagnóstico: prueba de DNS
 
@@ -108,7 +118,7 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 ### Desvío: proxies por programa o dominio
 
 - Envía programas o dominios concretos por proxies SOCKS5 o HTTP, por ejemplo por un servicio Tor en marcha
-- Funciona con programas que respetan el proxy de Windows, es decir, navegadores y muchas aplicaciones
+- Funciona con programas que respetan el proxy de Windows y, si quieres, también con los que lo ignoran
 - **No vale para juegos ni tráfico UDP.** Estos siguen saliendo directamente.
 - Al apagarlo restaura el proxy de Windows anterior
 
@@ -117,12 +127,16 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 - Dirección IP, puerta de enlace, DNS, MTU, métrica, opciones del controlador y protocolos en un solo lugar
 - Muestra lo que va a cambiar antes de aplicarlo
 - Después pregunta si la conexión sigue funcionando. Sin respuesta, restaura los valores anteriores a los 30 segundos.
+- Con doble clic en un adaptador se ven los dispositivos de la red como malla o lista, con IP, MAC, fabricante y nombres propios
+- El tipo de dispositivo solo aparece si lo indica el propio dispositivo o la FRITZ!Box, o si es inequívoco. Si no, lo defines tú.
 
 ### Además
 
 <img src="img/es/widget.png" width="264" alt="Widget de escritorio con descarga y subida">
 
 Un pequeño widget en el escritorio muestra descarga y subida. También hay un icono junto al reloj, inicio automático y avisos de programas nuevos o cortes.
+
+NetMonitor se mantiene actualizado: descarga las versiones nuevas de GitHub, comprueba su firma y las instala en un momento tranquilo. Se puede desactivar.
 
 ### Idiomas
 
@@ -157,11 +171,15 @@ Un pequeño widget en el escritorio muestra descarga y subida. También hay un i
 
 - **El bloqueo, el desvío y el control de ancho de banda solo actúan mientras NetMonitor está en marcha.** El cortafuegos de Windows sigue activo por su cuenta.
 - **Consumo de datos:** el test de velocidad, el de bufferbloat y la calibración gastan hasta 1 GB cada uno según la velocidad; el test de carga del test de estabilidad, varios GB en líneas rápidas. Las pruebas se reparten entre servidores de Hetzner, Cloudflare, FS IT-Systeme, Clouvider y CESNET.
-- **Supervisión de la línea:** envía cada segundo un pequeño paquete de prueba a tu router y a 1.1.1.1 (Cloudflare), y se puede desactivar.
+- **Supervisión de la línea:** envía cada segundo un pequeño paquete de prueba a tu router y a 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) y 9.9.9.9 (Quad9), y se puede desactivar.
 - **Prueba de DNS:** con la prueba externa, el servicio dnscheck.tools ve las direcciones de tus resolutores DNS e ipify.org ve tu IP pública. Solo empieza al pulsar el botón.
 - **Datos guardados:** los ajustes y el historial están en tu PC, en `%APPDATA%\NetMonitor`. Las mediciones del test de estabilidad se borran a los 30 días; los resultados de la prueba de DNS no se guardan. Las contraseñas de proxy se guardan cifradas.
-- **Antivirus:** el control de ancho de banda usa el controlador WinDivert. Algunos programas de protección lo bloquean.
+- **Red doméstica:** Al abrir la vista de dispositivos, NetMonitor consulta los de la propia red (ARP, Bonjour, UPnP, NetBIOS). Iniciar sesión en la FRITZ!Box es opcional y la contraseña se guarda cifrada en el PC. Si el router no indica la IP pública, NetMonitor pregunta a Cloudflare solo con tu permiso.
+- **Actualizaciones y contactos:** Una vez al día NetMonitor pregunta a GitHub por una versión nueva. La lista de *Privacidad* se queda en tu PC, se borra a los 90 días y se puede desactivar.
+- **Antivirus:** el control de ancho de banda y la redirección de programas que ignoran el proxy de Windows usan el controlador WinDivert. Algunos programas de protección lo bloquean.
 
 ## Componentes utilizados
 
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 o GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) y datos de AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).
+
+La lista de fabricantes procede del IEEE y los logotipos de [Simple Icons](https://simpleicons.org) (CC0). Todas las marcas pertenecen a sus titulares.

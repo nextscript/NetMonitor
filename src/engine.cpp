@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "rulestore.h"
 #include "winsys.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -16,27 +17,32 @@ Engine::Engine(QObject *parent) : QObject(parent)
     connect(&m_router, &Router::closed, this, [this](quint16 p) { QTimer::singleShot(3000, this, [this, p] { m_table.dropOwner(p); }); });
     m_router.whoIs = [](quint16 cp, quint16 rp) { for (const auto &r : winsys::connections()) if (r.proto == 6 && r.lport == cp && r.rport == rp) return winsys::process(r.pid); return ProcInfo{}; };
     m_router.decide = [this](const ProcInfo &p, const QString &h, int port, const QString &ip) { return decide(p, h, port, ip); };
+    m_router.origin = [this](const QString &p, quint16 port) -> std::optional<Router::Origin> { const auto o = m_catch.accept(Ip::parse(p), port); if (!o) return {}; return Router::Origin{o->ip.str(), o->port, winsys::process(o->pid)}; };
+    m_router.released = [this](const QString &p, quint16 port) { m_catch.release(Ip::parse(p), port); }; m_router.byName = [this](const ProcInfo &p) { return cfg.namesMatter(p.exe); }; m_router.nameOf = [this](const QString &ip) { return m_table.name(Ip::parse(ip)); };
     m_table.geo = [this](const Ip &ip) { return m_geo.find(ip); }; m_table.procInfo = winsys::process;
-    stability.environment = [this] { const auto &s = cfg.shape; return QJsonObject{{"bandwidth_control", m_shaper.active()}, {"mode", s.mode == shape::FqCodel ? "fq_codel" : "cake"}, {"download_mbit", s.down * 8 / 1e6}, {"upload_mbit", s.up * 8 / 1e6}, {"dynamic", s.dynamic}, {"low_latency", s.lowLatency}, {"proxy_routing", m_router.active()}}; };
+    stability.environment = [this] { const auto s = effectiveShape(); return QJsonObject{{"bandwidth_control", m_shaper.active()}, {"mode", s.mode == shape::FqCodel ? "fq_codel" : "cake"}, {"download_mbit", s.down * 8 / 1e6}, {"upload_mbit", s.up * 8 / 1e6}, {"dynamic", s.dynamic}, {"low_latency", s.lowLatency}, {"proxy_routing", m_router.active()}}; };
 }
 
 void Engine::start(const QString &geoDir)
 {
     m_running = true; m_started = QDateTime::currentMSecsSinceEpoch(); m_learning = !cfg.learned;
-    m_fw.onDrop = [this](const Firewall::Drop &d) { QMetaObject::invokeMethod(this, [this, d] { wantPermission(d); }, Qt::QueuedConnection); };
+    m_fw.onDrop = [this](const Firewall::Drop &d) { QMetaObject::invokeMethod(this, [this, d] { if (d.fence) { noteBlocked(d.path, d.ip, m_table.name(Ip::parse(d.ip)), d.inbound); emit fenceChanged(); } else wantPermission(d); }, Qt::QueuedConnection); }; m_dataDir = geoDir;
+    connect(&m_fence, &fence::Guard::changed, this, [this] { m_fw.setFence(m_fence.filters()); m_router.recheck(); if (!m_fence.error().isEmpty()) emit message(m_fence.error(), true); emit fenceChanged(); });
     if (m_learning && cfg.ask) emit message(tr("Erster Start: Programme, die in der nächsten Minute online sind, gelten als erlaubt. Danach fragt NetMonitor bei jedem neuen."), false);
     if (!m_geo.open(geoDir)) emit message(tr("Standortdaten fehlen (Ordner data). Orte und Betreiber werden nicht angezeigt."), true);
     refreshNames();
     // Nach einem Absturz könnte Windows noch auf unseren Router zeigen.
     if (!cfg.savedProxy.isEmpty()) { winsys::setSystemProxy(cfg.savedProxy); cfg.savedProxy = {}; save(); }
-    if (m_fw.open()) applyRules(); else emit message(tr("Firewall ist nicht verfügbar. %1").arg(m_fw.error()), true);
+    if (m_fw.open()) { applyRules(); if (cfg.fence.useful()) m_fence.apply(cfg.fence, m_dataDir, true); } else emit message(tr("Firewall ist nicht verfügbar. %1").arg(m_fw.error()), true);
     selectAdapter(cfg.adapter);
     if (cfg.routing) setRouting(true);
     QDir().mkpath(QFileInfo(Config::file()).absolutePath());
     if (!history.open(QFileInfo(Config::file()).absolutePath() + "/history.db")) emit message(tr("Verlauf lässt sich nicht speichern: %1").arg(history.error()), true); else history.prune(m_started / 1000);
+    m_backup.setSingleShot(true); connect(&m_backup, &QTimer::timeout, this, [this] { rulestore::snapshot(backupDir(), cfg.firewallJson(), QDateTime::currentMSecsSinceEpoch()); }); m_backup.start(2000);
+    m_quota.load(cfg.quotaState); for (auto i = cfg.limits.begin(); i != cfg.limits.end(); ++i) for (int p = 0; p < 3; ++p) m_quota.seed(i.key(), p, history.used(i.key(), Quota::begin(p, m_started / 1000)), m_started / 1000); if (limitRules(m_started / 1000)) applyRules();
     if (cfg.shape.on && !startShaper()) emit message(tr("Bandbreitensteuerung ist nicht aktiv. %1").arg(m_shapeError), true);
-    startPings();
-    m_drain.start(100); m_poll.start(500); m_tick.start(1000);
+    startPings(); home.setLogin(cfg.fritzUser, cfg.fritzPass, cfg.fritzHost); home.setLookup(cfg.wanLookup); home.start(geoDir, QFileInfo(Config::file()).absolutePath() + "/home.json");
+    applyBurstLimit(); connect(this, &Engine::historyChanged, this, &Engine::applyBurstLimit); m_drain.start(100); m_poll.start(500); m_tick.start(1000);
 }
 void Engine::demo(const QString &geoDir)
 {
@@ -45,7 +51,7 @@ void Engine::demo(const QString &geoDir)
         {"23.52.40.10", "store.steampowered.com", "Akamai", "", "NL", 443, 12, 2}, {"155.133.226.75", "cm.steampowered.com", "Valve Corporation", "", "DE", 443, 30, 4}, {"104.18.32.10", "launcher.epicgames.com", "Cloudflare, Inc.", "", "US", 443, 4, 1}, {"142.250.110.108", "imap.gmail.com", "Google LLC", "", "BE", 993, 2, 1}, {"160.79.104.10", "api.anthropic.com", "Anthropic, PBC", "", "US", 443, 22, 34}, {"192.168.1.1", "", "", "", "", 443, 1, 1}, {"192.168.1.40", "", "", "", "", 445, 14, 4}};
     static const std::vector<App> apps{{"chrome.exe", {0, 1, 2}}, {"firefox.exe", {3, 4}}, {"Discord.exe", {5, 6}}, {"steam.exe", {7, 8}}, {"EpicGamesLauncher.exe", {9}}, {"thunderbird.exe", {10}}, {"claude.exe", {11}}, {"System", {12, 13}}};
     static QHash<QString, QString> paths; for (const auto &r : winsys::connections()) { const auto p = winsys::process(r.pid); if (!p.path.isEmpty()) paths[p.exe.toLower()] = p.path; } for (const char *root : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}) for (const auto &a : apps) { const QString x = QSettings(QString(root) + "\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + a.exe, QSettings::NativeFormat).value(".").toString().remove('"'); if (!x.isEmpty()) paths[QString(a.exe).toLower()] = x; } // echte Symbole, nur zum Zeichnen
-    const Ip me = Ip::parse("192.168.1.20");
+    const Ip me = Ip::parse("192.168.1.20"); home.demo();
     (void)m_geo.open(geoDir); m_table.local = {me}; m_table.geo = [this](const Ip &ip) { for (const auto &h : hosts) if (ip.str() == h.ip) return GeoInfo{h.city, h.code, countryName(h.code), h.org}; return m_geo.find(ip); }; m_table.procInfo = [](quint32 pid) { const QString e = apps[size_t(pid / 100 - 1)].exe; return ProcInfo{pid, e, paths.value(e.toLower()), {}}; };
     std::vector<ConnRow> rows; std::vector<int> of; quint16 port = 51200; for (size_t a = 0; a < apps.size(); ++a) for (int h : apps[a].hosts) { const auto &x = hosts[size_t(h)]; if (*x.name) m_table.setName(Ip::parse(x.ip), x.name); rows.push_back({6, me, ++port, Ip::parse(x.ip), quint16(x.port), quint32(a + 1) * 100, false}); of.push_back(h); }
     const qint64 t = QDateTime::currentMSecsSinceEpoch(); const auto ping = [this](qint64 at, int k) { m_line[0].add(at, .9 + .5 * std::fabs(std::sin(k * 1.7))); m_line[1].add(at, 13 + 2.5 * std::sin(k * .9) + 1.5 * std::sin(k * 2.3)); }; for (int k = 0; k < 60; ++k) ping(t - (60 - k) * 1000, k); m_table.applyConnections(rows, t);
@@ -55,10 +61,10 @@ void Engine::demo(const QString &geoDir)
 void Engine::shutdown()
 {
     if (!m_running) return;
-    stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset();
+    home.stop(); stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset(); for (auto &p : m_more) p.reset();
     record(0); history.close(); m_running = false; m_drain.stop(); m_poll.stop(); m_tick.stop(); m_capture.stop(); if (m_namer) m_namer->wait();
     if (!cfg.savedProxy.isEmpty() && winsys::setSystemProxy(cfg.savedProxy)) cfg.savedProxy = {};
-    m_router.close(); m_fw.close(); save();
+    m_router.close(); m_catch.stop(); m_fence.close(); m_fw.close(); save(); // erst die Verbindungen beenden, dann den Treiber
 }
 
 void Engine::selectAdapter(const QString &id)
@@ -115,13 +121,14 @@ void Engine::refreshNames()
 
 void Engine::drain()
 {
-    for (const Packet &p : m_capture.take()) m_table.add(p);
+    for (const Packet &p : m_capture.take()) { m_table.add(p); const bool out = m_table.local.contains(p.src); bursts.add(out ? FlowKey{p.proto, p.src, p.sport, p.dst, p.dport} : FlowKey{p.proto, p.dst, p.dport, p.src, p.sport}, p.ts, out, p.len); }
     if (m_table.takeUnassigned()) poll(); // sofort nachsehen, kurze Verbindungen sind sonst schon wieder weg
     if (auto r = m_table.takePackets(); !r.empty()) emit packets(r);
 }
 void Engine::poll()
 {
-    const auto rows = winsys::connections(); feedShaper(rows); m_table.applyConnections(rows, QDateTime::currentMSecsSinceEpoch());
+    auto rows = winsys::connections(); updateModes(rows); feedShaper(rows); if (m_catch.active()) std::erase_if(rows, [this](const ConnRow &r) { return m_catch.knows(r); }); // abgefangene erscheinen als Verbindung der Umleitung
+    m_table.applyConnections(rows, QDateTime::currentMSecsSinceEpoch());
     for (const auto &f : m_table.flows()) {
         if (m_learning && !f->proc.exe.isEmpty()) {
             const QString k = f->proc.pid == 4 ? QStringLiteral("system") : keyOf(f->proc.path);
@@ -136,24 +143,28 @@ void Engine::tick()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (m_learning && now - m_started > 60000) { m_learning = false; cfg.learned = true; applyRules(); }
-    if (++m_ticks % 60 == 0) winsys::forgetProcesses();
+    if (++m_ticks % 60 == 0) { winsys::forgetProcesses(); m_kinds.clear(); m_known.clear(); }
     if (m_ticks % 5 == 0 && m_table.namesMissing()) refreshNames();
     if (m_ticks % 15 == 0) { // neue Adressen, z. B. nach Wiederverbinden
         m_adapters = adapters();
         for (const auto &a : m_adapters) if (a.id == m_adapter) { m_table.local.clear(); for (const QString &ip : a.ips) m_table.local.insert(Ip::parse(ip)); }
     }
+    bursts.tick(now); for (auto &b : bursts.take()) { const auto f = m_table.flows().value(b.key); b.who = f ? f->label() + ", " + f->hostLabel() : b.key.rip.str(); m_bursts.push_front(std::move(b)); if (m_bursts.size() > 500) m_bursts.pop_back(); }
     const auto old = cfg.rules.size();
     std::erase_if(cfg.rules, [&](const FwRule &r) { return r.until && r.until <= now; });
     if (cfg.rules.size() != old) applyRules();
-    if (m_shaper.active()) m_shapeState = m_shaper.state(); record(now); m_table.tick(now); { double d = 0, u = 0; for (const auto &f : m_table.flows()) if (f->scope == Scope::Internet) { d += f->rd; u += f->ru; } const bool on = m_capture.isRunning(); stability.rate[0] = on ? d : -1; stability.rate[1] = on ? u : -1; } emit updated();
+    if (m_shaper.active()) m_shapeState = m_shaper.state(); record(now); checkLimits(now); m_table.tick(now); { double d = 0, u = 0; for (const auto &f : m_table.flows()) if (f->scope == Scope::Internet) { d += f->rd; u += f->ru; } const bool on = m_capture.isRunning(); stability.rate[0] = on ? d : -1; stability.rate[1] = on ? u : -1; } emit updated();
 }
 // ---- Leitung und Verlauf
 void Engine::startPing(int i, const QString &ip)
 {
     m_ping[i].reset(); m_line[i] = {}; if (ip.isEmpty() || ip == "0.0.0.0") return;
-    m_ping[i] = std::make_unique<Pinger>(ip); connect(m_ping[i].get(), &Pinger::sample, this, [this, i](double ms) { const qint64 t = QDateTime::currentMSecsSinceEpoch(); m_line[i].add(t, ms); if (i == 1) m_shaper.ping(ms);
-        if (!m_panic) if (const auto e = m_outage.add(i == 0, t, ms >= 0); e != diag::OutageDetector::None) { const auto &o = m_outage.current; const bool began = e == diag::OutageDetector::Began; if (!began) history.addOutage({o.start, o.end, o.router}); emit outage(began, o.router, began ? 0 : int((o.end - o.start) / 1000)); }
+    m_ping[i] = std::make_unique<Pinger>(ip); connect(m_ping[i].get(), &Pinger::sample, this, [this, i](double ms) { const qint64 t = QDateTime::currentMSecsSinceEpoch(); m_line[i].add(t, ms); if (i == 1) m_shaper.ping(ms); answered(i, t, ms >= 0);
         emit pinged(i == 0, ms); }); m_ping[i]->start();
+}
+void Engine::answered(int target, qint64 t, bool ok)
+{
+        if (!m_panic) if (const auto e = m_outage.add(target, t, ok); e != diag::OutageDetector::None) { const auto &o = m_outage.current; const bool began = e == diag::OutageDetector::Began; if (!began) history.addOutage({o.start, o.end, o.router}); emit outage(began, o.router, began ? 0 : int((o.end - o.start) / 1000)); }
 }
 void Engine::setMonitor(bool on)
 {
@@ -163,23 +174,42 @@ void Engine::setMonitor(bool on)
 void Engine::startPings()
 {
     const bool on = cfg.monitor, tune = m_shaper.active() && cfg.shape.dynamic; m_outage.reset(); m_gateway = line::route().gateway; startPing(0, on ? m_gateway : QString()); startPing(1, on || tune ? QString(PingTarget) : QString()); if (tune) m_ping[1]->interval = 200; // die Regelung braucht dichtere Messwerte
+    for (int i : {0, 1}) { m_more[i].reset(); if (!on) continue; m_more[i] = std::make_unique<Pinger>(QString(i ? "9.9.9.9" : "8.8.8.8")); connect(m_more[i].get(), &Pinger::sample, this, [this, i](double ms) { answered(2 + i, QDateTime::currentMSecsSinceEpoch(), ms >= 0); }); m_more[i]->start(); } // unabhängige Betreiber, damit ein einzelner Aussetzer nicht als Ausfall gilt
 }
 // ---- Bandbreite
 QString Engine::shapeName(int id) const { const QString k = shapeKey(id); return k.isEmpty() ? tr("Nicht zugeordnet") : QFileInfo(k).fileName(); }
 int Engine::shapeId(const QString &path) { const QString k = Config::key(path); if (k.isEmpty()) return 0; auto &i = m_shapeIds[k]; if (!i) { m_shapeKeys << k; i = int(m_shapeKeys.size()); } return i; }
+QString Engine::driverDir() { const QString d = QCoreApplication::applicationDirPath() + "/windivert"; return QFileInfo::exists(d + "/WinDivert.dll") ? d : QCoreApplication::applicationDirPath() + "/../third_party/windivert"; } // im Entwicklungsordner
 bool Engine::startShaper()
 {
-    QString dir = QCoreApplication::applicationDirPath() + "/windivert"; if (!QFileInfo::exists(dir + "/WinDivert.dll")) dir = QCoreApplication::applicationDirPath() + "/../third_party/windivert"; // im Entwicklungsordner
-    m_shapeError.clear(); m_shapeState = {}; if (!m_shaper.start(dir, cfg.shape, &m_shapeError)) return false; applyBands(); feedShaper(winsys::connections()); return true;
+    m_shapeError.clear(); m_shapeState = {}; if (!m_shaper.start(driverDir(), effectiveShape(), &m_shapeError)) return false; applyBands(); feedShaper(winsys::connections()); return true;
 }
 void Engine::setShaping(bool on)
 {
     cfg.shape.on = on; save(); if (on) { if (!m_shaper.active() && !startShaper()) emit message(tr("Bandbreitensteuerung startet nicht. %1").arg(m_shapeError), true); } else { m_shaper.stop(); m_shapeState = {}; } startPings(); emit shapingChanged();
 }
 void Engine::pauseShaping(bool p) { if (!cfg.shape.on) return; if (p) m_shaper.stop(); else if (!m_shaper.active()) startShaper(); m_shapeState = {}; startPings(); emit shapingChanged(); }
-void Engine::setShape(const shape::Settings &s) { const bool ping = s.dynamic != cfg.shape.dynamic; cfg.shape = s; save(); m_shaper.configure(s); if (ping) startPings(); }
+void Engine::setShape(const shape::Settings &s) { const bool ping = s.dynamic != cfg.shape.dynamic; cfg.shape = s; save(); applyModes(); if (ping) startPings(); }
 void Engine::setBand(const QString &k, const shape::Band &b) { if (b.empty()) cfg.bands.remove(k); else cfg.bands[k] = b; save(); applyBands(); }
-void Engine::applyBands() { QHash<int, shape::Band> h; for (auto i = cfg.bands.begin(); i != cfg.bands.end(); ++i) h[shapeId(i.key())] = i.value(); m_shaper.setBands(h); }
+void Engine::applyBands() { QHash<int, shape::Band> h; const auto all = effectiveBands(); for (auto i = all.begin(); i != all.end(); ++i) h[shapeId(i.key())] = i.value(); m_shaper.setBands(h); }
+// ---- Gaming und Streaming Mode
+QMap<QString, shape::Band> Engine::effectiveBands() const { return modes::bands(cfg.bands, m_modes, cfg.reserve, cfg.shape.up); }
+double Engine::reserved() const { double r = 0; const auto b = effectiveBands(); for (const auto &k : m_modes.streams) r += b.value(k).least[1]; return r; }
+void Engine::applyModes() { m_shaper.configure(effectiveShape()); applyBands(); }
+void Engine::setModes(bool g, bool s, double reserve) { cfg.gaming = g; cfg.streaming = s; cfg.reserve = std::max(6e4, reserve); save(); updateModes(winsys::connections()); applyModes(); }
+void Engine::setGame(const QString &path, std::optional<bool> game) { const QString k = Config::key(path); if (game) cfg.games[k] = *game; else cfg.games.remove(k); m_modeSeen.remove(k); save(); updateModes(winsys::connections()); }
+void Engine::updateModes(const std::vector<ConnRow> &rows)
+{
+    modes::Active a; if (cfg.gaming || cfg.streaming) {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch(); if (m_known.isEmpty() && m_kinds.isEmpty() && cfg.gaming) m_known = modes::knownGames();
+        for (const auto &r : rows) if (const QString p = winsys::process(r.pid).path; !p.isEmpty()) m_modeSeen[Config::key(p)] = now;
+        m_modeSeen.removeIf([&](const auto &x) { return now - x.value() > 30000; }); // Spiele öffnen und schließen Verbindungen, das Profil soll dabei nicht flattern
+        for (auto i = m_modeSeen.begin(); i != m_modeSeen.end(); ++i) {
+            auto k = m_kinds.find(i.key()); if (k == m_kinds.end()) k = m_kinds.insert(i.key(), modes::kindOf(i.key(), m_known)); modes::Kind v = *k; if (const auto g = cfg.games.constFind(i.key()); g != cfg.games.constEnd()) v = *g ? modes::Game : v == modes::Game ? modes::None : v;
+            if (v == modes::Game && cfg.gaming) a.games << i.key(); if (v == modes::Stream && cfg.streaming) a.streams << i.key(); if (v == modes::Bulk && cfg.gaming) a.bulk << i.key(); }
+        for (auto *l : {&a.games, &a.streams, &a.bulk}) l->sort(); }
+    if (a == m_modes) return; m_modes = a; if (m_shaper.active()) applyModes();
+}
 /** Welcher eigene Port gehört welchem Programm? Kurz geschlossene bleiben für nachlaufende Pakete noch bekannt. */
 void Engine::feedShaper(const std::vector<ConnRow> &rows)
 {
@@ -192,23 +222,31 @@ void Engine::record(qint64 now)
     QHash<quint64, Seen> seen;
     for (const auto &f : m_table.flows()) {
         if (f->scope != Scope::Internet) continue; const Seen old = m_seen.value(f->id, {0, 0}); seen.insert(f->id, {f->down, f->up}); const double d = double(f->down - old.down), u = double(f->up - old.up); if (d + u <= 0) continue;
-        m_minDown += d; m_minUp += u; const QString n = f->proc.exe.isEmpty() ? tr("Unbekannt") : f->proc.exe; auto &p = m_use[n]; p.name = n; p.down += d; p.up += u;
+        m_minDown += d; m_minUp += u; const QString n = f->proc.exe.isEmpty() ? tr("Unbekannt") : f->proc.exe; auto &p = m_use[n]; p.name = n; p.down += d; p.up += u; if (cfg.contacts) { const QString s = !f->host.isEmpty() ? History::site(f->host) : !f->geo.org.isEmpty() ? f->geo.org : f->key.rip.str(); auto &c = m_contacts[n + '\n' + s]; c.name = n; c.service = s; c.org = f->geo.org; c.country = f->geo.code; c.asn = f->geo.asn; c.down += d; c.up += u; } if (cfg.limits.contains(n.toLower())) m_quota.add(n.toLower(), d + u, now ? now / 1000 : QDateTime::currentSecsSinceEpoch());
     }
     m_seen = std::move(seen); const qint64 sec = now ? now / 1000 : QDateTime::currentSecsSinceEpoch(); if (!m_minute) m_minute = sec; if (now && sec - m_minute < 60) return;
     const auto &l = m_line[1]; const bool have = !l.v.empty(); history.addMinute({sec, m_minDown, m_minUp, have ? l.average() : -1, have && l.average() >= 0 ? l.jitter() : -1, have ? l.loss() : -1});
-    std::vector<History::Program> v; for (const auto &p : m_use) v.push_back(p); if (!v.empty()) history.addUsage(sec, v); m_use.clear(); m_minDown = m_minUp = 0; m_minute = sec; emit historyChanged();
+    std::vector<History::Program> v; for (const auto &p : m_use) v.push_back(p); if (!v.empty()) history.addUsage(sec, v); m_use.clear(); if (!m_contacts.isEmpty()) history.addContacts(sec, {m_contacts.cbegin(), m_contacts.cend()}); m_contacts.clear(); m_minDown = m_minUp = 0; m_minute = sec; emit historyChanged();
     if (cfg.monitor && now) if (const QString g = line::route().gateway; g != m_gateway) { m_gateway = g; startPing(0, g); } // anderes Netz
 }
 
 // ---- Firewall
 void Engine::applyRules()
 {
-    save();
+    save(); if (m_running) m_backup.start(2000);
     if (!m_fw.active()) { emit message(tr("Regel gespeichert, aber die Firewall ist nicht aktiv. %1").arg(m_fw.error()), true); emit rulesChanged(); return; }
-    const bool ok = [&] { Firewall::State s; s.rules = cfg.rules; s.blockInbound = cfg.blockInbound; s.panic = m_panic; s.ask = cfg.ask && !m_learning; auto o = cfg.allowedOut | m_onceOut, i = cfg.allowedIn | m_onceIn; s.out = QStringList(o.begin(), o.end()) + builtIn(); s.in = QStringList(i.begin(), i.end()); return m_fw.apply(s); }();
+    const bool ok = [&] { Firewall::State s; s.rules = activeRules(); s.blockInbound = cfg.blockInbound; s.panic = m_panic; s.ask = cfg.ask && !m_learning; auto o = cfg.allowedOut | m_onceOut, i = cfg.allowedIn | m_onceIn; s.out = QStringList(o.begin(), o.end()) + builtIn(); s.in = QStringList(i.begin(), i.end()); s.catchPort = m_router.catchPort(); return m_fw.apply(s); }();
     if (!ok || !m_fw.error().isEmpty()) emit message(m_fw.error(), true);
     m_router.recheck(); emit rulesChanged();
 }
+void Engine::setFence(const fence::Settings &s) { cfg.fence = s; save(); if (m_running) m_backup.start(2000); m_fence.apply(s, m_dataDir, m_fw.active()); emit fenceChanged(); }
+void Engine::noteBlocked(const QString &path, const QString &ip, const QString &host, bool in) const
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch(); for (auto i = m_blocked.begin(); i != m_blocked.end(); ++i) if (i->ip == ip && i->path == path && i->inbound == in) { auto b = *i; ++b.count; b.at = now; if (!host.isEmpty()) b.host = host; m_blocked.erase(i); m_blocked.push_front(b); return; }
+    const auto g = m_geo.find(Ip::parse(ip)); m_blocked.push_front({now, path, ip, host, g.country, g.org, in, 1}); if (m_blocked.size() > 200) m_blocked.pop_back();
+}
+void Engine::applyBurstLimit() { for (bool up : {false, true}) { const double s = lineSpeed(up); bursts.limit[up] = cfg.burstLeast > 0 ? cfg.burstLeast : s > 0 ? std::max(1.25e5, s / 2) : 12.5e6; } }
+double Engine::lineSpeed(bool up) const { const auto t = history.tests(1); return t.empty() ? 0 : up ? t[0].up : t[0].down; }
 void Engine::setPanic(bool on) { m_panic = on; m_outage.reset(); applyRules(); }
 void Engine::setBlockInbound(bool on) { cfg.blockInbound = on; applyRules(); }
 int Engine::ruleFor(const FwRule &r) const { for (size_t i = 0; i < cfg.rules.size(); ++i) if (cfg.rules[i].same(r)) return int(i); return -1; }
@@ -223,8 +261,38 @@ void Engine::removeRule(int i) { if (i >= 0 && i < int(cfg.rules.size())) { cfg.
 void Engine::enableRule(int i, bool on) { if (i >= 0 && i < int(cfg.rules.size())) { cfg.rules[size_t(i)].enabled = on; applyRules(); } }
 const FwRule *Engine::ruleOn(const Flow &f) const
 {
-    for (const auto &r : cfg.rules) if (r.matches(f.proc.path, f.key.rip.str(), f.host, f.key.rport, true, f.key.lport, f.key.proto) || r.matches(f.proc.path, f.key.rip.str(), f.host, f.key.rport, false, f.key.lport, f.key.proto)) return &r;
+    for (const auto *l : {&cfg.rules, &m_quotaRules}) for (const auto &r : *l) if (r.matches(f.proc.path, f.key.rip.str(), f.host, f.key.rport, true, f.key.lport, f.key.proto) || r.matches(f.proc.path, f.key.rip.str(), f.host, f.key.rport, false, f.key.lport, f.key.proto)) return &r;
     return nullptr;
+}
+
+bool Engine::quiet() const
+{
+    if (stability.busy()) return false; double rate = 0; for (const auto &f : m_table.flows()) { if (f->closed) continue; if (f->realtime()) return false; if (f->scope == Scope::Internet) rate += f->rd + f->ru; const auto k = modes::kindOf(f->proc.path); if (k == modes::Game || k == modes::Stream) return false; } return !m_router.active() || m_router.tunnels() == 0 || rate < 200000; // umgeleitete Downloads brächen ab
+}
+// ---- Datenlimits und Sicherungen
+QString Engine::backupDir() { return QFileInfo(Config::file()).absolutePath() + "/rules"; }
+void Engine::restoreRules(const QJsonObject &f, bool add)
+{
+    rulestore::snapshot(backupDir(), cfg.firewallJson(), QDateTime::currentMSecsSinceEpoch()); cfg.setFirewallJson(f, add); m_fence.apply(cfg.fence, m_dataDir, m_fw.active()); if (!add) { m_onceOut.clear(); m_onceIn.clear(); m_learning = false; } m_asked.clear(); applyRules(); // der jetzige Stand bleibt als Version erhalten
+}
+void Engine::setLimit(const QString &name, const DataLimit &l)
+{
+    const QString n = name.toLower(); const qint64 now = QDateTime::currentSecsSinceEpoch(); m_quota.forget(n); if (l.any()) { cfg.limits[n] = l; double open = 0; for (auto i = m_use.begin(); i != m_use.end(); ++i) if (i.key().compare(n, Qt::CaseInsensitive) == 0) open += i->down + i->up; for (int p = 0; p < 3; ++p) m_quota.seed(n, p, history.used(n, Quota::begin(p, now)) + open, now); } else cfg.limits.remove(n);
+    cfg.quotaState = m_quota.json(); save(); checkLimits(now * 1000); emit limitsChanged();
+}
+void Engine::liftLimit(const QString &name) { const QString n = name.toLower(); const qint64 now = QDateTime::currentSecsSinceEpoch(); m_quota.lift(n, cfg.limits.value(n), now); cfg.quotaState = m_quota.json(); save(); if (limitRules(now)) applyRules(); emit limitsChanged(); }
+/** Sperren für Programme über ihrem Limit; true, wenn sich etwas geändert hat. */
+bool Engine::limitRules(qint64 now)
+{
+    std::vector<FwRule> r; for (auto i = cfg.limits.begin(); i != cfg.limits.end(); ++i) if (const auto until = m_quota.blockedUntil(i.key(), *i, now)) {
+        QSet<QString> paths; const auto add = [&](const QString &p) { if (!p.isEmpty() && QFileInfo(p).fileName().compare(i.key(), Qt::CaseInsensitive) == 0) paths.insert(QDir::toNativeSeparators(p).toLower()); }; for (const auto &f : m_table.flows()) add(f->proc.path); for (const auto &p : cfg.known) add(p); for (const auto &p : cfg.allowedOut) add(p);
+        for (const auto &p : paths) if (!builtIn().contains(keyOf(p)) && p.compare(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()), Qt::CaseInsensitive)) { FwRule x; x.path = p; x.until = *until * 1000; r.push_back(x); } }
+    std::sort(r.begin(), r.end(), [](const FwRule &a, const FwRule &b) { return a.path < b.path; }); const bool same = r.size() == m_quotaRules.size() && std::equal(r.begin(), r.end(), m_quotaRules.begin(), [](const FwRule &a, const FwRule &b) { return a.path == b.path && a.until == b.until; }); m_quotaRules = std::move(r); return !same;
+}
+void Engine::checkLimits(qint64 now)
+{
+    if (cfg.limits.isEmpty() && m_quotaRules.empty()) return; const qint64 sec = now / 1000; const auto ev = m_quota.check(cfg.limits, sec); if (limitRules(sec)) applyRules(); if (ev.empty()) return; cfg.quotaState = m_quota.json(); save();
+    for (const auto &x : ev) emit limitReached(x.name, x.period, x.percent, std::any_of(m_quotaRules.begin(), m_quotaRules.end(), [&](const FwRule &r) { return QFileInfo(r.path).fileName() == x.name; })); emit limitsChanged();
 }
 
 // ---- Umleitung
@@ -236,7 +304,8 @@ QNetworkProxy Engine::toProxy(const ProxyDef &p)
 }
 Router::Decision Engine::decide(const ProcInfo &p, const QString &host, int port, const QString &ip) const
 {
-    if (m_fw.active()) { if (m_panic) return {Router::Decision::Block, {}, {}}; for (const auto &r : cfg.rules) if (r.matches(p.path, ip, host, port, true)) return {Router::Decision::Block, {}, {}};
+    if (m_fw.active()) { if (m_panic) return {Router::Decision::Block, {}, {}}; for (const auto &r : activeRules()) if (r.matches(p.path, ip, host, port, true)) return {Router::Decision::Block, {}, {}};
+        if (!ip.isEmpty() && m_fence.blocks(p.path, Ip::parse(ip))) { noteBlocked(p.path, ip, host == ip ? QString() : host, false); return {Router::Decision::Block, {}, {}}; }
         if (cfg.ask && !m_learning && !mayConnect(p.path)) { wantPermission({p.path, false, host, port}); return {Router::Decision::Block, {}, {}}; } }
     const QString t = cfg.routeFor(p.exe, host);
     if (t == "direct") return {};
@@ -253,11 +322,38 @@ void Engine::setRouting(bool on)
         }
     } else {
         if (!cfg.savedProxy.isEmpty()) winsys::setSystemProxy(cfg.savedProxy);
-        cfg.savedProxy = {}; m_router.close();
+        cfg.savedProxy = {}; m_router.close(); stopCatch();
     }
-    cfg.routing = m_router.active(); save(); emit routingChanged();
+    if (QString e; on && m_router.active() && cfg.catchAll && !startCatch(&e)) emit message(tr("Programme ohne Windows-Proxy lassen sich nicht umleiten. %1").arg(e), true);
+    if (on) { catchRules(); cutDirect(); } cfg.routing = m_router.active(); save(); emit routingChanged();
 }
-void Engine::routesChanged() { save(); m_router.recheck(); emit routingChanged(); }
+// Programme, die den Windows-Proxy ignorieren, holt der Treiber herein.
+void Engine::setCatchAll(bool on)
+{
+    cfg.catchAll = on; save(); if (!on) stopCatch(); else if (QString e; m_router.active() && !startCatch(&e)) emit message(tr("Programme ohne Windows-Proxy lassen sich nicht umleiten. %1").arg(e), true); if (on) cutDirect(); emit routingChanged();
+}
+bool Engine::startCatch(QString *e)
+{
+    if (m_catch.active()) return true; if (!m_fw.active()) { *e = m_fw.error(); return false; } // ohne Freigabe käme nichts bei uns an
+    if (!m_router.listenCatch()) { *e = tr("Umleitung konnte nicht starten."); return false; } applyRules(); catchRules(); if (m_catch.start(driverDir(), m_router.catchPort(), e)) return true; m_router.closeCatch(); applyRules(); return false;
+}
+void Engine::stopCatch() { const bool on = m_catch.active(); m_router.closeCatch(); m_catch.stop(); if (on && m_fw.active()) applyRules(); }
+void Engine::catchRules()
+{
+    QSet<quint16> own; for (const auto &p : cfg.proxies) { const Ip ip = Ip::parse(p.host); if (p.host.compare("localhost", Qt::CaseInsensitive) == 0 || (!ip.isNull() && ((!ip.v6 && ip.b[0] == 127) || ip == Ip::parse("::1")))) own.insert(quint16(p.port)); }
+    Config c; c.routes = cfg.routes; c.defaultTarget = cfg.defaultTarget; m_catch.setRules([c](const QString &exe) { return c.mayRoute(exe); }, own);
+}
+/** Offene Verbindungen, die jetzt woandershin gehören, beenden: Das Programm baut sie sofort neu auf, dann über die Umleitung. Sonst gälte eine Regel erst nach Minuten. */
+void Engine::cutDirect()
+{
+    if (!m_router.active()) return; const auto rows = winsys::connections(); const quint32 self = quint32(QCoreApplication::applicationPid());
+    for (const auto &r : rows) {
+        if (r.proto != 6 || r.listening || !r.pid || r.pid == self || scopeOf(r.rip) != Scope::Internet || m_catch.knows(r)) continue;
+        const QString exe = winsys::process(r.pid).exe, name = m_table.name(r.rip); if (exe.isEmpty() || !(name.isEmpty() ? cfg.mayRoute(exe) : cfg.routeFor(exe, name) != "direct") || m_catch.serves(r.pid, rows)) continue;
+        const FlowKey k{6, r.lip, r.lport, r.rip, r.rport}; if (!m_fw.disconnect(k) && m_catch.active()) m_catch.cut(k); // Windows trennt so nur IPv4
+    }
+}
+void Engine::routesChanged() { save(); catchRules(); m_router.recheck(); cutDirect(); emit routingChanged(); }
 void Engine::testProxy(const ProxyDef &p)
 {
     auto *s = new QTcpSocket(this); auto t = std::make_shared<QElapsedTimer>(); t->start(); const QString name = p.name;

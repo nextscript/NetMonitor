@@ -83,8 +83,10 @@ void AdapterView::paintEvent(QPaintEvent *)
 }
 void AdapterView::mouseMoveEvent(QMouseEvent *e) { m_hover = -1; for (int i = 0; i < int(m_cards.size()); ++i) if (rectOf(i).contains(e->position())) m_hover = i; setCursor(m_hover >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor); }
 void AdapterView::mousePressEvent(QMouseEvent *) { if (m_hover >= 0) emit picked(m_cards[size_t(m_hover)].index); }
+void AdapterView::mouseDoubleClickEvent(QMouseEvent *e) { if (m_hover >= 0 && e->button() == Qt::LeftButton && m_cards[size_t(m_hover)].index == m_sel) emit opened(m_sel); }
 void AdapterView::keyPressEvent(QKeyEvent *e)
 {
+    if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && !m_cards.empty()) return emit opened(m_sel);
     const int d = e->key() == Qt::Key_Right ? 1 : e->key() == Qt::Key_Left ? -1 : 0; if (!d || m_cards.empty()) return QWidget::keyPressEvent(e);
     for (int i = 0, n = int(m_cards.size()); i < n; ++i) if (m_cards[size_t(i)].index == m_sel) { emit picked(m_cards[size_t((i + d + n) % n)].index); return; }
 }

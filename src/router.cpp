@@ -7,9 +7,20 @@ static constexpr qint64 kChunk = 256 * 1024;
 Router::Router(QObject *parent) : QObject(parent)
 {
     connect(&m_server, &QTcpServer::newConnection, this, [this] { while (auto *c = m_server.nextPendingConnection()) new Tunnel(c, this); });
+    connect(&m_catch, &QTcpServer::newConnection, this, [this] { while (auto *c = m_catch.nextPendingConnection()) {
+        auto o = origin ? origin(Ip::parse(c->peerAddress().toString()).str(), c->peerPort()) : std::nullopt; if (o) new Tunnel(c, this, std::move(o)); else { c->abort(); c->deleteLater(); } } }); // nur, was der Treiber hergeschickt hat
+}
+bool Router::listenCatch(const QHostAddress &on) { return m_catch.isListening() || m_catch.listen(on, 0); }
+void Router::closeCatch() { m_catch.close(); for (auto *t : findChildren<Tunnel *>()) if (t->caught()) delete t; }
+QString Router::hostIn(const QByteArray &d, bool *more)
+{
+    *more = false; if (d.isEmpty()) { *more = true; return {}; }
+    if (d[0] == 0x16) { if (d.size() < 5 || d.size() < 5 + (quint8(d[3]) << 8 | quint8(d[4]))) *more = d.size() < 17000; return parseSni({reinterpret_cast<const quint8 *>(d.constData()), size_t(d.size())}); }
+    static const QByteArrayList verbs{"GET ", "POST ", "HEAD ", "PUT ", "DELETE ", "OPTIONS ", "PATCH "}; if (std::none_of(verbs.begin(), verbs.end(), [&](const QByteArray &v) { return d.startsWith(v.left(d.size())); })) return {};
+    const qsizetype end = d.indexOf("\r\n\r\n"); *more = end < 0 && d.size() < 16384; for (const auto &l : (end < 0 ? d : d.left(end) + '\r').split('\n')) if (l.left(5).compare("host:", Qt::CaseInsensitive) == 0 && l.endsWith('\r')) return QUrl("http://" + QString::fromLatin1(l.mid(5).trimmed())).host(); return {};
 }
 bool Router::listen(quint16 port) { return active() || m_server.listen(QHostAddress::LocalHost, port) || m_server.listen(QHostAddress::LocalHost, 0); }
-void Router::close() { m_server.close(); qDeleteAll(findChildren<Tunnel *>()); }
+void Router::close() { m_server.close(); m_catch.close(); qDeleteAll(findChildren<Tunnel *>()); }
 void Router::recheck() { for (auto *t : findChildren<Tunnel *>()) t->recheck(); }
 int Router::tunnels() const { return int(findChildren<Tunnel *>().size()); }
 QByteArray Router::pac() const
@@ -21,14 +32,21 @@ QByteArray Router::pac() const
 })").arg(port()).toLatin1();
 }
 
-Tunnel::Tunnel(QTcpSocket *client, Router *router) : QObject(router), m_router(router), m_client(client)
+Tunnel::Tunnel(QTcpSocket *client, Router *router, std::optional<Router::Origin> caught) : QObject(router), m_router(router), m_client(client)
 {
-    client->setParent(this); client->setReadBufferSize(kChunk);
-    if (router->whoIs) m_proc = router->whoIs(client->peerPort(), router->port());
+    client->setParent(this); client->setReadBufferSize(kChunk); client->setSocketOption(QAbstractSocket::LowDelayOption, 1); // kleine Pakete nicht sammeln
+    if (caught) { m_caught = true; m_proc = caught->proc; m_addr = caught->ip; m_port = caught->port; m_peer = Ip::parse(client->peerAddress().toString()).str(); m_peerPort = client->peerPort(); QTimer::singleShot(router->byName && !router->byName(m_proc) ? 30 : 300, this, [this] { if (m_state == Start) readCaught(true); }); } // Manche Dienste reden zuerst. Länger warten nur, wenn eine Regel vom Namen abhängt.
+    else if (router->whoIs) m_proc = router->whoIs(client->peerPort(), router->port());
     connect(client, &QTcpSocket::readyRead, this, &Tunnel::read);
     connect(client, &QTcpSocket::disconnected, this, &Tunnel::finish);
     QTimer::singleShot(30000, this, [this] { if (m_state < Piping) finish(); });
     if (client->bytesAvailable()) QMetaObject::invokeMethod(this, &Tunnel::read, Qt::QueuedConnection);
+}
+Tunnel::~Tunnel() { if (m_caught && m_router->released) m_router->released(m_peer, m_peerPort); }
+void Tunnel::readCaught(bool enough)
+{
+    bool more = false; QString h = Router::hostIn(m_buf, &more); if (h.isEmpty() && more && !enough) return; if (h.isEmpty() && m_router->nameOf) h = m_router->nameOf(m_addr);
+    m_first = m_buf; connectTo(h.isEmpty() ? m_addr : h, m_port); // der Name entscheidet über die Regel, verbunden wird mit der Adresse, die das Programm wollte
 }
 void Tunnel::read()
 {
@@ -36,6 +54,7 @@ void Tunnel::read()
     if (m_state != Start && m_state != SocksRequest) return;
     m_buf += m_client->readAll();
     if (m_buf.isEmpty()) return;
+    if (m_caught) return readCaught(false);
     if (m_buf[0] == 5) m_socks = true;
     m_socks ? readSocks() : readHttp();
 }
@@ -86,16 +105,39 @@ void Tunnel::readHttp()
 void Tunnel::connectTo(const QString &host, int port)
 {
     m_host = host; m_port = port; m_state = Connecting; m_buf.clear();
-    const Ip lit = Ip::parse(host); const bool self = host.compare("localhost", Qt::CaseInsensitive) == 0 || (!lit.isNull() && (lit == Ip::parse("::1") || (!lit.v6 && lit.b[0] == 127)));
+    const Ip lit = Ip::parse(m_caught ? m_addr : host); const bool self = host.compare("localhost", Qt::CaseInsensitive) == 0 || (!lit.isNull() && (lit == Ip::parse("::1") || (!lit.v6 && lit.b[0] == 127)));
     if (self && port == m_router->port()) return refuse(403, "Schleife");
-    const auto d = m_router->decide ? m_router->decide(m_proc, host, port, lit.isNull() ? QString() : host) : Router::Decision{};
+    const auto d = m_router->decide ? m_router->decide(m_proc, host, port, lit.isNull() ? QString() : lit.str()) : Router::Decision{};
     if (d.kind == Router::Decision::Block) return refuse(403, tr("Von NetMonitor gesperrt").toUtf8());
-    m_up = new QTcpSocket(this); m_up->setReadBufferSize(kChunk); m_up->setProxy(d.proxy); m_via = d.kind == Router::Decision::Proxy ? d.name : QString();
-    connect(m_up, &QTcpSocket::connected, this, &Tunnel::connected);
+    m_up = new QTcpSocket(this); m_up->setReadBufferSize(kChunk); m_proxy = d.proxy; const bool socks = d.proxy.type() == QNetworkProxy::Socks5Proxy; m_up->setProxy(socks ? QNetworkProxy(QNetworkProxy::NoProxy) : d.proxy); m_via = d.kind == Router::Decision::Proxy ? d.name : QString();
+    connect(m_up, &QTcpSocket::connected, this, [this, socks] {
+        m_up->setSocketOption(QAbstractSocket::LowDelayOption, 1); if (!socks) return connected();
+        m_dial = Greeting; m_up->write(m_proxy.user().isEmpty() ? QByteArray("\x05\x01\x00", 3) : QByteArray("\x05\x02\x00\x02", 4));
+    });
     connect(m_up, &QTcpSocket::errorOccurred, this, [this] { if (m_state == Connecting) refuse(502, tr("Ziel oder Proxy nicht erreichbar: %1").arg(m_up->errorString()).toUtf8()); });
     connect(m_up, &QTcpSocket::disconnected, this, &Tunnel::finish);
-    connect(m_up, &QTcpSocket::readyRead, this, [this] { if (m_state == Piping) pump(m_up, m_client); });
-    m_up->connectToHost(host, quint16(port));
+    connect(m_up, &QTcpSocket::readyRead, this, [this] { if (m_state == Piping) pump(m_up, m_client); else if (m_state == Connecting && m_dial != Direct) dialSocks(); });
+    if (socks) m_up->connectToHost(m_proxy.hostName(), m_proxy.port()); else m_up->connectToHost(m_caught ? m_addr : host, quint16(port));
+}
+/** Qts eigener SOCKS5-Client bleibt stehen, sobald sein begrenzter Lesepuffer einmal voll war. Unbegrenzt füllte ein langsames Programm den Speicher. */
+void Tunnel::dialSocks()
+{
+    const auto fail = [this](const QString &t) { refuse(502, tr("Ziel oder Proxy nicht erreichbar: %1").arg("SOCKS5, " + t).toUtf8()); };
+    const auto request = [&] {
+        const QString to = m_caught ? m_addr : m_host; const Ip ip = Ip::parse(to); QByteArray q("\x05\x01\x00", 3);
+        if (!ip.isNull()) { q += char(ip.v6 ? 4 : 1); q.append(reinterpret_cast<const char *>(ip.b.data()), ip.v6 ? 16 : 4); }
+        else { const QByteArray n = QUrl::toAce(to); if (n.isEmpty() || n.size() > 255) return fail(to); q += char(3); q += char(n.size()); q += n; }
+        q += char(m_port >> 8); q += char(m_port); m_dial = Request; m_up->write(q);
+    };
+    if (m_dial == Greeting) {
+        if (m_up->bytesAvailable() < 2) return; const QByteArray a = m_up->read(2); if (a[0] != 5) return fail("?");
+        if (a[1] == 0) return request(); if (a[1] != 2 || m_proxy.user().isEmpty()) return fail("Auth");
+        const QByteArray u = m_proxy.user().toUtf8().left(255), p = m_proxy.password().toUtf8().left(255); m_dial = Login; m_up->write(QByteArray(1, 1) + char(u.size()) + u + char(p.size()) + p); return;
+    }
+    if (m_dial == Login) { if (m_up->bytesAvailable() < 2) return; if (m_up->read(2)[1] != 0) return fail("Auth"); return request(); }
+    const QByteArray a = m_up->peek(5); if (a.size() < 2) return; if (a[0] != 5 || a[1] != 0) return fail(QString::number(quint8(a[1]))); if (a.size() < 5) return;
+    const int n = a[3] == 1 ? 10 : a[3] == 4 ? 22 : a[3] == 3 ? 7 + quint8(a[4]) : 0; if (!n) return fail("?"); if (m_up->bytesAvailable() < n) return;
+    m_up->read(n); m_dial = Direct; connected(); // was danach kommt, gehört schon dem Programm
 }
 void Tunnel::connected()
 {
@@ -119,6 +161,7 @@ void Tunnel::pump(QTcpSocket *from, QTcpSocket *to)
 void Tunnel::refuse(int code, const QByteArray &text)
 {
     m_state = Done;
+    if (m_caught) { if (m_up) m_up->abort(); m_client->abort(); return finish(); }
     if (m_socks) { QByteArray r("\x05\x01\x00\x01\x00\x00\x00\x00\x00\x00", 10); r[1] = char(code == 403 ? 2 : code == 7 ? 7 : 4); m_client->write(r); }
     else m_client->write("HTTP/1.1 " + QByteArray::number(code) + " NetMonitor\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\nContent-Length: " + QByteArray::number(text.size()) + "\r\n\r\n" + text);
     if (m_up) m_up->abort();

@@ -9,7 +9,7 @@ def source():
     keys = {}
     for f in sorted(glob.glob('src/*.cpp') + glob.glob('src/*.h')):
         s = open(f, encoding='utf-8').read()
-        for m in re.finditer(r'(?:\btr|\bQT_TR_NOOP)\(\s*((?:' + LIT + r'\s*)+)', s):
+        for m in re.finditer(r'(?:\btr\(|\bQT_TR_NOOP\(|\bQT_TRANSLATE_NOOP\(\s*"QObject",)\s*((?:' + LIT + r'\s*)+)', s):
             t = ''.join(x[1:-1] for x in re.findall(LIT, m.group(1)))
             keys.setdefault(re.sub(r'\\(.)', lambda c: {'n': '\n', 't': '\t'}.get(c[1], c[1]), t), f)
     for q in QT: keys.setdefault(q, 'Qt')

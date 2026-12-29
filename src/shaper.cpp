@@ -1,12 +1,11 @@
 #include "shaper.h"
 #include <QDir>
 #include <QFile>
-#define NOMINMAX
-#define WINDIVERTEXPORT extern
-#include "../third_party/windivert/windivert.h"
+#include "divert.h"
 #include <timeapi.h>
 
 namespace shape {
+using divert::api;
 static constexpr int Realtime = -1, Shared = -2; static constexpr double Quantum = 1514;
 double headroom(bool low) { return low ? .85 : .92; }
 
@@ -89,18 +88,10 @@ void RateControl::ping(double ms, double now, double load)
 
 // ---- Treiber
 namespace {
-struct Api { decltype(&WinDivertOpen) open; decltype(&WinDivertRecvEx) recv; decltype(&WinDivertSendEx) send; decltype(&WinDivertShutdown) shutdown; decltype(&WinDivertClose) close; decltype(&WinDivertSetParam) param; decltype(&WinDivertHelperCompileFilter) compile; decltype(&WinDivertHelperEvalFilter) eval; HMODULE m = nullptr; DWORD error = 0; };
-Api &api(const QString &dir)
-{
-    static Api a; if (a.m) return a; const QString f = QDir::toNativeSeparators(QDir(dir).absoluteFilePath("WinDivert.dll")); a.m = LoadLibraryExW(reinterpret_cast<LPCWSTR>(f.utf16()), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32); if (!a.m) { a.error = GetLastError(); return a; }
-    const auto g = [&](auto &p, const char *n) { p = reinterpret_cast<std::remove_reference_t<decltype(p)>>(GetProcAddress(a.m, n)); }; g(a.open, "WinDivertOpen"); g(a.recv, "WinDivertRecvEx"); g(a.send, "WinDivertSendEx"); g(a.shutdown, "WinDivertShutdown"); g(a.close, "WinDivertClose"); g(a.param, "WinDivertSetParam"); g(a.compile, "WinDivertHelperCompileFilter"); g(a.eval, "WinDivertHelperEvalFilter"); return a;
-}
 double clockNow() { static const double f = [] { LARGE_INTEGER q; QueryPerformanceFrequency(&q); return double(q.QuadPart); }(); LARGE_INTEGER t; QueryPerformanceCounter(&t); return double(t.QuadPart) / f; }
 }
 // Nur Internetverkehr: Heimnetz, Rundrufe und der PC selbst bleiben unberührt und schnell.
-#define NOT4(a) "(" a " < 10.0.0.0 or " a " > 10.255.255.255) and (" a " < 172.16.0.0 or " a " > 172.31.255.255) and (" a " < 192.168.0.0 or " a " > 192.168.255.255) and (" a " < 169.254.0.0 or " a " > 169.254.255.255) and (" a " < 127.0.0.0 or " a " > 127.255.255.255) and " a " < 224.0.0.0"
-#define ONLY6(a) a " >= 2000:: and " a " <= 3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
-const char *Driver::filter() { return "!loopback and ((outbound and ip and " NOT4("ip.DstAddr") ") or (inbound and ip and " NOT4("ip.SrcAddr") ") or (outbound and ipv6 and " ONLY6("ipv6.DstAddr") ") or (inbound and ipv6 and " ONLY6("ipv6.SrcAddr") "))"; }
+const char *Driver::filter() { return "!loopback and ((outbound and ip and " DIVERT_NOT4("ip.DstAddr") ") or (inbound and ip and " DIVERT_NOT4("ip.SrcAddr") ") or (outbound and ipv6 and " DIVERT_ONLY6("ipv6.DstAddr") ") or (inbound and ipv6 and " DIVERT_ONLY6("ipv6.SrcAddr") "))"; }
 bool Driver::filterValid(const QString &dir, QString *e) { auto &a = api(dir); if (!a.compile) { if (e) *e = QObject::tr("WinDivert.dll fehlt"); return false; } const char *m = nullptr; UINT p = 0; if (a.compile(filter(), WINDIVERT_LAYER_NETWORK, nullptr, 0, &m, &p)) return true; if (e) *e = QStringLiteral("%1 (%2)").arg(QString::fromLatin1(m)).arg(p); return false; }
 bool Driver::filterMatches(const QString &dir, const std::vector<uint8_t> &d, bool out) { auto &a = api(dir); WINDIVERT_ADDRESS x{}; x.Layer = WINDIVERT_LAYER_NETWORK; x.Event = WINDIVERT_EVENT_NETWORK_PACKET; x.Outbound = out; x.IPv6 = d[0] >> 4 == 6; return a.eval && a.eval(filter(), d.data(), UINT(d.size()), &x); }
 
@@ -117,7 +108,7 @@ bool Driver::start(const QString &dir, const Settings &s, QString *e)
 {
     stop(); auto &a = api(dir); const auto fail = [&](const QString &t) { if (e) *e = t; return false; }; if (!a.m) return fail(QObject::tr("WinDivert.dll lässt sich nicht laden (Fehler %1).").arg(a.error)); if (!a.open || !a.recv || !a.send || !a.close || !a.shutdown || !a.param) return fail(QObject::tr("WinDivert passt nicht zu dieser Version."));
     const HANDLE h = a.open(filter(), WINDIVERT_LAYER_NETWORK, 0, 0);
-    if (h == INVALID_HANDLE_VALUE) { const DWORD c = GetLastError(); return fail(c == 5 ? QObject::tr("Der Netzwerkfilter braucht Adminrechte, oder ein Schutzprogramm blockiert ihn.") : c == 2 ? QObject::tr("Der Treiber WinDivert64.sys fehlt. Vielleicht hat ihn ein Schutzprogramm entfernt.") : c == 577 || c == 1275 ? QObject::tr("Windows lässt den Treiber nicht zu (Fehler %1).").arg(c) : c == 225 || c == 1235 ? QObject::tr("Der Virenschutz blockiert den Treiber.") : QObject::tr("Der Netzwerkfilter startet nicht (Fehler %1).").arg(c)); }
+    if (h == INVALID_HANDLE_VALUE) { return fail(divert::openError(GetLastError())); }
     a.param(h, WINDIVERT_PARAM_QUEUE_LENGTH, WINDIVERT_PARAM_QUEUE_LENGTH_MAX); a.param(h, WINDIVERT_PARAM_QUEUE_SIZE, WINDIVERT_PARAM_QUEUE_SIZE_MAX); a.param(h, WINDIVERT_PARAM_QUEUE_TIME, 1000);
     m_handle = h; m_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); for (int d : {0, 1}) { m_q[d] = {}; m_q[d].direction = d; m_rc[d] = {}; for (auto i = m_bands.begin(); i != m_bands.end(); ++i) m_q[d].setBand(i.key(), i.value()); m_sent[d] = m_load[d] = m_flow[d] = m_loadSent[d] = 0; } m_packets = 0; m_since = m_loadAt = clockNow(); m_s = s; apply(); m_stop = false; m_on = true; timeBeginPeriod(1); m_in = std::thread([this] { receive(); }); m_out = std::thread([this] { send(); }); return true;
 }

@@ -9,7 +9,7 @@ Goed geschikt voor
 **Technisch geïnteresseerden** die adapters, DNS, MTU en TCP-waarden op één plek willen instellen.
 Minder geschikt voor
 **Bedrijven met veel pc's:** er is geen centraal beheer.
-**Het regelen van het hele thuisnetwerk:** NetMonitor ziet en remt alleen de pc waarop het draait.
+**Het hele thuisnetwerk regelen:** NetMonitor toont de apparaten in het thuisnetwerk, maar meet en begrenst alleen de pc waarop het draait.
 **Vervanging van een virusscanner:** het herkent geen schadelijke software.
 **Pc's zonder beheerdersrechten:** het programma vraagt die bij het starten.
 Wat het kan
@@ -27,12 +27,16 @@ Eigen regels voor programma's, adressen en poorten, desgewenst met einddatum
 Poorten openen, desgewenst alleen voor het thuisnetwerk
 Inkomende TCP-verbindingen blokkeren met één vinkje
 *Alles blokkeren* haalt de pc meteen van het netwerk
+Hele landen en netwerkaanbieders blokkeren, met uitzonderingen voor programma's en adressen
+Overzicht *Privacy*: welk programma hoe regelmatig met welke dienst praat; bekende reclame- en statistiekdiensten zijn gemarkeerd
+Regels exporteren, importeren en terugzetten naar eerdere versies
 Bij de eerste start gelden programma's die in de eerste minuut online zijn als toegestaan. Windows-kerndiensten en verbindingen met het thuisnetwerk gaan zonder vraag naar buiten.
 Lijn: bandbreedte verdelen
 Bandbreedteregeling met download en upload
 Bandbreedteregeling, hier met voorbeeldwaarden.
 Verdeelt de lijn eerlijk tussen programma's en houdt wachtrijen kort (volgens de methoden CAKE en FQ-CoDel)
 Per programma: maximale snelheid, gegarandeerd minimum en prioriteit
+Desgewenst automatisch: voorrang voor gestarte games en gereserveerde upload voor OBS en andere streamingprogramma's
 Meet de capaciteit van de lijn met één knop
 Verlaagt vanzelf de snelheid als de reactietijden onder belasting stijgen
 Laat verkeer in het thuisnetwerk met rust
@@ -40,10 +44,13 @@ Lijn: bewaken en testen
 Lijnbewaking met ping, jitter en pakketverlies
 Doorlopende meting naar de router en het internet, hier met voorbeeldwaarden.
 Ping, jitter en pakketverlies elke seconde, apart voor router en internet
-Bufferbloat-test met een cijfer van A+ tot F: hoe traag wordt de lijn bij volle belasting?
+Bufferbloat-test met een cijfer van A+ tot F: hoe traag wordt de lijn bij volle belasting? Wijst ook op korte pieken (P95).
 Geschiedenis tot 12 maanden, met de programma's die het meest verbruiken
 Herkent spraak- en videogesprekken (Discord, Teams, Zoom, TeamSpeak …) en hun pakketverlies
 Vindt de juiste pakketgrootte (MTU) en stelt TCP-waarden in. De oorspronkelijke TCP-waarden zijn terug te zetten.
+Weekoverzicht van de tijden waarop de verbinding slecht is
+Datalimieten per programma per dag, week en maand, met melding en desgewenst blokkade
+Informatie van router of FRITZ!Box en een geschiedenis van het openbare IP-adres
 Lijn: stabiliteitstest
 Stabiliteitstest met de router en twee doelen op internet
 Reactietijden van router en internet vergeleken, hier met voorbeeldwaarden. Elke stip op de lijn is een echt verzoek.
@@ -63,6 +70,8 @@ DNS
 Welke DNS-server antwoordt het snelst?
 DNS-test
 Welke DNS-servers ziet het internet, en herkennen ze vervalste antwoorden?
+DNS-cache
+Welke namen heeft Windows opgeslagen? Doorzoeken en legen.
 Route (traceroute, MTR)
 Bij welk station gaan pakketten verloren? Export als CSV.
 Wifi
@@ -71,6 +80,10 @@ Adapter controleren
 Klopt er iets niet met verbinding, DNS, pakketgrootte of kabel?
 Uitval
 Wanneer was de lijn weg, en lag het aan de router of de provider?
+Sockets
+Welk programma houdt welke verbinding open, en in welke TCP-toestand?
+Belastingpieken
+Zijn er pieken van enkele milliseconden die geen secondeweergave toont?
 Diagnose: DNS-test
 DNS-test met waargenomen resolvers en DNSSEC-controle
 De DNS-test, hier met voorbeeldwaarden.
@@ -80,16 +93,19 @@ Controleert met geldige en opzettelijk foutieve antwoorden of DNSSEC werkt
 De modus *Lokaal* controleert alleen of de DNS-servers in je thuisnetwerk antwoorden en stuurt niets naar internet. Exports zijn te maskeren.
 Omleiding: proxy's per programma of domein
 Stuurt losse programma's of domeinen via SOCKS5- of HTTP-proxy's, bijvoorbeeld via een draaiende Tor-dienst
-Werkt bij programma's die de Windows-proxy volgen, dus browsers en veel apps
+Werkt bij programma's die de Windows-proxy volgen en desgewenst ook bij programma's die hem negeren
 **Geldt niet voor games en UDP-verkeer.** Die gaan nog steeds rechtstreeks het net op.
 Zet bij het uitschakelen de vorige Windows-proxy terug
 Adapters: instellingen met een weg terug
 IP-adres, gateway, DNS, MTU, metriek, stuurprogramma-opties en protocollen op één plek
 Toont vóór het toepassen wat er verandert
 Vraagt daarna of de verbinding nog werkt. Zonder antwoord zet het na 30 seconden de oude waarden terug.
+Dubbelklikken op een adapter toont de apparaten in het netwerk als mesh of lijst, met IP, MAC, fabrikant en eigen namen
+Een apparaattype verschijnt alleen als het apparaat of de FRITZ!Box het noemt of als het eenduidig is. Anders stel je het zelf in.
 Verder nog
 Bureaubladwidget met download en upload
 Een kleine widget op het bureaublad toont download en upload. Daarnaast zijn er een pictogram naast de klok, automatisch starten en meldingen bij nieuwe programma's of uitval.
+NetMonitor houdt zichzelf actueel: het downloadt nieuwe versies van GitHub, controleert hun handtekening en installeert ze op een rustig moment. Dit kan worden uitgeschakeld.
 Talen
 Duits, Engels, Spaans, Pools, Grieks, Frans, Italiaans, Portugees, Nederlands, Turks, Tsjechisch, Roemeens en Russisch
 Te kiezen bij *Instellingen*, anders volgt NetMonitor Windows
@@ -122,9 +138,12 @@ Start NetMonitor en bevestig de vraag om beheerdersrechten.
 Goed om te weten
 **Blokkeren, omleiden en bandbreedteregeling werken alleen zolang NetMonitor draait.** De Windows-firewall blijft los daarvan actief.
 **Dataverbruik:** snelheidstest, bufferbloat-test en kalibratie verbruiken afhankelijk van de snelheid tot 1 GB, de belastingstest in de stabiliteitstest op snelle lijnen meerdere GB. De tests worden verdeeld over servers van Hetzner, Cloudflare, FS IT-Systeme, Clouvider en CESNET.
-**Lijnbewaking:** die stuurt elke seconde een klein testpakket naar je router en naar 1.1.1.1 (Cloudflare) en kan worden uitgezet.
+**Lijnbewaking:** die stuurt elke seconde een klein testpakket naar je router en naar 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) en 9.9.9.9 (Quad9) en kan worden uitgezet.
 **DNS-test:** bij de externe test ziet de dienst dnscheck.tools de adressen van je DNS-resolvers, en ipify.org ziet je openbare IP. Hij start alleen met een druk op de knop.
 **Opgeslagen gegevens:** instellingen en geschiedenis staan op je pc in `%APPDATA%\NetMonitor`. Metingen van de stabiliteitstest worden na 30 dagen gewist, resultaten van de DNS-test worden helemaal niet opgeslagen. Proxywachtwoorden worden versleuteld opgeslagen.
-**Virusscanner:** de bandbreedteregeling gebruikt het stuurprogramma WinDivert. Sommige beveiligingsprogramma's blokkeren het.
+**Thuisnetwerk:** Bij het openen van de apparaatweergave bevraagt NetMonitor de apparaten in het eigen netwerk (ARP, Bonjour, UPnP, NetBIOS). Aanmelden bij de FRITZ!Box is vrijwillig, het wachtwoord staat versleuteld op de pc. Noemt de router het openbare IP niet, dan vraagt NetMonitor alleen met jouw toestemming bij Cloudflare na.
+**Updates en contacten:** Eenmaal per dag vraagt NetMonitor bij GitHub naar een nieuwe versie. De lijst onder *Privacy* blijft op je pc, wordt na 90 dagen verwijderd en kan worden uitgeschakeld.
+**Virusscanner:** de bandbreedteregeling en het omleiden van programma's die de Windows-proxy negeren gebruiken het stuurprogramma WinDivert. Sommige beveiligingsprogramma's blokkeren het.
 Gebruikte onderdelen
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 of GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) en AS-gegevens van [Route Views](https://www.routeviews.org) (CC BY 4.0).
+De fabrikantenlijst komt van de IEEE, de logo's van [Simple Icons](https://simpleicons.org) (CC0). Alle merken zijn van hun eigenaren.

@@ -1,5 +1,6 @@
 #include "config.h"
 #include "winsys.h"
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -50,34 +51,58 @@ void Config::setPermission(const QString &path, bool in, Permission p)
 QString Config::file() { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/config.json"; }
 const ProxyDef *Config::proxy(const QString &name) const { for (const auto &p : proxies) if (p.name == name) return &p; return nullptr; }
 QString Config::routeFor(const QString &exe, const QString &host) const { for (const auto &r : routes) if (r.matches(exe, host)) return r.target; return defaultTarget; }
+bool Config::namesMatter(const QString &exe) const
+{
+    for (const auto &r : rules) if (r.enabled && !r.host.isEmpty()) return true;
+    for (const auto &r : routes) { if (!r.enabled || (!r.exe.isEmpty() && r.exe.compare(exe, Qt::CaseInsensitive))) continue; if (!r.domain.isEmpty()) return true; if (!r.exe.isEmpty()) return false; }
+    return false;
+}
+bool Config::mayRoute(const QString &exe) const
+{
+    for (const auto &r : routes) { if (!r.enabled || (r.exe.isEmpty() && r.domain.isEmpty()) || (!r.exe.isEmpty() && r.exe.compare(exe, Qt::CaseInsensitive))) continue; if (r.target != "direct") return true; if (r.domain.isEmpty()) return false; }
+    return defaultTarget != "direct";
+}
 
+static FwRule ruleFrom(const QJsonObject &r) { return {r["path"].toString(), r["ip"].toString(), r["host"].toString(), r["port"].toInt(), r["dir"].toInt(), r["pause"].toBool(), r["enabled"].toBool(true), qint64(r["until"].toDouble()), r["allow"].toBool(), r["lport"].toInt(), r["lportTo"].toInt(), r["proto"].toInt(), r["lanOnly"].toBool()}; }
+static QJsonObject ruleJson(const FwRule &r) { return QJsonObject{{"path", r.path}, {"ip", r.ip}, {"host", r.host}, {"port", r.port}, {"dir", r.dir}, {"pause", r.pause}, {"enabled", r.enabled}, {"until", double(r.until)}, {"allow", r.allow}, {"lport", r.lport}, {"lportTo", r.lportTo}, {"proto", r.proto}, {"lanOnly", r.lanOnly}}; }
+static QJsonArray sorted(const QSet<QString> &s) { QStringList l(s.begin(), s.end()); l.sort(); return QJsonArray::fromStringList(l); }
+QJsonObject Config::firewallJson() const { QJsonArray a; for (const auto &r : rules) a << ruleJson(r); return {{"rules", a}, {"blockInbound", blockInbound}, {"ask", ask}, {"allowedOut", sorted(allowedOut)}, {"allowedIn", sorted(allowedIn)}, {"fence", fence.json()}}; }
+void Config::setFirewallJson(const QJsonObject &o, bool add)
+{
+    if (!add) { rules.clear(); allowedOut.clear(); allowedIn.clear(); blockInbound = o["blockInbound"].toBool(); ask = o["ask"].toBool(true); learned = true; fence = fence::Settings::from(o["fence"].toObject()); } const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (const auto &v : o["rules"].toArray()) { const FwRule r = ruleFrom(v.toObject()); if (!r.usable() || (r.until && r.until <= now) || std::any_of(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); })) continue; rules.push_back(r); }
+    for (const auto &v : o["allowedOut"].toArray()) if (!v.toString().isEmpty()) allowedOut.insert(v.toString().toLower()); for (const auto &v : o["allowedIn"].toArray()) if (!v.toString().isEmpty()) allowedIn.insert(v.toString().toLower());
+}
 void Config::load(const QString &path)
 {
     QFile f(path); if (!f.open(QIODevice::ReadOnly)) return;
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    language = o["language"].toString(); closeToTray = o["closeToTray"].toBool(true); startMinimized = o["startMinimized"].toBool(true); notifyNew = o["notifyNew"].toBool(true);
+    language = o["language"].toString(); closeToTray = o["closeToTray"].toBool(true); startMinimized = o["startMinimized"].toBool(true); notifyNew = o["notifyNew"].toBool(true); updates = o["updates"].toBool(true); contacts = o["contacts"].toBool(true); burstLeast = std::max(0., o["burstLeast"].toDouble()); fence = fence::Settings::from(o["fence"].toObject());
     adapter = o["adapter"].toString(); geometry = QByteArray::fromBase64(o["geometry"].toString().toLatin1());
-    monitor = o["monitor"].toBool(true); notifyOutage = o["notifyOutage"].toBool(true); tcpOriginal = o["tcpOriginal"].toObject(); stability = o["stability"].toObject(); dnsTest = o["dnsTest"].toObject();
+    monitor = o["monitor"].toBool(true); notifyOutage = o["notifyOutage"].toBool(true); notifyDevice = o["notifyDevice"].toBool(true); wanLookup = o["wanLookup"].toBool(); fritzUser = o["fritzUser"].toString(); fritzPass = winsys::unprotect(o["fritzPass"].toString()); fritzHost = o["fritzHost"].toString(); tcpOriginal = o["tcpOriginal"].toObject(); stability = o["stability"].toObject(); dnsTest = o["dnsTest"].toObject();
     { const auto s = o["shape"].toObject(); shape = {s["on"].toBool(), s["mode"].toInt() == 1 ? shape::FqCodel : shape::Cake, std::max(0., s["down"].toDouble()), std::max(0., s["up"].toDouble()), s["dynamic"].toBool(true), s["jitter"].toBool(true), s["lowLatency"].toBool()}; bands.clear(); const auto b = o["bands"].toObject(); for (auto i = b.begin(); i != b.end(); ++i) { const auto v = i.value().toObject(); shape::Band x; x.limit[0] = std::max(0., v["maxDown"].toDouble()); x.limit[1] = std::max(0., v["maxUp"].toDouble()); x.least[0] = std::max(0., v["minDown"].toDouble()); x.least[1] = std::max(0., v["minUp"].toDouble()); x.prio = std::clamp(v["prio"].toInt(1), 0, 2); bands[i.key()] = x; } }
     widget = o["widget"].toBool(true); widgetPlaced = o.contains("widgetX"); widgetX = o["widgetX"].toInt(); widgetY = o["widgetY"].toInt();
-    blockInbound = o["blockInbound"].toBool(); routing = o["routing"].toBool(); defaultTarget = o["defaultTarget"].toString("direct"); savedProxy = o["savedProxy"].toObject();
+    blockInbound = o["blockInbound"].toBool(); routing = o["routing"].toBool(); catchAll = o["catchAll"].toBool(); gaming = o["gaming"].toBool(); streaming = o["streaming"].toBool(); reserve = std::clamp(o["reserve"].toDouble(1e6), 6e4, 1.25e9); games.clear(); { const auto g = o["games"].toObject(); for (auto i = g.begin(); i != g.end(); ++i) games[i.key()] = i.value().toBool(); } defaultTarget = o["defaultTarget"].toString("direct"); savedProxy = o["savedProxy"].toObject();
     for (const auto &v : o["known"].toArray()) known.insert(v.toString());
     ask = o["ask"].toBool(true); learned = o["learned"].toBool();
     for (const auto &v : o["allowedOut"].toArray()) allowedOut.insert(v.toString());
     for (const auto &v : o["allowedIn"].toArray()) allowedIn.insert(v.toString());
+    limits.clear(); { const auto l = o["limits"].toObject(); for (auto i = l.begin(); i != l.end(); ++i) { const auto v = i->toObject(); DataLimit d; int k = 0; for (const char *n : {"day", "week", "month"}) d.most[k++] = std::max(0., v[n].toDouble()); d.block = v["block"].toBool(); if (d.any()) limits[i.key()] = d; } quotaState = o["quotaState"].toObject(); }
     rules.clear(); proxies.clear(); routes.clear();
-    for (const auto &v : o["rules"].toArray()) { const auto r = v.toObject(); rules.push_back({r["path"].toString(), r["ip"].toString(), r["host"].toString(), r["port"].toInt(), r["dir"].toInt(), r["pause"].toBool(), r["enabled"].toBool(true), qint64(r["until"].toDouble()), r["allow"].toBool(), r["lport"].toInt(), r["lportTo"].toInt(), r["proto"].toInt(), r["lanOnly"].toBool()}); }
+    for (const auto &v : o["rules"].toArray()) rules.push_back(ruleFrom(v.toObject()));
     for (const auto &v : o["proxies"].toArray()) { const auto r = v.toObject(); proxies.push_back({r["name"].toString(), r["type"].toString(), r["host"].toString(), r["user"].toString(), winsys::unprotect(r["pass"].toString()), r["port"].toInt()}); }
     for (const auto &v : o["routes"].toArray()) { const auto r = v.toObject(); routes.push_back({r["exe"].toString(), r["domain"].toString(), r["target"].toString(), r["enabled"].toBool(true)}); }
 }
 bool Config::save(const QString &path) const
 {
-    QJsonObject o{{"language", language}, {"closeToTray", closeToTray}, {"startMinimized", startMinimized}, {"notifyNew", notifyNew}, {"adapter", adapter}, {"geometry", QString::fromLatin1(geometry.toBase64())}, {"blockInbound", blockInbound}, {"routing", routing}, {"defaultTarget", defaultTarget}, {"savedProxy", savedProxy}, {"known", QJsonArray::fromStringList(QStringList(known.begin(), known.end()))}};
-    o["monitor"] = monitor; o["notifyOutage"] = notifyOutage; o["tcpOriginal"] = tcpOriginal; o["stability"] = stability; o["dnsTest"] = dnsTest; o["widget"] = widget; if (widgetPlaced) { o["widgetX"] = widgetX; o["widgetY"] = widgetY; }
+    QJsonObject o{{"language", language}, {"closeToTray", closeToTray}, {"startMinimized", startMinimized}, {"notifyNew", notifyNew}, {"updates", updates}, {"contacts", contacts}, {"burstLeast", burstLeast}, {"fence", fence.json()}, {"adapter", adapter}, {"geometry", QString::fromLatin1(geometry.toBase64())}, {"blockInbound", blockInbound}, {"routing", routing}, {"catchAll", catchAll}, {"gaming", gaming}, {"streaming", streaming}, {"reserve", reserve}, {"defaultTarget", defaultTarget}, {"savedProxy", savedProxy}, {"known", QJsonArray::fromStringList(QStringList(known.begin(), known.end()))}};
+    { QJsonObject g; for (auto i = games.begin(); i != games.end(); ++i) g[i.key()] = i.value(); o["games"] = g; }
+    o["monitor"] = monitor; o["notifyOutage"] = notifyOutage; o["notifyDevice"] = notifyDevice; o["wanLookup"] = wanLookup; o["fritzUser"] = fritzUser; o["fritzPass"] = winsys::protect(fritzPass); o["fritzHost"] = fritzHost; o["tcpOriginal"] = tcpOriginal; o["stability"] = stability; o["dnsTest"] = dnsTest; o["widget"] = widget; if (widgetPlaced) { o["widgetX"] = widgetX; o["widgetY"] = widgetY; }
     o["shape"] = QJsonObject{{"on", shape.on}, {"mode", int(shape.mode)}, {"down", shape.down}, {"up", shape.up}, {"dynamic", shape.dynamic}, {"jitter", shape.jitter}, {"lowLatency", shape.lowLatency}}; { QJsonObject b; for (auto i = bands.begin(); i != bands.end(); ++i) b[i.key()] = QJsonObject{{"maxDown", i->limit[0]}, {"maxUp", i->limit[1]}, {"minDown", i->least[0]}, {"minUp", i->least[1]}, {"prio", i->prio}}; o["bands"] = b; }
     o["ask"] = ask; o["learned"] = learned; o["allowedOut"] = QJsonArray::fromStringList(QStringList(allowedOut.begin(), allowedOut.end())); o["allowedIn"] = QJsonArray::fromStringList(QStringList(allowedIn.begin(), allowedIn.end()));
+    { QJsonObject l; for (auto i = limits.begin(); i != limits.end(); ++i) l[i.key()] = QJsonObject{{"day", i->most[0]}, {"week", i->most[1]}, {"month", i->most[2]}, {"block", i->block}}; o["limits"] = l; o["quotaState"] = quotaState; }
     QJsonArray a, b, c;
-    for (const auto &r : rules) a << QJsonObject{{"path", r.path}, {"ip", r.ip}, {"host", r.host}, {"port", r.port}, {"dir", r.dir}, {"pause", r.pause}, {"enabled", r.enabled}, {"until", double(r.until)}, {"allow", r.allow}, {"lport", r.lport}, {"lportTo", r.lportTo}, {"proto", r.proto}, {"lanOnly", r.lanOnly}};
+    for (const auto &r : rules) a << ruleJson(r);
     for (const auto &p : proxies) b << QJsonObject{{"name", p.name}, {"type", p.type}, {"host", p.host}, {"port", p.port}, {"user", p.user}, {"pass", winsys::protect(p.pass)}};
     for (const auto &r : routes) c << QJsonObject{{"exe", r.exe}, {"domain", r.domain}, {"target", r.target}, {"enabled", r.enabled}};
     o["rules"] = a; o["proxies"] = b; o["routes"] = c;

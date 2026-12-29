@@ -44,14 +44,17 @@ struct Finding { int level; QString title, text; }; // 0 gut, 1 Hinweis, 2 Probl
 std::vector<Finding> check(const QJsonObject &adapter, const Probe &p);
 
 /** Erkennt Abbrüche aus den laufenden Messungen: drei fehlende Antworten nacheinander. */
+/** Ziel 0 ist der Router, 1 bis 3 sind unabhängige Ziele im Internet. Ausfall heißt: Keines davon antwortet noch. */
 class OutageDetector {
 public:
     struct Outage { qint64 start = 0, end = 0; bool router = false; };
     enum Event { None, Began, Ended };
-    Event add(bool gateway, qint64 t, bool answered);
+    static constexpr int Targets = 4;
+    Event add(int target, qint64 t, bool answered);
+    bool answers(int target) const { return m_seen[target] && !m_miss[target]; }
     Outage current; bool down() const { return m_down; }
     void reset() { *this = {}; }
 private:
-    bool m_down = false, m_seen[2]{}; int m_miss[2]{}; qint64 m_first[2]{};
+    bool m_down = false, m_seen[Targets]{}; int m_miss[Targets]{}; qint64 m_first[Targets]{};
 };
 }

@@ -70,6 +70,31 @@ QVariantMap Mmdb::find(const Ip &ip) const
     return decode(o).toMap();
 }
 
+void Mmdb::each(bool v6, const std::function<bool(const std::array<quint8, 16> &, int, size_t)> &fn) const
+{
+    if (!m_nodes || (v6 && m_ver == 4)) return; quint32 root = 0; if (!v6 && m_ver == 6) for (int i = 0; i < 96 && root < m_nodes; ++i) root = node(root, 0); if (root >= m_nodes) return; const quint32 v4 = v6 ? [&] { quint32 n = 0; for (int i = 0; i < 96 && n < m_nodes; ++i) n = node(n, 0); return n; }() : m_nodes;
+    struct Step { quint32 n; int depth, bit; }; std::vector<Step> st{{root, 0, 0}}; std::array<quint8, 16> a{}; const int most = v6 ? 128 : 32;
+    while (!st.empty()) {
+        auto &s = st.back(); if (s.bit > 1 || s.depth >= most) { st.pop_back(); continue; } const int d = s.depth, b = s.bit++; const quint8 m = quint8(0x80 >> d % 8); if (b) a[size_t(d / 8)] |= m; else a[size_t(d / 8)] &= quint8(~m); for (int i = d + 1; i < (d / 8 + 1) * 8; ++i) a[size_t(i / 8)] &= quint8(~(0x80 >> i % 8)); std::fill(a.begin() + d / 8 + 1, a.end(), quint8(0));
+        const quint32 n = node(s.n, b); if (n < m_nodes) { if (n != v4) st.push_back({n, d + 1, 0}); } else if (n > m_nodes && !fn(a, d + 1, n - m_nodes - 16)) return; } // IPv4 und seine Verweise stehen im IPv6-Baum noch einmal
+}
+/** Kopf eines Wertes; folgt Verweisen nicht (type 1, n = Ziel). */
+bool Mmdb::head(size_t &o, int &type, size_t &n) const
+{
+    const auto need = [&](size_t k) { return o + k <= m_d.size(); }; if (!need(1)) return false; const quint8 c = m_d[o++]; type = c >> 5;
+    if (type == 1) { const int s = c >> 3 & 3; if (!need(size_t(s) + 1)) return false; quint32 v = s == 3 ? 0 : c & 7; for (int i = 0; i <= s; ++i) v = v << 8 | m_d[o++]; n = m_data + v + (s == 1 ? 2048 : s == 2 ? 526336 : 0); return n < m_d.size(); }
+    if (!type) { if (!need(1)) return false; type = 7 + m_d[o++]; } n = c & 31; if (n >= 29) { const int k = int(n) - 28; if (!need(size_t(k))) return false; size_t v = 0; for (int i = 0; i < k; ++i) v = v << 8 | m_d[o++]; n = v + (k == 1 ? 29 : k == 2 ? 285 : 65821); } return true;
+}
+void Mmdb::skip(size_t &o, int depth) const
+{
+    int t; size_t n; if (depth > 12 || !head(o, t, n)) { o = m_d.size(); return; } if (t == 1 || t == 14) return; if (t == 7 || t == 11) { for (size_t i = 0; i < n * (t == 7 ? 2 : 1) && o < m_d.size(); ++i) skip(o, depth + 1); return; } o = std::min(m_d.size(), o + n);
+}
+QByteArray Mmdb::text(size_t at, QByteArrayView key) const
+{
+    size_t o = m_data + at, n; int t; if (!head(o, t, n)) return {}; if (t == 1) { o = n; if (!head(o, t, n)) return {}; } if (t != 7) return {};
+    const auto str = [&](size_t &p) -> QByteArrayView { int y; size_t k; if (!head(p, y, k)) { p = m_d.size(); return {}; } if (y == 1) { size_t q = k; if (!head(q, y, k) || y != 2 || q + k > m_d.size()) return {}; return {reinterpret_cast<const char *>(m_d.data() + q), qsizetype(k)}; } if (p + k > m_d.size()) { p = m_d.size(); return {}; } const QByteArrayView r(reinterpret_cast<const char *>(m_d.data() + p), y == 2 ? qsizetype(k) : 0); p += k; return r; };
+    while (n-- && o < m_d.size()) { if (str(o) == key) return str(o).toByteArray(); skip(o); } return {};
+}
 QString GeoInfo::place() const { QStringList l{city, country}; l.removeAll(QString()); return l.join(QStringLiteral(", ")); }
 
 bool Geo::open(const QString &dir)
@@ -80,7 +105,7 @@ bool Geo::open(const QString &dir)
 /** Ländername in der eingestellten Sprache. Windows selbst nennt ihn nur in der eigenen, die mitgelieferte ICU (ab 1903) in jeder. */
 QString countryName(const QString &code)
 {
-    if (code.isEmpty()) return code;
+    if (code.isEmpty()) return code; if (code == "AC") return "Ascension"; // kennt Windows nicht
     if (const QLocale l; l.language() != QLocale::system().language()) {
         using Fn = int32_t (*)(const char *, const char *, char16_t *, int32_t, int *);
         static const Fn fn = [] { const HMODULE m = LoadLibraryExW(L"icu.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32); return m ? reinterpret_cast<Fn>(reinterpret_cast<void *>(GetProcAddress(m, "uloc_getDisplayCountry"))) : nullptr; }();
@@ -96,7 +121,7 @@ GeoInfo Geo::find(const Ip &ip) const
     if (scopeOf(ip) != Scope::Internet) return g;
     const QVariantMap c = (ip.v6 ? m_c6 : m_c4).find(ip);
     g.city = c["city"].toString(); g.code = c["country_code"].toString();
-    g.org = m_asn.find(ip)["autonomous_system_organization"].toString();
+    const auto as = m_asn.find(ip); g.org = as["autonomous_system_organization"].toString(); g.asn = as["autonomous_system_number"].toUInt();
     g.country = countryName(g.code);
     return g;
 }

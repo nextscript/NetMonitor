@@ -19,6 +19,7 @@ struct LineStats {
     double average() const;  // -1 ohne Antwort
     double jitter() const;   // mittlere Abweichung aufeinanderfolgender Antworten
     static double median(std::vector<double> x);
+    static double percentile95(std::vector<double> x); // -1 ohne Werte
 };
 
 /** Fragt ein Ziel regelmäßig an; eigener Thread, damit die Oberfläche die Messung nicht verfälscht. */
@@ -53,7 +54,10 @@ class BloatTest : public QObject {
     Q_OBJECT
 public:
     enum Phase { Off, Idle, Down, Rest, Up, Done };
-    struct Result { double idle = -1, down = -1, up = -1, downRate = 0, upRate = 0, loss = 0; quint64 bytes = 0; double added() const { return std::max(0., std::max(down, up) - idle); } };
+    struct Result { double idle = -1, down = -1, up = -1, downRate = 0, upRate = 0, loss = 0; quint64 bytes = 0; double idle95 = -1, down95 = -1, up95 = -1; // P95 nur ab 20 Antworten, sonst -1
+        double added() const { return std::max(0., std::max(down, up) - idle); }
+        /** Deutliche Spitzen, die es ohne Last nicht gab. Ändert die Note nicht. */
+        bool spikes(bool upload) const { const double m = upload ? up : down, p = upload ? up95 : down95; return p > m * 1.5 + 10 && p > idle95 * 1.5 + 10; } };
     explicit BloatTest(QObject *p = nullptr);
     ~BloatTest() override { cancel(); }
     // Die Verbindungen verteilen sich auf alle Server; lehnt einer ab oder schweigt er, wechselt nur diese Verbindung zum nächsten.
