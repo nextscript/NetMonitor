@@ -66,7 +66,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Ping, gigue et perte de paquets chaque seconde, séparément pour le routeur et Internet
 - Test bufferbloat noté de A+ à F : à quel point la ligne devient-elle lente à pleine charge ?
 - Historique jusqu'à 12 mois, avec les programmes qui consomment le plus
-- Reconnaît les appels audio et vidéo (RTP) et leur perte de paquets
+- Reconnaît les appels audio et vidéo (Discord, Teams, Zoom, TeamSpeak …) et leur perte de paquets
 - Trouve la bonne taille de paquet (MTU) et règle les valeurs TCP. Les valeurs TCP d'origine peuvent être rétablies.
 
 ### Ligne : test de stabilité

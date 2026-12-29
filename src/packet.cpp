@@ -118,6 +118,23 @@ QString parseSni(Bytes d)
     return {};
 }
 
+/** RTP-Kopf, Version 2, oder ein Statusbericht dazu (RTCP), wie ihn stille Anrufe jede Sekunde schicken. QUIC beginnt nie mit diesen Bits (RFC 9443), deshalb gilt das auch auf Port 443. */
+static std::optional<Packet::Rtp> rtpHead(Bytes b)
+{
+    if (b.size() < 12 || b[0] >> 6 != 2) return {}; const int t = b[1] & 127; if (t >= 72 && t <= 76) { const size_t n = (size_t(u16(b, 2)) + 1) * 4; if (b[1] < 200 || n < 8 || n > b.size()) return {}; return Packet::Rtp{b[1], 0, quint32(u16(b, 4)) << 16 | u16(b, 6), true}; }
+    return Packet::Rtp{quint8(t), quint16(u16(b, 2)), quint32(b[8]) << 24 | quint32(b[9]) << 16 | quint32(b[10]) << 8 | b[11]};
+}
+/** Sprache und Video, auch in den Umschlägen von Vermittlungsservern (TURN, etwa Teams) und von Zoom. */
+std::optional<Packet::Rtp> parseRtp(Bytes b)
+{
+    if (b.size() < 12) return {};
+    if (b[0] >> 6 == 2) return rtpHead(b);
+    if (b[0] >> 4 == 4) if (const size_t n = u16(b, 2); n + 4 <= b.size() && b.size() - n - 4 < 4) return rtpHead(b.subspan(4)); // TURN-Kanal: Nummer, Länge, Inhalt
+    if (b.size() >= 24 && (u16(b, 0) == 0x0016 || u16(b, 0) == 0x0017) && u16(b, 4) == 0x2112 && u16(b, 6) == 0xa442) { // TURN ohne Kanal: Inhalt steckt im Feld DATA
+        for (size_t o = 20; o + 4 <= b.size(); o += 4 + ((size_t(u16(b, o + 2)) + 3) & ~size_t(3))) if (u16(b, o) == 0x0013) return rtpHead(b.subspan(o + 4)); return {};
+    }
+    const size_t z = b[0] == 5 ? 8 : 0; if (b.size() < z + 40) return {}; const size_t skip = b[z] == 15 ? 19 : b[z] == 16 ? 24 : b[z] == 13 ? 27 : 0; return skip ? rtpHead(b.subspan(z + skip)) : std::nullopt; // Zoom: Ton, Bild, Bildschirm; über den Server mit 8 Byte davor
+}
 std::optional<Packet> parsePacket(Bytes d, int linkType, quint32 len, qint64 ts)
 {
     size_t o; int type;
@@ -156,10 +173,9 @@ std::optional<Packet> parsePacket(Bytes d, int linkType, quint32 len, qint64 ts)
     if (payload < d.size()) {
         const Bytes body = d.subspan(payload);
         if (r.proto == 17 && (r.sport == 53 || r.dport == 53)) r.dns = parseDns(body);
-        else if (r.proto == 17 && body.size() >= 12 && body[0] >> 6 == 2 && r.sport != 443 && r.dport != 443) { // RTP-Kopf, Version 2; 72 bis 76 wären RTCP
-            if (const int t = body[1] & 127; t < 72 || t > 76) r.rtp = Packet::Rtp{quint8(t), quint16(u16(body, 2)), quint32(body[8]) << 24 | quint32(body[9]) << 16 | quint32(body[10]) << 8 | body[11]};
-        }
-        else if (r.proto == 6 && r.dport == 443) r.sni = parseSni(body);
+        else if (r.proto == 17) r.rtp = parseRtp(body);
+        if (r.proto == 17 && body.size() >= 11 && !r.dns && r.sport != 443 && r.dport != 443) r.speak = Packet::Speak{quint32(u16(body, 0)) << 16 | u16(body, 2), quint16(u16(body, 8)), quint16(u16(body, 10)), body[10], body.size() > 12 ? body[12] : quint8(255)};
+        if (r.proto == 6 && r.dport == 443) r.sni = parseSni(body);
     }
     return r;
 }

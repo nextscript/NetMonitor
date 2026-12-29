@@ -42,7 +42,7 @@ Průběžné měření k routeru a do internetu, zde s ukázkovými hodnotami.
 Ping, jitter a ztráta paketů každou sekundu, zvlášť pro router a internet
 Test bufferbloatu se známkou od A+ do F: jak moc linka zpomalí při plné zátěži?
 Historie až 12 měsíců s programy, které spotřebují nejvíc
-Rozpozná hlasové a video hovory (RTP) a jejich ztrátu paketů
+Rozpozná hlasové a video hovory (Discord, Teams, Zoom, TeamSpeak …) a jejich ztrátu paketů
 Najde vhodnou velikost paketů (MTU) a nastaví hodnoty TCP. Původní hodnoty TCP lze obnovit.
 Linka: test stability
 Test stability s routerem a dvěma cíli na internetu

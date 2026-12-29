@@ -42,7 +42,7 @@ Continuous measurement to the router and to the internet, shown with sample valu
 Ping, jitter and packet loss every second, separately for router and internet
 Bufferbloat test with a grade from A+ to F: how sluggish does the line get under full load?
 History of up to 12 months, including the programs that use the most data
-Detects voice and video calls (RTP) and their packet loss
+Detects voice and video calls (Discord, Teams, Zoom, TeamSpeak …) and their packet loss
 Finds the right packet size (MTU) and adjusts TCP settings. The original TCP values can be restored.
 Line: stability test
 Stability test with the router and two targets on the internet

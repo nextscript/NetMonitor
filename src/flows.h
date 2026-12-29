@@ -18,15 +18,24 @@ struct ProcInfo { quint32 pid = 0; QString exe, path, service; QString label() c
 
 /** Erkennt RTP an gleicher Quelle und fortlaufender Nummer über viele Pakete. */
 struct RtpTrack {
-    struct Source { quint32 ssrc = 0; quint16 seq = 0; int hits = 0; quint32 got = 0, lost = 0; qint64 last = 0; }; std::array<Source, 4> s{}; quint8 type = 0;
+    struct Source { quint32 ssrc = 0; quint16 seq = 0; int hits = 0; quint32 got = 0, lost = 0; qint64 last = 0; }; std::array<Source, 8> s{}; quint8 type = 0;
     void add(const Packet::Rtp &r, qint64 ts);
     bool sure() const { for (const auto &x : s) if (x.hits >= 12) return true; return false; }
+    std::array<std::pair<quint32, int>, 4> ctl{}; int next = 0; bool reports() const { for (const auto &x : ctl) if (x.second >= 3) return true; return false; } // Statusberichte je Quelle
     double loss() const; // Prozent, -1 unbekannt
 };
 
+bool callProgram(const QString &exe); // telefoniert dieses Programm?
+
+/** Erkennt Sprache von TeamSpeak: eigenes Protokoll mit wechselnder Prüfsumme, fortlaufender Nummer und Pakettyp. */
+struct SpeakTrack { RtpTrack t, ping; quint32 mac = 0; bool alive() const { for (const auto &x : ping.s) if (x.hits >= 4) return true; return false; } // Pings halten auch einen stillen Kanal offen
+    void add(const Packet::Speak &p, bool out, qint64 ts); };
+
 struct Flow {
-    RtpTrack rtp[2]; // eingehend, ausgehend
-    bool realtime() const { return rtp[0].sure() || rtp[1].sure(); }
+    RtpTrack rtp[2]; SpeakTrack speak[2]; // eingehend, ausgehend
+    bool teamspeak() const { return speak[0].t.sure() || speak[1].t.sure() || speak[0].alive() || speak[1].alive(); } bool realtime() const { return rtp[0].sure() || rtp[1].sure() || rtp[0].reports() || rtp[1].reports() || teamspeak() || steady >= 5; }
+    int steady = 0; quint64 n0 = 0; // Sekunden mit gleichmäßigem Pakettakt eines Telefonieprogramms, für voll verschlüsselte Anrufe
+    double lossIn() const { return teamspeak() ? speak[0].t.loss() : rtp[0].loss(); }
     QString rtpKind() const;
     quint64 id = 0; FlowKey key; Scope scope = Scope::Internet; GeoInfo geo;
     bool hasPid = false; ProcInfo proc; QString host, via; Origin origin = Origin::Unknown;

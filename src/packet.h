@@ -32,12 +32,14 @@ struct Packet {
     qint64 ts = 0; // ms seit 1970
     std::optional<DnsInfo> dns;
     QString sni;
-    struct Rtp { quint8 type; quint16 seq; quint32 ssrc; }; std::optional<Rtp> rtp; // sieht nach Sprache oder Video aus, muss sich über mehrere Pakete bestätigen
+    struct Rtp { quint8 type; quint16 seq; quint32 ssrc; bool control = false; }; std::optional<Rtp> rtp; // sieht nach Sprache oder Video aus, muss sich über mehrere Pakete bestätigen
+    struct Speak { quint32 mac; quint16 seq, client; quint8 in, out; }; std::optional<Speak> speak; // möglicher TeamSpeak-Kopf: 8 Byte Prüfsumme, Nummer, dann Typ (vom Server) oder Kennung und Typ (vom Client)
 };
 
 using Bytes = std::span<const quint8>;
 std::optional<Packet> parsePacket(Bytes d, int linkType, quint32 len, qint64 ts);
 std::optional<DnsInfo> parseDns(Bytes d);
+std::optional<Packet::Rtp> parseRtp(Bytes d);
 QString parseSni(Bytes d);
 QString protoName(quint8 proto);
 QString flagText(quint8 flags);

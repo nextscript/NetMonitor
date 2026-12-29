@@ -66,7 +66,7 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 - Ping, jitter e perda de pacotes a cada segundo, em separado para router e Internet
 - Teste de bufferbloat com nota de A+ a F: quão lenta fica a linha em plena carga?
 - Histórico até 12 meses, com os programas que mais gastam
-- Reconhece chamadas de voz e vídeo (RTP) e a sua perda de pacotes
+- Reconhece chamadas de voz e vídeo (Discord, Teams, Zoom, TeamSpeak …) e a sua perda de pacotes
 - Encontra o tamanho certo dos pacotes (MTU) e ajusta valores TCP. Os valores TCP originais podem ser repostos.
 
 ### Linha: teste de estabilidade

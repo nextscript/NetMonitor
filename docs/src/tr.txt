@@ -42,7 +42,7 @@ Yönlendiriciye ve internete sürekli ölçüm, burada örnek değerlerle.
 Her saniye ping, jitter ve paket kaybı, yönlendirici ve internet için ayrı ayrı
 A+ ile F arası notla bufferbloat testi: hat tam yük altında ne kadar ağırlaşıyor?
 En çok tüketen programlarla birlikte 12 aya kadar geçmiş
-Sesli ve görüntülü aramaları (RTP) ve paket kayıplarını tanır
+Sesli ve görüntülü aramaları (Discord, Teams, Zoom, TeamSpeak …) ve paket kayıplarını tanır
 Uygun paket boyutunu (MTU) bulur ve TCP değerlerini ayarlar. İlk TCP değerleri geri yüklenebilir.
 Hat: kararlılık testi
 Yönlendirici ve internetteki iki hedefle kararlılık testi

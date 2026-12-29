@@ -66,7 +66,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Ping, jitter i utrata pakietów co sekundę, osobno dla routera i internetu
 - Test bufferbloat z oceną od A+ do F: jak bardzo łącze zwalnia pod pełnym obciążeniem?
 - Historia do 12 miesięcy, z programami zużywającymi najwięcej danych
-- Rozpoznaje rozmowy głosowe i wideo (RTP) oraz ich utratę pakietów
+- Rozpoznaje rozmowy głosowe i wideo (Discord, Teams, Zoom, TeamSpeak …) oraz ich utratę pakietów
 - Znajduje właściwy rozmiar pakietu (MTU) i ustawia wartości TCP. Pierwotne wartości TCP można przywrócić.
 
 ### Łącze: test stabilności

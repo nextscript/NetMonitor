@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include WinVer.nsh
 !include FileFunc.nsh
-!define VERSION "1.0.1"
+!define VERSION "1.0.2"
 !ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
   !define ROOT HKCU
   !define KEY "Software\NetMonitorSetupTest"

@@ -66,7 +66,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Ping, jitter și pierdere de pachete în fiecare secundă, separat pentru router și internet
 - Test bufferbloat cu notă de la A+ la F: cât de greoaie devine linia la sarcină maximă?
 - Istoric de până la 12 luni, cu programele care consumă cel mai mult
-- Recunoaște apelurile vocale și video (RTP) și pierderea lor de pachete
+- Recunoaște apelurile vocale și video (Discord, Teams, Zoom, TeamSpeak …) și pierderea lor de pachete
 - Găsește dimensiunea potrivită a pachetelor (MTU) și reglează valorile TCP. Valorile TCP inițiale pot fi restabilite.
 
 ### Linie: test de stabilitate

@@ -66,7 +66,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Ping, Jitter und Paketverlust im Sekundentakt, getrennt für Router und Internet
 - Bufferbloat-Test mit Note von A+ bis F: Wie träge wird die Leitung unter Volllast?
 - Verlauf über bis zu 12 Monate, mit den Programmen, die am meisten verbrauchen
-- Erkennt Sprach- und Videoanrufe (RTP) und deren Paketverlust
+- Erkennt Sprach- und Videoanrufe (Discord, Teams, Zoom, TeamSpeak …) und deren Paketverlust
 - Findet die passende Paketgröße (MTU) und stellt TCP-Werte ein. Die ursprünglichen TCP-Werte lassen sich wiederherstellen.
 
 ### Leitung: Stabilitätstest

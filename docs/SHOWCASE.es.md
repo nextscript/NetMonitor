@@ -66,7 +66,7 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 - Ping, jitter y pérdida de paquetes cada segundo, por separado para router e Internet
 - Test de bufferbloat con nota de A+ a F: ¿cuánto se ralentiza la línea a plena carga?
 - Historial de hasta 12 meses, con los programas que más consumen
-- Detecta llamadas de voz y vídeo (RTP) y su pérdida de paquetes
+- Detecta llamadas de voz y vídeo (Discord, Teams, Zoom, TeamSpeak …) y su pérdida de paquetes
 - Encuentra el tamaño de paquete adecuado (MTU) y ajusta los valores TCP. Los valores TCP originales se pueden restaurar.
 
 ### Línea: test de estabilidad

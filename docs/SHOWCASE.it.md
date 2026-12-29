@@ -66,7 +66,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 - Ping, jitter e perdita di pacchetti ogni secondo, separati per router e Internet
 - Test bufferbloat con voto da A+ a F: quanto diventa lenta la linea a pieno carico?
 - Cronologia fino a 12 mesi, con i programmi che consumano di più
-- Riconosce le chiamate vocali e video (RTP) e la loro perdita di pacchetti
+- Riconosce le chiamate vocali e video (Discord, Teams, Zoom, TeamSpeak …) e la loro perdita di pacchetti
 - Trova la dimensione giusta dei pacchetti (MTU) e regola i valori TCP. I valori TCP originali si possono ripristinare.
 
 ### Linea: test di stabilità

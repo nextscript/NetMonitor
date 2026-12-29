@@ -76,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_DIR\bin;$env:PATH"
-          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules permissions adapterDiff rtpDetection diagLogic lineMath historyStore stabilityMath stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter -o tests.txt,txt
+          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore stabilityMath stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter -o tests.txt,txt
           $code = $LASTEXITCODE
           Get-Content tests.txt
           exit $code

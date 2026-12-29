@@ -17,14 +17,25 @@ QString Flow::label() const
 }
 void RtpTrack::add(const Packet::Rtp &r, qint64 ts)
 {
+    if (r.control) { for (auto &x : ctl) if (x.second && x.first == r.ssrc) { ++x.second; return; } ctl[size_t(next++ & 3)] = {r.ssrc, 1}; return; }
     Source *old = &s[0];
     for (auto &x : s) { if (x.got && x.ssrc == r.ssrc) { const int d = quint16(r.seq - x.seq); x.last = ts; if (d == 0 || d > 65000) return; if (d > 100) { x.hits = std::max(0, x.hits - 4); x.seq = r.seq; return; } x.lost += quint32(d - 1); ++x.got; ++x.hits; x.seq = r.seq; type = r.type; return; } if (x.last < old->last) old = &x; }
     *old = {r.ssrc, r.seq, 0, 1, 0, ts};
 }
+void SpeakTrack::add(const Packet::Speak &p, bool out, qint64 ts)
+{
+    const quint8 type = out ? p.out : p.in, kind = type & 15; const bool same = p.mac == mac; mac = p.mac; if (same && (type == 0x84 || type == 0x85)) { ping.add({kind, p.seq, kind}, ts); return; } if (same || kind > 1 || (type & 16)) return; // 0 Sprache, 1 Flüstern; feste erste Bytes gehören zu anderen Protokollen
+    t.add({kind, p.seq, quint32(kind) << 16 | (out ? p.client : 0u)}, ts);
+}
+bool callProgram(const QString &exe)
+{
+    static const QSet<QString> l{"discord", "discordptb", "discordcanary", "vesktop", "ms-teams", "teams", "skype", "lync", "zoom", "cpthost", "telegram", "ayugram", "whatsapp", "whatsapp.root", "signal", "viber", "teamspeak", "ts3client_win64", "ts3client_win32", "mumble", "ventrilo", "ciscocollabhost", "webex", "webexhost", "slack", "element", "guilded", "jitsi meet", "linphone", "microsip", "zoiper5", "3cxsoftphone", "ringcentral", "g2mcomm", "gotomeeting", "line", "wire", "threema", "kakaotalk", "wechat", "weixin", "qq", "facetime", "messenger", "session", "tox", "qtox", "jami", "stoat", "revolt"};
+    QString n = exe.toLower(); if (n.endsWith(".exe")) n.chop(4); return l.contains(n);
+}
 double RtpTrack::loss() const { double g = 0, l = 0; for (const auto &x : s) if (x.hits >= 12) { g += x.got; l += x.lost; } return g ? 100 * l / (g + l) : -1; }
 QString Flow::rtpKind() const
 {
-    const double n = double(pd + pu); return n && double(down + up) / n > 450 ? QObject::tr("Video") : QObject::tr("Sprache");
+    if (teamspeak()) return QObject::tr("Sprache"); const double n = double(pd + pu); return n && double(down + up) / n > 450 ? QObject::tr("Video") : QObject::tr("Sprache");
 }
 QString Flow::service() const
 {
@@ -64,7 +75,7 @@ void FlowTable::add(const Packet &p)
     const FlowPtr f = flow(out ? FlowKey{p.proto, p.src, p.sport, p.dst, p.dport} : FlowKey{p.proto, p.dst, p.dport, p.src, p.sport}, p.ts);
     f->last = p.ts;
     (out ? f->up : f->down) += p.len; ++(out ? f->pu : f->pd);
-    if (p.rtp) f->rtp[out].add(*p.rtp, p.ts);
+    if (p.rtp) f->rtp[out].add(*p.rtp, p.ts); if (p.speak) f->speak[out].add(*p.speak, out, p.ts);
     if (!p.sni.isEmpty() && out) { f->host = p.sni; setName(p.dst, p.sni); }
     if (p.proto == 6) {
         if ((p.flags & (SYN | ACK)) == SYN) { f->origin = out ? Origin::Out : Origin::In; f->closed = false; }
@@ -115,6 +126,7 @@ void FlowTable::tick(qint64 now)
     for (auto it = m_flows.begin(); it != m_flows.end();) {
         Flow &f = **it;
         f.rd = double(f.down - f.d0) / dt; f.ru = double(f.up - f.u0) / dt; f.d0 = f.down; f.u0 = f.up;
+        if (f.key.proto == 17 && f.steady < 5) { const quint64 n = f.pd + f.pu; const double rate = double(n - f.n0) / dt; f.n0 = n; if (rate >= 15 && f.key.rport != 443 && f.key.rport != 53 && callProgram(f.proc.exe)) ++f.steady; else f.steady = 0; } // fünf Sekunden am Stück
         if (!f.inTable && now - f.last > (f.closed ? 15000 : 60000)) it = m_flows.erase(it); else ++it;
     }
 }

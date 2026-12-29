@@ -66,7 +66,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Ping, jitter en pakketverlies elke seconde, apart voor router en internet
 - Bufferbloat-test met een cijfer van A+ tot F: hoe traag wordt de lijn bij volle belasting?
 - Geschiedenis tot 12 maanden, met de programma's die het meest verbruiken
-- Herkent spraak- en videogesprekken (RTP) en hun pakketverlies
+- Herkent spraak- en videogesprekken (Discord, Teams, Zoom, TeamSpeak …) en hun pakketverlies
 - Vindt de juiste pakketgrootte (MTU) en stelt TCP-waarden in. De oorspronkelijke TCP-waarden zijn terug te zetten.
 
 ### Lijn: stabiliteitstest
