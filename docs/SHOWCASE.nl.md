@@ -52,6 +52,26 @@ De plaatsen komen uit een meegeleverde database. Daarvoor wordt niets op interne
 
 Bij de eerste start gelden programma's die in de eerste minuut online zijn als toegestaan. Windows-kerndiensten en verbindingen met het thuisnetwerk gaan zonder vraag naar buiten.
 
+### DNS & adblocker: reclame blokkeren voor de hele pc
+
+![Dashboard van de DNS-bescherming met vragen, blokkeringen en actieve resolvers](img/nl/dns.png)
+*Het dashboard van de DNS-bescherming, hier met voorbeeldwaarden.*
+
+- Een aparte Windows-service beantwoordt de DNS-vragen van de hele pc en blokkeert reclame, tracking en gevaarlijke domeinen met filterlijsten (HaGeZi, OISD, AdGuard, StevenBlack of eigen lijsten)
+- DNS-resolvers uit een catalogus of handmatig ingevoerd, ook versleuteld via DoH, DoT, DoQ en DNSCrypt, met snelheidsmeting en automatisch overschakelen bij uitval
+- Eigen regels als tekst in AdGuard-schrijfwijze, blokkeer- en toestaanlijsten, vaste DNS-antwoorden voor losse namen en een tester die toont welke regel geldt en waarom
+- Vraaggeschiedenis en overzicht per programma, voor zover Windows het programma prijsgeeft. Alleen op je pc opgeslagen, uit te schakelen.
+- Op verzoek afgedwongen voor alle programma's en browsers: bekende andere DNS-servers worden dan geblokkeerd zolang NetMonitor draait
+- Cache met prefetch, SafeSearch en delen met andere apparaten in het thuisnetwerk
+- Instelbaar zijn blokkeermodus (standaard, null-IP, NXDOMAIN, REFUSED of eigen IP), TTL-grenzen, optimistische cache, time-out, bootstrap-DNS-servers en vraaglimiet
+- Instellingen, blokkeerlijsten, toestaanlijsten en eigen regels staan leesbaar in `adblock.json` en zijn te exporteren en importeren
+- Standaard uitgeschakeld. Bij uitschakelen krijgt Windows de oude DNS-server terug.
+
+**Grenzen:** een DNS-filter blokkeert alleen hele domeinen. Reclame in YouTube-video's komt van dezelfde servers als de video's en blijft. Het aantal blokkeringen telt DNS-vragen, geen losse advertenties. Een in de browser vast ingestelde DNS-aanbieder moet je daar uitschakelen.
+
+![Tabblad met eigen regels, een tekstveld en gekleurde regels](img/nl/dns-regeln.png)
+*Eigen regels, één per regel.*
+
 ### Lijn: bandbreedte verdelen
 
 ![Bandbreedteregeling met download en upload](img/nl/bandbreite.png)
@@ -100,7 +120,6 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 | Snelheidstest | Hoe snel is de lijn, en hoe was het eerder? |
 | DNS | Welke DNS-server antwoordt het snelst? |
 | DNS-test | Welke DNS-servers ziet het internet, en herkennen ze vervalste antwoorden? |
-| DNS-cache | Welke namen heeft Windows opgeslagen? Doorzoeken en legen. |
 | Route (traceroute, MTR) | Bij welk station gaan pakketten verloren? Export als CSV. |
 | Wifi | Hoe goed is de ontvangst, welk kanaal is vrij? |
 | Adapter controleren | Klopt er iets niet met verbinding, DNS, pakketgrootte of kabel? |
@@ -135,9 +154,9 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 
 ### Verder nog
 
-<img src="img/nl/widget.png" width="264" alt="Bureaubladwidget met download en upload">
+<img src="img/nl/widget.png" width="264" alt="Bureaubladwidget met download en upload"> <img src="img/nl/widget-dns.png" width="320" alt="DNS-widget met vier tegels: DNS-vragen, geblokkeerd, filterregels en antwoordtijd">
 
-Een kleine widget op het bureaublad toont download en upload. Daarnaast zijn er een pictogram naast de klok, automatisch starten en meldingen bij nieuwe programma's of uitval.
+Een kleine widget op het bureaublad toont download en upload. Daarnaast zijn er een pictogram naast de klok, automatisch starten en meldingen bij nieuwe programma's of uitval. Een tweede widget toont op verzoek de cijfers van de DNS-bescherming in vier tegels.
 
 NetMonitor houdt zichzelf actueel: het downloadt nieuwe versies van GitHub, controleert hun handtekening en installeert ze op een rustig moment. Dit kan worden uitgeschakeld.
 
@@ -172,17 +191,18 @@ NetMonitor houdt zichzelf actueel: het downloadt nieuwe versies van GitHub, cont
 
 ## Goed om te weten
 
-- **Blokkeren, omleiden en bandbreedteregeling werken alleen zolang NetMonitor draait.** De Windows-firewall blijft los daarvan actief.
+- **Blokkeren, omleiden en bandbreedteregeling werken alleen zolang NetMonitor draait.** De Windows-firewall blijft los daarvan actief. De DNS-bescherming is een aparte service en filtert op verzoek ook zonder NetMonitor door.
 - **Dataverbruik:** snelheidstest, bufferbloat-test en kalibratie verbruiken afhankelijk van de snelheid tot 1 GB, de belastingstest in de stabiliteitstest op snelle lijnen meerdere GB. De tests worden verdeeld over servers van Hetzner, Cloudflare, FS IT-Systeme, Clouvider en CESNET.
 - **Lijnbewaking:** die stuurt elke seconde een klein testpakket naar je router en naar 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) en 9.9.9.9 (Quad9) en kan worden uitgezet.
 - **DNS-test:** bij de externe test ziet de dienst dnscheck.tools de adressen van je DNS-resolvers, en ipify.org ziet je openbare IP. Hij start alleen met een druk op de knop.
 - **Opgeslagen gegevens:** instellingen en geschiedenis staan op je pc in `%APPDATA%\NetMonitor`. Metingen van de stabiliteitstest worden na 30 dagen gewist, resultaten van de DNS-test worden helemaal niet opgeslagen. Proxywachtwoorden worden versleuteld opgeslagen.
 - **Thuisnetwerk:** Bij het openen van de apparaatweergave bevraagt NetMonitor de apparaten in het eigen netwerk (ARP, Bonjour, UPnP, NetBIOS). Aanmelden bij de FRITZ!Box is vrijwillig, het wachtwoord staat versleuteld op de pc. Noemt de router het openbare IP niet, dan vraagt NetMonitor alleen met jouw toestemming bij Cloudflare na.
+- **DNS-bescherming:** de gekozen DNS-resolver ziet de namen die je pc opvraagt. Standaard haalt de service de filterlijsten één keer per dag op bij hun aanbieders; die zien dan je IP-adres.
 - **Updates en contacten:** Eenmaal per dag vraagt NetMonitor bij GitHub naar een nieuwe versie. De lijst onder *Privacy* blijft op je pc, wordt na 90 dagen verwijderd en kan worden uitgeschakeld. Staat de *Dreigingsbescherming* aan, dan haalt NetMonitor ongeveer één keer per dag twee openbare blokkeerlijsten op; de aanbieder ziet daarbij je IP-adres.
 - **Virusscanner:** de bandbreedteregeling en het omleiden van programma's die de Windows-proxy negeren gebruiken het stuurprogramma WinDivert. Sommige beveiligingsprogramma's blokkeren het.
 
 ## Gebruikte onderdelen
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 of GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) en AS-gegevens van [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 of GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) en AS-gegevens van [Route Views](https://www.routeviews.org) (CC BY 4.0). De DNS-service is geschreven in Go en gebruikt [dnsproxy](https://github.com/AdguardTeam/dnsproxy) van AdGuard (Apache 2.0). De filterlijsten zijn van hun aanbieders en worden pas bij het inschakelen geladen.
 
 De fabrikantenlijst komt van de IEEE, de logo's van [Simple Icons](https://simpleicons.org) (CC0). Alle merken zijn van hun eigenaren.

@@ -12,12 +12,14 @@
 
 Engine::Engine(QObject *parent) : QObject(parent)
 {
+    m_soon.setSingleShot(true); connect(&m_soon, &QTimer::timeout, this, &Engine::save);
     connect(&m_drain, &QTimer::timeout, this, &Engine::drain); connect(&m_poll, &QTimer::timeout, this, &Engine::poll); connect(&m_tick, &QTimer::timeout, this, &Engine::tick);
     connect(&m_capture, &Capture::failed, this, [this](const QString &m) { emit message(m, true); QTimer::singleShot(5000, this, [this] { if (m_running && !m_capture.isRunning()) selectAdapter(cfg.adapter); }); });
     connect(&m_router, &Router::opened, this, [this](quint16 p, const ProcInfo &i, const QString &h, const QString &v) { m_table.setOwner(p, i, h, v); });
     connect(&m_router, &Router::closed, this, [this](quint16 p) { QTimer::singleShot(3000, this, [this, p] { m_table.dropOwner(p); }); });
     m_router.whoIs = [](quint16 cp, quint16 rp) { for (const auto &r : winsys::connections()) if (r.proto == 6 && r.lport == cp && r.rport == rp) return winsys::process(r.pid); return ProcInfo{}; };
     threats.announce = [this](const QHash<quint64, int> &f) { m_fw.setThreat(f); }; connect(&threats, &threat::Guard::changed, this, [this] { if (!threats.busy()) { m_checked.clear(); m_checkedAt = QDateTime::currentMSecsSinceEpoch(); m_router.recheck(); } emit threatChanged(); }); connect(&threats, &threat::Guard::failed, this, [this](const QString &t) { emit message(t, true); });
+    m_router.adBlocked = [this](const QString &h, std::function<void(bool)> f) { if (!dns.filtering()) return f(false); dns.call("test", {{"Name", h}}, [f](bool ok, const QString &, const QJsonValue &v) { f(ok && v["verdict"]["blocked"].toBool()); }, 3000); };
     m_router.decide = [this](const ProcInfo &p, const QString &h, int port, const QString &ip) { return decide(p, h, port, ip); };
     m_router.origin = [this](const QString &p, quint16 port) -> std::optional<Router::Origin> { const auto o = m_catch.accept(Ip::parse(p), port); if (!o) return {}; return Router::Origin{o->ip.str(), o->port, winsys::process(o->pid)}; };
     m_router.released = [this](const QString &p, quint16 port) { m_catch.release(Ip::parse(p), port); }; m_router.byName = [this](const ProcInfo &p) { return cfg.namesMatter(p.exe); }; m_router.nameOf = [this](const QString &ip) { return m_table.name(Ip::parse(ip)); };
@@ -31,6 +33,7 @@ void Engine::start(const QString &geoDir)
 {
     m_running = true; m_started = QDateTime::currentMSecsSinceEpoch(); m_learning = !cfg.learned; paths.watch();
     m_fw.onDrop = [this](const Firewall::Drop &d) { QMetaObject::invokeMethod(this, [this, d] { if (d.threat) threatDrop(d); else if (d.fence) { noteBlocked(d.path, d.ip, m_table.name(Ip::parse(d.ip)), d.inbound); emit fenceChanged(); } else wantPermission(d); }, Qt::QueuedConnection); }; m_dataDir = geoDir;
+    connect(&dns, &DnsLink::switched, this, [this] { if (m_running) applyRules(); }); connect(&dns, &DnsLink::configured, this, [this] { adblock::save(dns.config); }); dns.begin(true);
     connect(&m_fence, &fence::Guard::changed, this, [this] { m_fw.setFence(m_fence.filters()); m_router.recheck(); if (!m_fence.error().isEmpty()) emit message(m_fence.error(), true); emit fenceChanged(); });
     threats.start(QFileInfo(Config::file()).absolutePath() + "/threat");
     if (m_learning && cfg.ask) emit message(tr("Erster Start: Programme, die in der nächsten Minute online sind, gelten als erlaubt. Danach fragt NetMonitor bei jedem neuen."), false);
@@ -57,7 +60,7 @@ void Engine::demo(const QString &geoDir)
         {"23.52.40.10", "store.steampowered.com", "Akamai", "", "NL", 443, 12, 2}, {"155.133.226.75", "cm.steampowered.com", "Valve Corporation", "", "DE", 443, 30, 4}, {"104.18.32.10", "launcher.epicgames.com", "Cloudflare, Inc.", "", "US", 443, 4, 1}, {"142.250.110.108", "imap.gmail.com", "Google LLC", "", "BE", 993, 2, 1}, {"160.79.104.10", "api.anthropic.com", "Anthropic, PBC", "", "US", 443, 22, 34}, {"192.168.1.1", "", "", "", "", 443, 1, 1}, {"192.168.1.40", "", "", "", "", 445, 14, 4}};
     static const std::vector<App> apps{{"chrome.exe", {0, 1, 2}}, {"firefox.exe", {3, 4}}, {"Discord.exe", {5, 6}}, {"steam.exe", {7, 8}}, {"EpicGamesLauncher.exe", {9}}, {"thunderbird.exe", {10}}, {"claude.exe", {11}}, {"System", {12, 13}}};
     static QHash<QString, QString> paths; for (const auto &r : winsys::connections()) { const auto p = winsys::process(r.pid); if (!p.path.isEmpty()) paths[p.exe.toLower()] = p.path; } for (const char *root : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}) for (const auto &a : apps) { const QString x = QSettings(QString(root) + "\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + a.exe, QSettings::NativeFormat).value(".").toString().remove('"'); if (!x.isEmpty()) paths[QString(a.exe).toLower()] = x; } // echte Symbole, nur zum Zeichnen
-    const Ip me = Ip::parse("192.168.1.20"); home.demo(); threats.demo(QDateTime::currentMSecsSinceEpoch()); cfg.threat = threats.settings();
+    const Ip me = Ip::parse("192.168.1.20"); home.demo(); dnsDemo(dns); threats.demo(QDateTime::currentMSecsSinceEpoch()); cfg.threat = threats.settings();
     windowsProxy = [] { return QJsonObject(); }; cpath::Meter &meter = this->paths; meter.gap = 300; meter.route = [](const Ip &t, const Ip &from) { cpath::Route r; r.ok = r.bound = r.strict = true; r.link = cpath::Route::Physical; r.luid = 1; r.index = 1; r.adapter = "Ethernet"; r.source = from; r.onLink = scopeOf(t) == Scope::Lan; if (!r.onLink) r.next = Ip::parse("192.168.1.1"); return r; };
     meter.probe = [n = std::make_shared<std::atomic<int>>(0)](const diag::Ask &a, int max, int, const std::atomic<bool> *) { using R = diag::Reply; const int k = (*n)++; const auto hop = [&](const char *ip, double ms) { return R{ip, ms + .3 * (k % 3), a.ip == ip, R::Answer}; }; const bool mute = a.ip.startsWith("34."); QThread::msleep(250); std::vector<R> r{hop("192.168.1.1", .8), hop("62.155.242.1", 6.1), {}, hop(k % 3 == 1 ? "80.157.204.146" : "80.150.170.70", 11.8), hop("72.14.217.40", 12.6)}; if (!mute) r.push_back(R{a.ip, 13.4 + .4 * (k % 3), true, R::Answer}); r.resize(size_t(max)); return r; };
     (void)m_geo.open(geoDir); m_table.local = {me}; m_table.geo = [this](const Ip &ip) { for (const auto &h : hosts) if (ip.str() == h.ip) return GeoInfo{h.city, h.code, countryName(h.code), h.org}; return m_geo.find(ip); }; m_table.procInfo = [](quint32 pid) { const QString e = apps[size_t(pid / 100 - 1)].exe; return ProcInfo{pid, e, paths.value(e.toLower()), {}}; };
@@ -69,7 +72,7 @@ void Engine::demo(const QString &geoDir)
 void Engine::shutdown()
 {
     if (!m_running) return;
-    paths.shutdown(); home.stop(); fine.shutdown(); stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset(); for (auto &p : m_more) p.reset();
+    dns.end(); paths.shutdown(); home.stop(); fine.shutdown(); stability.shutdown(); m_shaper.stop(); for (auto &p : m_ping) p.reset(); for (auto &p : m_more) p.reset();
     record(0); history.close(); m_running = false; m_drain.stop(); m_poll.stop(); m_tick.stop(); m_capture.stop(); if (m_namer) m_namer->wait(); if (m_cleaner) m_cleaner->wait();
     if (!cfg.savedProxy.isEmpty() && winsys::setSystemProxy(cfg.savedProxy)) cfg.savedProxy = {};
     m_router.close(); m_catch.stop(); m_fence.close(); threats.close(); m_fw.close(); save(); // erst die Verbindungen beenden, dann den Treiber
@@ -92,7 +95,7 @@ static QString keyOf(const QString &path) { return Config::key(path); }
 static QStringList builtIn()
 {
     // Ohne diese Dienste gäbe es weder DNS noch Zeitabgleich oder Anmeldung.
-    const QString s = qEnvironmentVariable("SystemRoot") + "\\System32\\"; return {keyOf(QCoreApplication::applicationFilePath()), keyOf(s + "svchost.exe"), keyOf(s + "lsass.exe"), "system"};
+    const QString s = qEnvironmentVariable("SystemRoot") + "\\System32\\"; return {keyOf(QCoreApplication::applicationFilePath()), keyOf(s + "svchost.exe"), keyOf(s + "lsass.exe"), keyOf(DnsLink::exe()), "system"};
 }
 bool Engine::mayConnect(const QString &path) const { const QString k = keyOf(path); return cfg.allowedOut.contains(k) || m_onceOut.contains(k) || builtIn().contains(k); }
 void Engine::wantPermission(Firewall::Drop d) const
@@ -245,7 +248,7 @@ void Engine::applyRules()
 {
     save(); if (m_running) m_backup.start(2000);
     if (!m_fw.active()) { emit message(tr("Regel gespeichert, aber die Firewall ist nicht aktiv. %1").arg(m_fw.error()), true); emit rulesChanged(); return; }
-    const bool ok = [&] { Firewall::State s; s.rules = activeRules(); s.blockInbound = cfg.blockInbound; s.panic = m_panic; s.ask = cfg.ask && !m_learning; auto o = cfg.allowedOut | m_onceOut, i = cfg.allowedIn | m_onceIn; s.out = QStringList(o.begin(), o.end()) + builtIn(); s.in = QStringList(i.begin(), i.end()); s.catchPort = m_router.catchPort(); return m_fw.apply(s); }();
+    const bool ok = [&] { Firewall::State s; s.rules = activeRules(); s.blockInbound = cfg.blockInbound; s.panic = m_panic; s.ask = cfg.ask && !m_learning; auto o = cfg.allowedOut | m_onceOut, i = cfg.allowedIn | m_onceIn; s.out = QStringList(o.begin(), o.end()) + builtIn(); s.in = QStringList(i.begin(), i.end()); s.catchPort = m_router.catchPort(); s.dnsOnly = dns.strict(); s.dnsBlock = dns.strictAddrs; s.dns = {QDir::toNativeSeparators(QCoreApplication::applicationFilePath()), DnsLink::exe()}; return m_fw.apply(s); }();
     if (!ok || (!m_fw.error().isEmpty() && m_fw.error() != m_told)) emit message(m_fw.error(), true); m_told = m_fw.error(); // denselben Hinweis nicht bei jeder Änderung wiederholen
     m_router.recheck(); emit rulesChanged();
 }
@@ -400,7 +403,7 @@ void Engine::stopCatch() { const bool on = m_catch.active(); m_router.closeCatch
 void Engine::catchRules()
 {
     QSet<quint16> own; for (const auto &p : cfg.proxies) { const Ip ip = Ip::parse(p.host); if (p.host.compare("localhost", Qt::CaseInsensitive) == 0 || (!ip.isNull() && ((!ip.v6 && ip.b[0] == 127) || ip == Ip::parse("::1")))) own.insert(quint16(p.port)); }
-    Config c; c.routes = cfg.routes; c.defaultTarget = cfg.defaultTarget; m_catch.setRules([c](const QString &exe) { return c.mayRoute(exe); }, own);
+    Config c; c.routes = cfg.routes; c.defaultTarget = cfg.defaultTarget; m_catch.setRules([c](const QString &exe) { return exe.compare("netmonitor-dns.exe", Qt::CaseInsensitive) != 0 && c.mayRoute(exe); } /* sonst bräuchte der Proxy den DNS-Dienst und der den Proxy */, own);
 }
 /** Offene Verbindungen, die jetzt woandershin gehören, beenden: Das Programm baut sie sofort neu auf, dann über die Umleitung. Sonst gälte eine Regel erst nach Minuten. */
 void Engine::cutDirect()

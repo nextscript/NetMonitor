@@ -13,6 +13,7 @@
 #include "home.h"
 #include "connectionpath.h"
 #include "burst.h"
+#include "dnslink.h"
 #include "shortevents.h"
 #include <QTimer>
 
@@ -26,7 +27,7 @@ public:
     void start(const QString &geoDir);
     void shutdown();
     void demo(const QString &geoDir);               // erfundener Verkehr für Bildschirmfotos, ohne Netz und Firewall
-    void save() { cfg.save(); }
+    void save() { m_soon.stop(); cfg.save(); } void saveSoon() { m_soon.start(400); } // Ziehen an Spalten soll nicht bei jedem Bildpunkt schreiben
 
     const FlowTable &table() const { return m_table; }
     std::vector<Adapter> adapterList() const { return m_adapters; }
@@ -63,6 +64,7 @@ public:
     bool offline() const { return m_outage.down(); }
     QString gateway() const { return m_gateway; }
     History history;
+    DnsLink dns;                                     // lokaler DNS-Dienst
     Stability stability{&history};
     home::Home home;
     cpath::Meter paths; std::function<QJsonObject()> windowsProxy; cpath::Facts pathFacts(const cpath::Endpoint &e) const; // Verbindungspfad: Messungen und was über den Weg dieser Verbindung belegt ist
@@ -121,5 +123,5 @@ private:
     std::unique_ptr<Pinger> m_ping[2]; LineStats m_line[2]; diag::OutageDetector m_outage; shape::Driver m_shaper; shape::Driver::State m_shapeState; QString m_shapeError; QStringList m_shapeKeys; QHash<QString, int> m_shapeIds; QHash<quint32, std::pair<int, qint64>> m_shapePorts; QString m_gateway; struct Seen { quint64 down, up; }; QHash<quint64, Seen> m_seen; QHash<QString, History::Program> m_use; double m_minDown = 0, m_minUp = 0; qint64 m_minute = 0;
     Geo m_geo; FlowTable m_table; Capture m_capture; Firewall m_fw; Router m_router;
     std::vector<Adapter> m_adapters; QString m_adapter; bool m_panic = false, m_learning = false, m_running = false;
-    QTimer m_drain, m_poll, m_tick; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
+    QTimer m_drain, m_poll, m_tick, m_soon; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
 };

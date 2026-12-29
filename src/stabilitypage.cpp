@@ -1,4 +1,5 @@
 #include "stabilitypage.h"
+#include "keep.h"
 #include "models.h"
 #include <QtWidgets>
 #include <cmath>
@@ -153,6 +154,7 @@ StabilityPage::StabilityPage(Engine *e) : m_e(e), m_st(&e->stability), m_s(Setti
     connect(m_log, &QToolButton::toggled, this, [this](bool on) { m_log->setArrowType(on ? Qt::DownArrow : Qt::RightArrow); m_events->setVisible(on); }); const auto go = [this](int r) { if (auto *it = m_events->item(r, 0)) m_view->jump(it->data(Qt::UserRole + 1).toInt(), it->data(Qt::UserRole).toLongLong()); }; connect(m_events, &QTableWidget::cellClicked, this, go); connect(m_events, &QTableWidget::cellActivated, this, go);
     l->addWidget(m_live); l->addStretch(); connect(m_view, &StabilityView::modeChanged, this, [this] { m_chips[0]->setChecked(m_view->mode() == StabilityView::Live); m_chips[1]->setChecked(m_view->mode() == StabilityView::Whole); }); m_chips[0]->setChecked(true);
     connect(m_st, &Stability::stateChanged, this, &StabilityPage::layoutState); connect(m_st, &Stability::probed, this, [this](int i, quint32 q) { if (i < int(m_lane.size())) m_lane[size_t(i)].view->probed(q); }); connect(m_st, &Stability::storageFailed, this, [this](const QString &t) { emit message(tr("Der Stabilitätstest lässt sich nicht speichern: %1").arg(t), true); }); auto *tm = new QTimer(this); connect(tm, &QTimer::timeout, this, [this] { if (isVisible() && m_st->session()) refresh(); }); tm->start(400); layoutState();
+    keep::check(e, "stability/more", m_moreOpen); keep::check(e, "stability/log", m_log); if (keep::get(e, "stability/anonymous").toBool()) m_anon->setChecked(true); connect(m_anon, &QAction::toggled, this, [this](bool on) { keep::put(m_e, "stability/anonymous", on); });
 }
 QWidget *StabilityPage::buildSetup()
 {

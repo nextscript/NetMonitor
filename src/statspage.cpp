@@ -1,4 +1,5 @@
 #include "statspage.h"
+#include "keep.h"
 #include "models.h"
 #include <QtWidgets>
 
@@ -31,6 +32,7 @@ StatsPage::StatsPage(Engine *e) : m_e(e)
     const QStringList head{tr("Programm"), tr("Heute"), tr("Diese Woche"), tr("Dieser Monat"), tr("Wenn erreicht"), tr("Status")}; m_limits = new QTableWidget(0, int(head.size())); m_limits->setHorizontalHeaderLabels(head); for (int i = 0; i < head.size(); ++i) m_limits->horizontalHeaderItem(i)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter); m_limits->verticalHeader()->hide(); m_limits->verticalHeader()->setDefaultSectionSize(30); m_limits->setShowGrid(false); m_limits->setAlternatingRowColors(true); m_limits->setSelectionBehavior(QAbstractItemView::SelectRows); m_limits->setSelectionMode(QAbstractItemView::SingleSelection); m_limits->setEditTriggers(QAbstractItemView::NoEditTriggers); m_limits->horizontalHeader()->setHighlightSections(false); int i = 0; for (int w : {200, 160, 160, 160, 170, 210}) m_limits->setColumnWidth(i++, w); m_limits->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch); m_limits->setMinimumHeight(110); d->addWidget(m_limits, 1);
     connect(m_limits, &QTableWidget::cellDoubleClicked, this, [this] { edit(current()); }); auto *b = new QHBoxLayout; b->addWidget(button(tr("Bearbeiten"), [this] { if (!current().isEmpty()) edit(current()); })); b->addWidget(button(tr("Löschen"), [this] { if (!current().isEmpty()) m_e->setLimit(current(), {}); })); auto *up = button(tr("Sperre aufheben"), [this] { if (!current().isEmpty()) m_e->liftLimit(current()); }); up->setToolTip(tr("Gilt bis zum Ende des laufenden Zeitraums.")); b->addWidget(up); b->addStretch(); d->addLayout(b);
     connect(e, &Engine::limitsChanged, this, &StatsPage::fillLimits); connect(e, &Engine::historyChanged, this, [this] { if (isVisible()) fill(); });
+    keep::combo(e, "stats/metric", m_metric); keep::combo(e, "stats/range", m_range); keep::columns(e, "stats/limits", m_limits->horizontalHeader());
 }
 QString StatsPage::current() const { const int r = m_limits->currentRow(); return r < 0 ? QString() : m_limits->item(r, 0)->text(); }
 void StatsPage::fill() { fillHeat(); fillLimits(); }

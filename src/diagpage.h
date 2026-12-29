@@ -51,6 +51,6 @@ private:
     int current() const;
     QWidget *buildSpeed(); QWidget *buildDns(); QWidget *buildRoute(); QWidget *buildWlan(); QWidget *buildAdapter(); QWidget *buildOutages();
     void work(std::function<void()> f); void trace(bool endless); void fillRoute(); void fillTests(); void fillOutages(); void fillWlan(); void runDns(); void runCheck(); void showDns();
-    Engine *m_e; class DnsTestPage *m_dnsTest; class DnsCachePage *m_cache; class BurstPage *m_bursts; QStackedWidget *m_tabs; std::vector<QPushButton *> m_tabButtons; std::vector<std::unique_ptr<QThread>> m_threads; std::shared_ptr<std::atomic<bool>> m_quit = std::make_shared<std::atomic<bool>>(false), m_stopTrace;
+    Engine *m_e; class DnsTestPage *m_dnsTest; class BurstPage *m_bursts; QStackedWidget *m_tabs; std::vector<QPushButton *> m_tabButtons; std::vector<std::unique_ptr<QThread>> m_threads; std::shared_ptr<std::atomic<bool>> m_quit = std::make_shared<std::atomic<bool>>(false), m_stopTrace;
     BloatTest m_test; GaugeView *m_gauge; QPushButton *m_speedStart, *m_dnsStart, *m_traceOnce, *m_traceLoop, *m_checkStart; QLabel *m_speedText, *m_speedTiles[4]{}, *m_dnsText, *m_routeText, *m_wlanText, *m_checkText, *m_outText; QTableWidget *m_tests, *m_dns, *m_route, *m_wlanList, *m_outages; QLineEdit *m_target; RouteView *m_chain; WlanView *m_wlan; QVBoxLayout *m_findings; std::vector<diag::DnsResult> m_dnsResults; QTimer m_wlanTimer; int m_wlanTick = 0; diag::Trace m_trace;
 };

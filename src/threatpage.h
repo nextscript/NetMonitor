@@ -1,6 +1,7 @@
 #pragma once
 #include "engine.h"
 #include <QAbstractButton>
+#include <QVariantAnimation>
 #include <QDialog>
 #include <QPointer>
 #include <QWidget>
@@ -13,6 +14,8 @@ public:
     explicit Switch(const QString &name); QSize sizeHint() const override { return {46, 26}; }
 protected:
     void paintEvent(QPaintEvent *) override;
+private:
+    QVariantAnimation m_slide; // Knopf gleitet beim Umschalten
 };
 /** Gezeichnete Symbole der Seite; die Farbe zeigt den Zustand, der Text daneben sagt ihn. */
 class Glyph : public QWidget {

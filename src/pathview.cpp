@@ -1,4 +1,5 @@
 #include "pathview.h"
+#include "keep.h"
 #include "models.h"
 #include <QtWidgets>
 
@@ -72,6 +73,7 @@ PathView::PathView(Engine *e, const Endpoint &p, std::function<FlowPtr(quint64)>
     connect(m_chain, &PathChain::picked, this, [this] { fillDetail(); }); connect(&m_e->paths, &Meter::changed, this, &PathView::take); connect(&m_e->paths, &Meter::named, this, [this] { if (m_names->isChecked()) rebuild(); });
     connect(m_e, &Engine::rulesChanged, this, &PathView::refresh); connect(m_e, &Engine::fenceChanged, this, &PathView::refresh); connect(m_e, &Engine::routingChanged, this, &PathView::refresh); connect(&m_tick, &QTimer::timeout, this, &PathView::refresh); m_tick.start(1000);
     look(); if (m_v.measure == Verdict::Auto) measure(false); else rebuild(); m_chain->select(int(m_chain->rows().size()) - 1);
+    keep::check(m_e, "path/names", m_names); keep::split(m_e, "path/split", m_split);
 }
 PathView::~PathView() { m_e->paths.close(m_viewer); }
 void PathView::arrange(bool tight)

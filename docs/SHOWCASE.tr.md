@@ -52,6 +52,26 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 
 İlk açılışta, ilk dakikada çevrimiçi olan programlar izinli sayılır. Windows çekirdek hizmetleri ve ev ağına giden bağlantılar sorulmadan çıkar.
 
+### DNS ve reklam engelleyici: tüm bilgisayarda reklamları engelle
+
+![Sorgular, engellemeler ve etkin sunucularla DNS koruması panosu](img/tr/dns.png)
+*DNS koruması panosu, burada örnek değerlerle.*
+
+- Ayrı bir Windows hizmeti tüm bilgisayarın DNS sorgularını yanıtlar ve reklamları, izlemeyi ve tehlikeli alan adlarını filtre listelerine göre engeller (HaGeZi, OISD, AdGuard, StevenBlack veya kendi listelerin)
+- Katalogdan veya elle girilen DNS sunucuları, DoH, DoT, DoQ ve DNSCrypt ile şifreli de olabilir; hız ölçümü ve arızada otomatik geçiş
+- AdGuard yazımıyla metin olarak kendi kuralların, engelleme ve izin listeleri, belirli adlar için sabit DNS yanıtları ve hangi kuralın neden geçerli olduğunu gösteren bir deneme aracı
+- Windows programı bildirdiği ölçüde sorgu geçmişi ve program özeti. Yalnızca bilgisayarında saklanır, kapatılabilir.
+- İstersen tüm programlar ve tarayıcılar için zorunlu: bilinen yabancı DNS sunucuları NetMonitor çalıştığı sürece engellenir
+- Ön yüklemeli önbellek, SafeSearch ve ev ağındaki diğer cihazlarla paylaşım
+- Engelleme kipi (standart, boş IP, NXDOMAIN, REFUSED veya özel IP), TTL sınırları, iyimser önbellek, zaman aşımı, önyükleme DNS sunucuları ve sorgu sınırı ayarlanabilir
+- Ayarlar, engelleme listeleri, izin listeleri ve kendi kuralların okunabilir bir `adblock.json` dosyasında durur, dışa ve içe aktarılabilir
+- Varsayılan olarak kapalı. Kapatınca Windows eski DNS sunucusunu geri alır.
+
+**Sınırlar:** DNS filtresi yalnızca tüm alan adlarını engeller. YouTube videolarındaki reklamlar videolarla aynı sunuculardan gelir ve kalır. Engelleme sayısı DNS sorgularını sayar, tek tek reklamları değil. Tarayıcıda sabit ayarlı bir DNS sağlayıcısı orada kapatılmalıdır.
+
+![Metin alanı ve renkli kurallarla kendi kuralların sekmesi](img/tr/dns-regeln.png)
+*Kendi kuralların, her satırda bir tane.*
+
 ### Hat: bant genişliğini paylaştır
 
 ![İndirme ve yükleme ile bant genişliği denetimi](img/tr/bandbreite.png)
@@ -100,7 +120,6 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 | Hız testi | Hat ne kadar hızlı, önceden nasıldı? |
 | DNS | Hangi DNS sunucusu en hızlı yanıt veriyor? |
 | DNS testi | İnternet hangi DNS sunucularını görüyor, bunlar sahte yanıtları tanıyor mu? |
-| DNS önbelleği | Windows hangi adları saklamış? Arama ve temizleme. |
 | Rota (traceroute, MTR) | Paketler hangi durakta kayboluyor? CSV olarak dışa aktarma. |
 | Wi-Fi | Çekim ne kadar iyi, hangi kanal boş? |
 | Bağdaştırıcıyı denetle | Bağlantı, DNS, paket boyutu veya kabloda bir sorun mu var? |
@@ -135,9 +154,9 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 
 ### Ayrıca
 
-<img src="img/tr/widget.png" width="264" alt="İndirme ve yüklemeyi gösteren masaüstü widget'ı">
+<img src="img/tr/widget.png" width="264" alt="İndirme ve yüklemeyi gösteren masaüstü widget'ı"> <img src="img/tr/widget-dns.png" width="320" alt="Dört kutucuklu DNS widget'ı: DNS sorguları, engellenen, filtre kuralları ve yanıt süresi">
 
-Masaüstündeki küçük bir widget indirme ve yüklemeyi gösterir. Ayrıca saatin yanında bir simge, otomatik başlatma ve yeni programlar ya da kesintiler için bildirimler vardır.
+Masaüstündeki küçük bir widget indirme ve yüklemeyi gösterir. Ayrıca saatin yanında bir simge, otomatik başlatma ve yeni programlar ya da kesintiler için bildirimler vardır. İsteğe bağlı ikinci bir widget DNS korumasının sayılarını dört kutucukta gösterir.
 
 NetMonitor kendini güncel tutar: yeni sürümleri GitHub'dan indirir, imzalarını denetler ve sakin bir anda kurar. Bu özellik kapatılabilir.
 
@@ -172,17 +191,18 @@ NetMonitor kendini güncel tutar: yeni sürümleri GitHub'dan indirir, imzaları
 
 ## Bilmekte fayda var
 
-- **Engelleme, yönlendirme ve bant genişliği denetimi yalnızca NetMonitor çalışırken etkilidir.** Windows güvenlik duvarı bundan bağımsız olarak etkin kalır.
+- **Engelleme, yönlendirme ve bant genişliği denetimi yalnızca NetMonitor çalışırken etkilidir.** Windows güvenlik duvarı bundan bağımsız olarak etkin kalır. DNS koruması ayrı bir hizmettir ve istersen NetMonitor olmadan da filtrelemeye devam eder.
 - **Veri tüketimi:** Hız testi, bufferbloat testi ve kalibrasyon hıza göre 1 GB'a kadar, kararlılık testindeki yük testi ise hızlı hatlarda birkaç GB tüketir. Testler Hetzner, Cloudflare, FS IT-Systeme, Clouvider ve CESNET sunucularına dağıtılır.
 - **Hat izleme:** Her saniye yönlendiricine ve 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) ve 9.9.9.9 (Quad9) adreslerine küçük bir test paketi gönderir ve kapatılabilir.
 - **DNS testi:** Harici testte dnscheck.tools hizmeti DNS çözümleyicilerinin adreslerini, ipify.org ise genel IP'ni görür. Yalnızca düğmeye basınca başlar.
 - **Saklanan veriler:** Ayarlar ve geçmiş bilgisayarında `%APPDATA%\NetMonitor` altında durur. Kararlılık testi ölçümleri 30 gün sonra silinir, DNS testi sonuçları hiç saklanmaz. Proxy parolaları şifreli saklanır.
 - **Ev ağı:** Cihaz görünümü açılınca NetMonitor kendi ağındaki cihazları sorgular (ARP, Bonjour, UPnP, NetBIOS). FRITZ!Box'ta oturum açmak isteğe bağlıdır, parola bilgisayarda şifreli saklanır. Yönlendirici genel IP'yi söylemezse NetMonitor yalnızca onayınla Cloudflare'a sorar.
+- **DNS koruması:** Seçtiğin DNS sunucusu, bilgisayarının sorduğu adları görür. Hizmet varsayılan olarak filtre listelerini günde bir kez sağlayıcılarından indirir; onlar bu sırada IP adresini görür.
 - **Güncellemeler ve temaslar:** NetMonitor günde bir kez GitHub'a yeni sürüm sorar. *Gizlilik* altındaki liste bilgisayarında kalır, 90 gün sonra silinir ve kapatılabilir. *Tehdit koruması* açıkken NetMonitor günde yaklaşık bir kez herkese açık iki engelleme listesi indirir; sağlayıcı bu sırada IP adresini görür.
 - **Virüsten koruma:** Bant genişliği denetimi ve Windows proxy ayarını yok sayan programların yönlendirilmesi WinDivert sürücüsünü kullanır. Bazı koruma programları bunu engeller.
 
 ## Kullanılan bileşenler
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 veya GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) ve [Route Views](https://www.routeviews.org) AS verileri (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 veya GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) ve [Route Views](https://www.routeviews.org) AS verileri (CC BY 4.0). DNS hizmeti Go ile yazılmıştır ve AdGuard'ın [dnsproxy](https://github.com/AdguardTeam/dnsproxy) yazılımını kullanır (Apache 2.0). Filtre listeleri sağlayıcılarına aittir ve ancak açınca indirilir.
 
 Üretici listesi IEEE'den, logolar [Simple Icons](https://simpleicons.org)'dan (CC0) gelir. Tüm markalar sahiplerine aittir.

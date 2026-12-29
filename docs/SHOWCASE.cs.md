@@ -52,6 +52,26 @@ Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na 
 
 Při prvním spuštění se programy, které jsou online v první minutě, považují za povolené. Základní služby Windows a připojení do domácí sítě odcházejí bez dotazu.
 
+### DNS a adblocker: blokování reklam v celém počítači
+
+![Přehled ochrany DNS s dotazy, blokováním a aktivními servery](img/cs/dns.png)
+*Přehled ochrany DNS, zde s ukázkovými hodnotami.*
+
+- Samostatná služba Windows odpovídá na dotazy DNS celého počítače a blokuje reklamy, sledování a nebezpečné domény podle seznamů filtrů (HaGeZi, OISD, AdGuard, StevenBlack nebo vlastních)
+- DNS servery z katalogu nebo zadané ručně, i šifrovaně přes DoH, DoT, DoQ a DNSCrypt, s měřením rychlosti a automatickým přepnutím při výpadku
+- Vlastní pravidla jako text v syntaxi AdGuard, seznamy blokování a povolených, pevné odpovědi DNS pro jednotlivé názvy a tester, který ukáže, které pravidlo platí a proč
+- Historie dotazů a přehled podle programů, pokud Windows program prozradí. Ukládá se jen na vašem počítači a lze ji vypnout.
+- Na přání vynuceno pro všechny programy a prohlížeče: známé cizí DNS servery jsou pak blokované, dokud běží NetMonitor
+- Mezipaměť s předběžným načítáním, SafeSearch a sdílení s dalšími zařízeními v domácí síti
+- Nastavit lze režim blokování (výchozí, nulová IP, NXDOMAIN, REFUSED nebo vlastní IP), limity TTL, optimistickou mezipaměť, časový limit, bootstrap DNS servery a limit dotazů
+- Nastavení, seznamy blokování a povolených a vlastní pravidla jsou v čitelném souboru `adblock.json`, který lze exportovat a importovat
+- Ve výchozím stavu vypnuto. Při vypnutí dostanou Windows zpět starý DNS server.
+
+**Omezení:** filtr DNS blokuje jen celé domény. Reklamy ve videích na YouTube přicházejí ze stejných serverů jako videa a zůstanou. Počet blokování znamená dotazy DNS, ne jednotlivé reklamy. Poskytovatele DNS pevně nastaveného v prohlížeči je nutné vypnout tam.
+
+![Karta vlastních pravidel s textovým polem a barevně odlišenými pravidly](img/cs/dns-regeln.png)
+*Vlastní pravidla, jedno na řádek.*
+
 ### Linka: rozdělení šířky pásma
 
 ![Řízení šířky pásma se stahováním a odesíláním](img/cs/bandbreite.png)
@@ -100,7 +120,6 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 | Test rychlosti | Jak rychlá je linka a jaká byla dřív? |
 | DNS | Který server DNS odpovídá nejrychleji? |
 | Test DNS | Které servery DNS vidí internet a poznají podvržené odpovědi? |
-| Mezipaměť DNS | Které názvy si Windows uložil? Prohledat a vyprázdnit. |
 | Trasa (traceroute, MTR) | Na které zastávce se ztrácejí pakety? Export do CSV. |
 | Wi-Fi | Jak dobrý je příjem a který kanál je volný? |
 | Kontrola adaptéru | Je něco v nepořádku s připojením, DNS, velikostí paketů nebo kabelem? |
@@ -135,9 +154,9 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 
 ### A navíc
 
-<img src="img/cs/widget.png" width="264" alt="Widget na ploše se stahováním a odesíláním">
+<img src="img/cs/widget.png" width="264" alt="Widget na ploše se stahováním a odesíláním"> <img src="img/cs/widget-dns.png" width="320" alt="Widget DNS se čtyřmi dlaždicemi: dotazy DNS, blokováno, pravidla filtrů a doba odezvy">
 
-Malý widget na ploše ukazuje stahování a odesílání. K tomu ikona vedle hodin, automatické spouštění a upozornění na nové programy nebo výpadky.
+Malý widget na ploše ukazuje stahování a odesílání. K tomu ikona vedle hodin, automatické spouštění a upozornění na nové programy nebo výpadky. Druhý, volitelný widget ukazuje čísla ochrany DNS ve čtyřech dlaždicích.
 
 NetMonitor se sám udržuje aktuální: stahuje nové verze z GitHubu, kontroluje jejich podpis a instaluje je v klidné chvíli. Lze to vypnout.
 
@@ -172,17 +191,18 @@ NetMonitor se sám udržuje aktuální: stahuje nové verze z GitHubu, kontroluj
 
 ## Dobré vědět
 
-- **Blokování, přesměrování a řízení šířky pásma působí jen tehdy, když NetMonitor běží.** Firewall Windows zůstává nezávisle aktivní.
+- **Blokování, přesměrování a řízení šířky pásma působí jen tehdy, když NetMonitor běží.** Firewall Windows zůstává nezávisle aktivní. Ochrana DNS je samostatná služba a na přání filtruje dál i bez NetMonitoru.
 - **Spotřeba dat:** test rychlosti, test bufferbloatu a kalibrace spotřebují podle rychlosti až 1 GB, test zátěže v testu stability na rychlých linkách několik GB. Testy se rozdělují na servery Hetzner, Cloudflare, FS IT-Systeme, Clouvider a CESNET.
 - **Sledování linky:** každou sekundu posílá malý testovací paket na váš router a na 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) a 9.9.9.9 (Quad9) a lze je vypnout.
 - **Test DNS:** při externím testu vidí služba dnscheck.tools adresy vašich resolverů DNS a ipify.org vaši veřejnou IP. Spustí se jen stiskem tlačítka.
 - **Uložená data:** nastavení a historie jsou ve vašem počítači v `%APPDATA%\NetMonitor`. Měření testu stability se po 30 dnech mažou, výsledky testu DNS se vůbec neukládají. Hesla k proxy se ukládají šifrovaně.
 - **Domácí síť:** Při otevření přehledu zařízení se NetMonitor dotazuje zařízení ve vlastní síti (ARP, Bonjour, UPnP, NetBIOS). Přihlášení k FRITZ!Boxu je dobrovolné a heslo je v PC uloženo šifrovaně. Pokud router veřejnou IP nesdělí, ptá se NetMonitor služby Cloudflare jen s vaším souhlasem.
+- **Ochrana DNS:** vybraný DNS server vidí názvy, na které se váš počítač ptá. Služba ve výchozím stavu stahuje seznamy filtrů od jejich poskytovatelů jednou denně; ti přitom vidí vaši IP adresu.
 - **Aktualizace a kontakty:** Jednou denně se NetMonitor ptá GitHubu na novou verzi. Seznam v části *Soukromí* zůstává ve vašem PC, po 90 dnech se smaže a lze ho vypnout. Je-li *Ochrana před hrozbami* zapnutá, stahuje NetMonitor zhruba jednou denně dva veřejné seznamy blokovaných adres; jejich poskytovatel přitom vidí tvou IP adresu.
 - **Antivirus:** řízení šířky pásma a přesměrování programů, které ignorují proxy Windows, používají ovladač WinDivert. Některé ochranné programy ho blokují.
 
 ## Použité součásti
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 nebo GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) a data AS z [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 nebo GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) a data AS z [Route Views](https://www.routeviews.org) (CC BY 4.0). Služba DNS je napsaná v Go a používá [dnsproxy](https://github.com/AdguardTeam/dnsproxy) od AdGuard (Apache 2.0). Seznamy filtrů patří svým poskytovatelům a stahují se až po zapnutí.
 
 Seznam výrobců pochází od IEEE, loga ze [Simple Icons](https://simpleicons.org) (CC0). Všechny ochranné známky patří jejich vlastníkům.

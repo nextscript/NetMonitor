@@ -6,6 +6,11 @@ call "%~dp0build.bat" NetMonitor || exit /b 1
 if not defined QT_DIR set "QT_DIR=C:\Qt\6.10.3\msvc2022_64"
 if not exist dist\NetMonitor\data mkdir dist\NetMonitor\data
 copy /y build\NetMonitor.exe dist\NetMonitor\ >nul || exit /b 1
+rem DNS-Dienst: Go ohne cgo, mit festen Versionen aus go.mod und go.sum
+where go >nul 2>nul || (echo Go fehlt: https://go.dev/dl & exit /b 1)
+pushd dns & set "CGO_ENABLED=0" & set "GOOS=windows" & set "GOARCH=amd64" & set "GOMAXPROCS=4"
+go build -p 4 -mod=readonly -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o ..\dist\NetMonitor\netmonitor-dns.exe . || (popd & exit /b 1)
+popd
 if not exist dist\NetMonitor\windivert mkdir dist\NetMonitor\windivert
 for %%W in (WinDivert.dll WinDivert64.sys LICENSE) do copy /y third_party\windivert\%%W dist\NetMonitor\windivert\ >nul || exit /b 1
 xcopy /y /d /q data dist\NetMonitor\data >nul

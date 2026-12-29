@@ -54,6 +54,26 @@
 
 ### §
 
+![§](img/{L}/dns.png)
+*§*
+
+- §
+- §
+- §
+- §
+- §
+- §
+- §
+- §
+- §
+
+§
+
+![§](img/{L}/dns-regeln.png)
+*§*
+
+### §
+
 ![§](img/{L}/bandbreite.png)
 *§*
 
@@ -106,7 +126,6 @@
 | § | § |
 | § | § |
 | § | § |
-| § | § |
 
 ### §
 
@@ -135,7 +154,7 @@
 
 ### §
 
-<img src="img/{L}/widget.png" width="264" alt="§">
+<img src="img/{L}/widget.png" width="264" alt="§"> <img src="img/{L}/widget-dns.png" width="320" alt="§">
 
 §
 
@@ -172,6 +191,7 @@
 
 ## §
 
+- §
 - §
 - §
 - §

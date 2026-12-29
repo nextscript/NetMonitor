@@ -1,5 +1,6 @@
 #include "burst.h"
 #include "shortevents.h"
+#include <QImage>
 #include <QHostInfo>
 #include "brand.h"
 #include "capture.h"
@@ -569,9 +570,14 @@ struct Case { const char *name, *vendor, *service, *model, *want; int homekit = 
         for (int i = 0; i < 10; ++i) { std::vector<History::Contact> v{c("a.exe", "taeglich.de")}; if (i % 2) v.push_back(c("a.exe", "oft.de")); if (i == 4) v.push_back(c("a.exe", "einmal.de")); for (int k = 0; k < 2; ++k) QVERIFY(h.addContacts(now - i * 86400 - k * 3600, v)); } QVERIFY(h.addContacts(now, {c("neu.exe", "x.de")})); QVERIFY(h.addContacts(now - 100 * 86400LL, {c("alt.exe", "x.de")})); auto v = h.contacts(now - 30 * 86400LL); QCOMPARE(v.size(), size_t(4)); for (const auto &x : v) { if (x.service == "taeglich.de") { QCOMPARE(x.days, 10); QCOMPARE(x.observed, 10); QCOMPARE(x.down, 200.); QCOMPARE(x.perDay, 2); QCOMPARE(x.habit(), History::Contact::Daily); QCOMPARE(x.asn, 7u); } if (x.service == "oft.de") QCOMPARE(x.habit(), History::Contact::Regular); if (x.service == "einmal.de") QCOMPARE(x.habit(), History::Contact::Rare); if (x.name == "neu.exe") QCOMPARE(x.habit(), History::Contact::New); }
         h.prune(now); QCOMPARE(h.contacts(now - 200 * 86400LL).size(), size_t(4)); QVERIFY(h.clearContacts()); QVERIFY(h.contacts(0).empty());
     }
-    void socketStates() // Zustände und DNS-Cache des Systems
+    void socketStates() // Zustände der eigenen Verbindungen
     {
-        QTcpServer s; QVERIFY(s.listen(QHostAddress::LocalHost)); QTcpSocket c; c.connectToHost(QHostAddress::LocalHost, s.serverPort()); QVERIFY(c.waitForConnected(3000)); int listening = 0, open = 0; for (const auto &r : winsys::connections()) if (r.pid == quint32(QCoreApplication::applicationPid()) && r.proto == 6) { listening += r.lport == s.serverPort() && r.state == 2 && r.listening; open += r.lport == c.localPort() && r.state == 5; } QCOMPARE(listening, 1); QCOMPARE(open, 1); const auto v = winsys::dnsTable(); int ttl = 0, none = 0; for (const auto &e : v) { QVERIFY(!e.name.isEmpty()); ttl += e.ttl >= 0; none += e.ttl < 0; QVERIFY(e.ttl >= -2); } qInfo() << "DNS-Cache" << v.size() << "mit Gültigkeit" << ttl << "Fehlschläge" << none; const auto dyn = [] { int n = 0; for (const auto &e : winsys::dnsTable()) n += !e.hosts; return n; }; const int before = dyn(); QVERIFY(winsys::flushDns()); qInfo() << "ohne Hosts-Datei vor dem Leeren" << before << "danach" << dyn();
+        QTcpServer s; QVERIFY(s.listen(QHostAddress::LocalHost)); QTcpSocket c; c.connectToHost(QHostAddress::LocalHost, s.serverPort()); QVERIFY(c.waitForConnected(3000)); int listening = 0, open = 0; for (const auto &r : winsys::connections()) if (r.pid == quint32(QCoreApplication::applicationPid()) && r.proto == 6) { listening += r.lport == s.serverPort() && r.state == 2 && r.listening; open += r.lport == c.localPort() && r.state == 5; } QCOMPARE(listening, 1); QCOMPARE(open, 1);
+    }
+    void dnsOnlyReal() // braucht Adminrechte: sperrt nur diesem Testprogramm für Sekunden fremde DNS-Server
+    {
+        gOwnLayer = 1; if (!winsys::isAdmin()) QSKIP("Ohne Adminrechte"); const auto reach = [](const QString &ip, int port) { QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost(ip, quint16(port)); return s.waitForConnected(3000); }; shape::Driver drv; { shape::Settings z; z.on = true; z.down = z.up = 125e6; z.dynamic = false; QString e; QVERIFY2(drv.start(QFINDTESTDATA("../third_party/windivert"), z, &e), qPrintable(e)); } /* mit laufender Bandbreitensteuerung: deren Pakete gelten als "System" */ QVERIFY(reach("1.1.1.1", 443) && reach("1.1.1.1", 53) && reach("9.9.9.9", 853)); Firewall fw; QVERIFY2(fw.open(), qPrintable(fw.error()));
+        const QString me = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()); Firewall::State s; s.dnsOnly = true; s.dnsFor = me; s.dnsBlock = QStringList{"1.1.1.1", "2606:4700:4700::1111"}; QVERIFY2(fw.apply(s), qPrintable(fw.error())); QVERIFY(!reach("1.1.1.1", 443)); QVERIFY(!reach("1.1.1.1", 53)); QVERIFY(!reach("9.9.9.9", 853)); QVERIFY2(reach("9.9.9.9", 443), "nicht in der Liste"); s.dns = QStringList{me}; QVERIFY(fw.apply(s)); QVERIFY2(reach("1.1.1.1", 443) && reach("1.1.1.1", 53), "der eigene Dienst darf"); s.dnsOnly = false; s.dns.clear(); QVERIFY(fw.apply(s)); QVERIFY(reach("1.1.1.1", 443)); fw.close(); QVERIFY(drv.state().packets > 0); drv.stop();
     }
     void fenceReal() // braucht Adminrechte: sperrt für einige Sekunden den Betreiber von Wikipedia
     {
@@ -867,10 +873,6 @@ struct Case { const char *name, *vendor, *service, *model, *want; int homekit = 
     {
         QTcpServer srv; QVERIFY(srv.listen(QHostAddress::LocalHost)); serve(srv); Stability st(nullptr); small(st, srv); QVERIFY(st.start(after(), true)); QTRY_COMPARE_WITH_TIMEOUT(st.phase(), int(stab::After), 12000); QTest::qWait(300); st.stop(); QTRY_COMPARE_WITH_TIMEOUT(st.state(), Stability::Done, 3000); QVERIFY(st.session()->recovery(0, true).why == stab::Stopped || st.session()->recovery(0, true).seconds >= 0); auto s = after(); s.minutes = 0; QVERIFY(st.start(s)); const QString id = st.session()->id; QTest::qWait(11000); QCOMPARE(st.state(), Stability::Running); QCOMPARE(st.session()->id, id); st.stop(); QTRY_COMPARE_WITH_TIMEOUT(st.state(), Stability::Done, 3000);
     }
-    void hostsFile()
-    {
-        const auto n = winsys::hostsNames("# Test\r\n127.0.0.1  localhost Mein.PC # x\r\n0.0.0.0\tads.example\n::1 localhost6\nfe80::1%lo0 weg.example\nkaputt name\n10.0.0.7\n"); for (const char *x : {"localhost", "mein.pc", "ads.example", "localhost6", "weg.example", "1.0.0.127.in-addr.arpa", "0.0.0.0.in-addr.arpa", "1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.ip6.arpa"}) QVERIFY2(n.contains(x), x); QVERIFY(!n.contains("name") && !n.contains("x") && !n.contains("7.0.0.10.in-addr.arpa"));
-    }
     void stabilityLive() // echte Echo-Anfragen an diesen PC, dazu ein eigener kleiner Webserver
     {
         QTemporaryDir dir; History h; QVERIFY(h.open(dir.path() + "/h.db")); Stability st(&h); auto net = std::make_shared<std::atomic<int>>(0); auto sleep = std::make_shared<std::atomic<qint64>>(0); st.prepare = [=](stab::Prober *p) { p->network = [=] { return QString::number(net->load()); }; p->slept = [=] { return sleep->load(); }; };
@@ -953,6 +955,15 @@ struct Case { const char *name, *vendor, *service, *model, *want; int homekit = 
         talk(s, "GET http://127.0.0.1:" + QByteArray::number(e.serverPort()) + "/a?b=1 HTTP/1.1\r\nHost: x\r\nProxy-Authorization: geheim\r\nConnection: keep-alive\r\n\r\n", 40);
         QVERIFY(e.got.startsWith("GET /a?b=1 HTTP/1.1\r\n")); QVERIFY(!e.got.contains("geheim")); QVERIFY(e.got.contains("Connection: close"));
         QTcpSocket p; p.setProxy(QNetworkProxy::NoProxy); p.connectToHost("127.0.0.1", r.port()); QVERIFY(p.waitForConnected()); QVERIFY(talk(p, "GET /proxy.pac HTTP/1.1\r\n\r\n", 300).contains("FindProxyForURL"));
+    }
+    void routerBlankForAds() // gesperrte Werbung: durchsichtiges Bild oder leerer Rahmen; alles andere meldet weiter den Fehler
+    {
+        Router r; QVERIFY(r.listen(0)); QStringList asked; r.adBlocked = [&](const QString &h, std::function<void(bool)> f) { asked << h; QTimer::singleShot(20, this, [f, h] { f(h.startsWith("ad.")); }); };
+        const auto get = [&](const QByteArray &line, const QByteArray &accept) { QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost("127.0.0.1", r.port()); QByteArray a; if (!s.waitForConnected()) return a; s.write(line + " HTTP/1.1\r\nHost: x\r\n" + (accept.isEmpty() ? QByteArray() : "Accept: " + accept + "\r\n") + "\r\n"); QElapsedTimer t; t.start(); while (s.state() != QAbstractSocket::UnconnectedState && t.elapsed() < 15000) QTest::qWait(10); return s.readAll(); };
+        const QByteArray img = get("GET http://ad.netmonitor.invalid/b.gif", "image/avif,image/webp,*/*;q=0.8"); QVERIFY2(img.startsWith("HTTP/1.1 200") && img.contains("Content-Type: image/gif"), img.constData()); const QImage px = QImage::fromData(img.mid(img.indexOf("\r\n\r\n") + 4)); QCOMPARE(px.size(), QSize(1, 1)); QCOMPARE(qAlpha(px.pixel(0, 0)), 0);
+        const QByteArray page = get("GET http://ad.netmonitor.invalid/frame", "text/html,image/webp,*/*"); QVERIFY(page.contains("text/html") && page.contains("data:image/gif") && !page.contains("NetMonitor") && !page.contains("nicht erreichbar")); QVERIFY(get("GET http://ad.netmonitor.invalid/x.js", "*/*").startsWith("HTTP/1.1 204")); QVERIFY(get("POST http://ad.netmonitor.invalid/x", "image/webp").startsWith("HTTP/1.1 204"));
+        const QByteArray typo = get("GET http://tippfehler.netmonitor.invalid/", "text/html"); QVERIFY2(typo.startsWith("HTTP/1.1 502") && typo.contains("nicht erreichbar"), typo.constData()); QCOMPARE(asked.size(), 5); QVERIFY(get("CONNECT ad.netmonitor.invalid:443", {}).startsWith("HTTP/1.1 502")); QCOMPARE(asked.size(), 5);
+        r.decide = [](const ProcInfo &, const QString &, int, const QString &) -> Router::Decision { return {Router::Decision::Block, {}, {}}; }; const QByteArray no = get("GET http://127.0.0.1:9/", "text/html"); QVERIFY2(no.startsWith("HTTP/1.1 403"), no.constData()); // Sperren der Firewall sagen weiter, wer gesperrt hat
     }
     void routerBlocksAndNeverLeaks()
     {

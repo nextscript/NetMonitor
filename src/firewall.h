@@ -20,6 +20,7 @@ public:
         std::vector<FwRule> rules; bool blockInbound = false, panic = false;
         bool ask = false; QStringList out, in; // erlaubte Programme, wenn neue erst fragen müssen
         quint16 catchPort = 0;                 // hier nimmt NetMonitor abgefangene Verbindungen an
+        bool dnsOnly = false; QStringList dns, dnsBlock; QString dnsFor; /* nur Tests: auf ein Programm begrenzt */ // Leck-Schutz: nur diese Programme fragen DNS-Server im Internet
         QString onlyFor;                       // für Tests: Nachfrage nur auf dieses Programm anwenden
     };
     bool apply(const State &s);

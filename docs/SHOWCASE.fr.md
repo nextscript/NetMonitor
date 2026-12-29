@@ -52,6 +52,26 @@ Les lieux viennent d'une base de données fournie. Rien n'est demandé sur Inter
 
 Au premier démarrage, les programmes en ligne pendant la première minute sont considérés comme autorisés. Les services essentiels de Windows et les connexions au réseau domestique sortent sans question.
 
+### DNS et bloqueur : bloquer la publicité sur tout le PC
+
+![Tableau de bord de la protection DNS avec requêtes, blocages et résolveurs actifs](img/fr/dns.png)
+*Le tableau de bord de la protection DNS, ici avec des valeurs d'exemple.*
+
+- Un service Windows séparé répond aux requêtes DNS de tout le PC et bloque publicité, pistage et domaines dangereux selon des listes de filtres (HaGeZi, OISD, AdGuard, StevenBlack ou les tiennes)
+- Résolveurs DNS d'un catalogue ou saisis à la main, aussi chiffrés par DoH, DoT, DoQ et DNSCrypt, avec mesure de vitesse et basculement automatique en cas de panne
+- Tes propres règles en texte avec la syntaxe AdGuard, listes de blocage et d'autorisation, réponses DNS fixes pour certains noms et un testeur qui montre quelle règle s'applique et pourquoi
+- Historique des requêtes et aperçu par programme, dans la mesure où Windows révèle le programme. Enregistré uniquement sur ton PC, désactivable.
+- Peut être imposé à tous les programmes et navigateurs : les serveurs DNS tiers connus sont alors bloqués tant que NetMonitor tourne
+- Cache avec préchargement, SafeSearch et partage avec d'autres appareils du réseau domestique
+- Réglages : mode de blocage (standard, IP nulle, NXDOMAIN, REFUSED ou IP personnalisée), limites de TTL, cache optimiste, délai d'attente, serveurs DNS d'amorçage et limite de requêtes
+- Paramètres, listes de blocage et d'autorisation et règles personnelles figurent dans un `adblock.json` lisible, à exporter et importer
+- Désactivé par défaut. À la désactivation, Windows retrouve son ancien serveur DNS.
+
+**Limites :** un filtre DNS ne bloque que des domaines entiers. Les publicités dans les vidéos YouTube viennent des mêmes serveurs que les vidéos et restent. Le nombre de blocages compte des requêtes DNS, pas des publicités. Un fournisseur DNS fixé dans le navigateur doit être désactivé là-bas.
+
+![Onglet des règles personnelles avec un champ de texte et des règles en couleur](img/fr/dns-regeln.png)
+*Tes propres règles, une par ligne.*
+
 ### Ligne : répartir la bande passante
 
 ![Contrôle de la bande passante avec réception et envoi](img/fr/bandbreite.png)
@@ -100,7 +120,6 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 | Test de débit | Quelle est la vitesse de la ligne, et comment était-elle avant ? |
 | DNS | Quel serveur DNS répond le plus vite ? |
 | Test DNS | Quels serveurs DNS Internet voit-il, et détectent-ils les réponses falsifiées ? |
-| Cache DNS | Quels noms Windows a-t-il mémorisés ? Les chercher et les vider. |
 | Route (traceroute, MTR) | À quelle étape des paquets se perdent-ils ? Export en CSV. |
 | Wi-Fi | La réception est-elle bonne, quel canal est libre ? |
 | Vérifier l'adaptateur | Y a-t-il un problème de connexion, de DNS, de taille de paquet ou de câble ? |
@@ -135,9 +154,9 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 
 ### En plus
 
-<img src="img/fr/widget.png" width="264" alt="Widget de bureau avec réception et envoi">
+<img src="img/fr/widget.png" width="264" alt="Widget de bureau avec réception et envoi"> <img src="img/fr/widget-dns.png" width="320" alt="Widget DNS avec quatre tuiles : requêtes DNS, bloquées, règles de filtrage et temps de réponse">
 
-Un petit widget sur le bureau affiche réception et envoi. S'y ajoutent une icône près de l'horloge, le démarrage automatique et des avis pour les nouveaux programmes ou les coupures.
+Un petit widget sur le bureau affiche réception et envoi. S'y ajoutent une icône près de l'horloge, le démarrage automatique et des avis pour les nouveaux programmes ou les coupures. Un second widget, facultatif, montre les chiffres de la protection DNS en quatre tuiles.
 
 NetMonitor se tient à jour tout seul : il télécharge les nouvelles versions depuis GitHub, vérifie leur signature et les installe dans un moment calme. Cela peut être désactivé.
 
@@ -172,17 +191,18 @@ NetMonitor se tient à jour tout seul : il télécharge les nouvelles versions d
 
 ## Bon à savoir
 
-- **Le blocage, la redirection et le contrôle de la bande passante n'agissent que pendant que NetMonitor tourne.** Le pare-feu Windows reste actif indépendamment.
+- **Le blocage, la redirection et le contrôle de la bande passante n'agissent que pendant que NetMonitor tourne.** Le pare-feu Windows reste actif indépendamment. La protection DNS est un service séparé et peut continuer à filtrer sans NetMonitor.
 - **Consommation de données :** le test de débit, le test bufferbloat et l'étalonnage consomment jusqu'à 1 Go selon la vitesse, le test de charge du test de stabilité plusieurs Go sur les lignes rapides. Les tests se répartissent sur des serveurs de Hetzner, Cloudflare, FS IT-Systeme, Clouvider et CESNET.
 - **Surveillance de la ligne :** elle envoie chaque seconde un petit paquet de test à ton routeur et à 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) et 9.9.9.9 (Quad9) et peut être désactivée.
 - **Test DNS :** avec le test externe, le service dnscheck.tools voit les adresses de tes résolveurs DNS, et ipify.org voit ton IP publique. Il ne démarre que quand tu cliques.
 - **Données enregistrées :** réglages et historique se trouvent sur ton PC dans `%APPDATA%\NetMonitor`. Les mesures du test de stabilité sont supprimées après 30 jours ; les résultats du test DNS ne sont pas enregistrés du tout. Les mots de passe des proxys sont enregistrés chiffrés.
 - **Réseau domestique :** À l'ouverture de la vue des appareils, NetMonitor interroge ceux du réseau local (ARP, Bonjour, UPnP, NetBIOS). La connexion à la FRITZ!Box est facultative et le mot de passe est stocké chiffré sur le PC. Si le routeur n'indique pas l'IP publique, NetMonitor n'interroge Cloudflare qu'avec ton accord.
+- **Protection DNS :** le résolveur DNS choisi voit les noms que ton PC demande. Par défaut, le service télécharge les listes de filtres une fois par jour chez leurs fournisseurs, qui voient alors ton adresse IP.
 - **Mises à jour et contacts :** Une fois par jour, NetMonitor demande à GitHub s'il existe une nouvelle version. La liste sous *Vie privée* reste sur ton PC, est supprimée après 90 jours et peut être désactivée. Quand la *Protection contre les menaces* est active, NetMonitor télécharge environ une fois par jour deux listes de blocage publiques ; leur fournisseur voit alors ton adresse IP.
 - **Antivirus :** le contrôle de la bande passante et la redirection des programmes qui ignorent le proxy de Windows utilisent le pilote WinDivert. Certains logiciels de protection le bloquent.
 
 ## Composants utilisés
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) et données AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) et données AS de [Route Views](https://www.routeviews.org) (CC BY 4.0). Le service DNS est écrit en Go et utilise [dnsproxy](https://github.com/AdguardTeam/dnsproxy) d'AdGuard (Apache 2.0). Les listes de filtres appartiennent à leurs fournisseurs et ne sont téléchargées qu'à l'activation.
 
 La liste des fabricants vient de l'IEEE, les logos de [Simple Icons](https://simpleicons.org) (CC0). Toutes les marques appartiennent à leurs propriétaires.

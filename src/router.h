@@ -22,6 +22,7 @@ public:
     std::function<std::optional<Origin>(const QString &peer, quint16 peerPort)> origin; std::function<void(const QString &peer, quint16 peerPort)> released;
     std::function<QString(const QString &ip)> nameOf; // bekannter Name einer Adresse, falls die Verbindung selbst keinen nennt
     std::function<bool(const ProcInfo &)> byName; // zählt der Name der Gegenstelle? Sonst muss eine abgefangene Verbindung nicht auf ihn warten
+    std::function<void(const QString &host, std::function<void(bool)> answer)> adBlocked; // sperrt der Werbefilter diesen Namen? Antwort kommt später
     static QString hostIn(const QByteArray &first, bool *more); // Name aus TLS-Start oder HTTP-Kopf; more: noch nicht genug Daten
 
     explicit Router(QObject *parent = nullptr);
@@ -60,9 +61,10 @@ private:
     void connected();
     void dialSocks();
     void refuse(int code, const QByteArray &text);
+    void blank(); // gesperrte Werbung: nichts zeigen statt einer Fehlermeldung
     void pump(QTcpSocket *from, QTcpSocket *to);
     void finish();
-    Router *m_router; QTcpSocket *m_client, *m_up = nullptr; QByteArray m_buf, m_first; ProcInfo m_proc;
+    Router *m_router; QTcpSocket *m_client, *m_up = nullptr; QByteArray m_buf, m_first, m_accept; ProcInfo m_proc;
     QNetworkProxy m_proxy; enum Dial { Direct, Greeting, Login, Request } m_dial = Direct; // Anmeldung am SOCKS5-Proxy
-    QString m_host, m_addr, m_via, m_peer; bool m_caught = false; quint16 m_peerPort = 0; int m_port = 0; bool m_socks = false, m_connect = false; quint16 m_lport = 0;
+    QString m_host, m_addr, m_via, m_peer; bool m_caught = false; quint16 m_peerPort = 0; int m_port = 0; bool m_socks = false, m_connect = false, m_plain = false; quint16 m_lport = 0;
 };

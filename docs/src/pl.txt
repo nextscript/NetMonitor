@@ -33,6 +33,21 @@ Widok *Prywatność*: który program jak regularnie łączy się z którą usłu
 *Ochrona przed zagrożeniami*: zapisywanie lub blokowanie połączeń z zakresami adresów z publicznych list blokad, z wyjątkami; domyślnie wyłączona
 Eksport i import reguł oraz powrót do wcześniejszych wersji
 Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawane są za dozwolone. Podstawowe usługi Windows i połączenia z siecią domową wychodzą bez pytania.
+DNS i bloker: blokowanie reklam na całym komputerze
+Pulpit ochrony DNS z zapytaniami, blokadami i aktywnymi resolverami
+Pulpit ochrony DNS, tutaj z przykładowymi wartościami.
+Osobna usługa Windows odpowiada na zapytania DNS całego komputera i blokuje reklamy, śledzenie i niebezpieczne domeny według list filtrów (HaGeZi, OISD, AdGuard, StevenBlack lub własnych)
+Resolvery DNS z katalogu lub wpisane ręcznie, także szyfrowane przez DoH, DoT, DoQ i DNSCrypt, z pomiarem szybkości i automatycznym przełączaniem przy awarii
+Własne reguły jako tekst w składni AdGuard, listy blokad i listy dozwolonych, stałe odpowiedzi DNS dla wybranych nazw oraz tester pokazujący, która reguła obowiązuje i dlaczego
+Historia zapytań i przegląd według programów, o ile Windows ujawnia program. Zapis tylko na twoim komputerze, można go wyłączyć.
+Na życzenie wymuszana dla wszystkich programów i przeglądarek: znane obce serwery DNS są wtedy blokowane, dopóki działa NetMonitor
+Pamięć podręczna z wstępnym pobieraniem, SafeSearch i udostępnianie innym urządzeniom w sieci domowej
+Do ustawienia: tryb blokowania (standardowy, zerowy IP, NXDOMAIN, REFUSED lub własny IP), limity TTL, optymistyczna pamięć podręczna, limit czasu, serwery DNS bootstrap i limit zapytań
+Ustawienia, listy blokad, listy dozwolonych i własne reguły są w czytelnym pliku `adblock.json`, który można eksportować i importować
+Domyślnie wyłączona. Po wyłączeniu Windows odzyskuje stary serwer DNS.
+**Ograniczenia:** filtr DNS blokuje tylko całe domeny. Reklamy w filmach YouTube pochodzą z tych samych serwerów co filmy i pozostają. Liczba blokad to zapytania DNS, a nie pojedyncze reklamy. Dostawcę DNS ustawionego na stałe w przeglądarce trzeba tam wyłączyć.
+Karta własnych reguł z polem tekstowym i kolorowymi regułami
+Własne reguły, jedna w wierszu.
 Łącze: podział pasma
 Sterowanie pasmem z pobieraniem i wysyłaniem
 Sterowanie pasmem, tu z przykładowymi wartościami.
@@ -73,8 +88,6 @@ DNS
 Który serwer DNS odpowiada najszybciej?
 Test DNS
 Które serwery DNS widzi internet i czy wykrywają sfałszowane odpowiedzi?
-Pamięć DNS
-Jakie nazwy zapisał Windows? Przeszukiwanie i czyszczenie.
 Trasa (traceroute, MTR)
 Na którym węźle giną pakiety? Eksport do CSV.
 Wi-Fi
@@ -107,7 +120,8 @@ Dwuklik na karcie sieciowej pokazuje urządzenia w sieci jako siatkę lub listę
 Typ urządzenia pojawia się tylko, gdy podaje go urządzenie lub FRITZ!Box albo gdy jest jednoznaczny. W innym razie ustawiasz go samodzielnie.
 Poza tym
 Widżet na pulpicie z pobieraniem i wysyłaniem
-Mały widżet na pulpicie pokazuje pobieranie i wysyłanie. Do tego ikona obok zegara, autostart i powiadomienia o nowych programach lub przerwach.
+Widżet DNS z czterema kafelkami: zapytania DNS, zablokowane, reguły filtrów i czas odpowiedzi
+Mały widżet na pulpicie pokazuje pobieranie i wysyłanie. Do tego ikona obok zegara, autostart i powiadomienia o nowych programach lub przerwach. Drugi, opcjonalny widżet pokazuje liczby ochrony DNS w czterech kafelkach.
 NetMonitor sam dba o aktualność: pobiera nowe wersje z GitHuba, sprawdza ich podpis i instaluje je w spokojnej chwili. Można to wyłączyć.
 Języki
 Niemiecki, angielski, hiszpański, polski, grecki, francuski, włoski, portugalski, niderlandzki, turecki, czeski, rumuński i rosyjski
@@ -139,14 +153,15 @@ Uruchom `NetMonitor-Setup.exe`.
 Jeśli brakuje Npcap lub jest nieaktualny, instalator pobiera bieżącą wersję z npcap.com, sprawdza jej podpis i uruchamia instalator Npcap. Ten trzeba krótko przeklikać; darmowej wersji nie da się zainstalować po cichu. Bez Npcap brakuje przechwyconych pakietów, a więc i ilości danych.
 Uruchom NetMonitor i potwierdź pytanie o prawa administratora.
 Warto wiedzieć
-**Blokady, przekierowanie i sterowanie pasmem działają tylko, gdy NetMonitor jest uruchomiony.** Zapora Windows pozostaje niezależnie aktywna.
+**Blokady, przekierowanie i sterowanie pasmem działają tylko, gdy NetMonitor jest uruchomiony.** Zapora Windows pozostaje niezależnie aktywna. Ochrona DNS to osobna usługa i na życzenie filtruje dalej także bez NetMonitora.
 **Zużycie danych:** test prędkości, test bufferbloat i kalibracja zużywają zależnie od prędkości do 1 GB, a test obciążenia w teście stabilności na szybkich łączach kilka GB. Testy rozkładają się na serwery Hetzner, Cloudflare, FS IT-Systeme, Clouvider i CESNET.
 **Monitorowanie łącza:** co sekundę wysyła mały pakiet testowy do routera i do 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) i 9.9.9.9 (Quad9); można je wyłączyć.
 **Test DNS:** przy teście zewnętrznym usługa dnscheck.tools widzi adresy twoich resolverów DNS, a ipify.org twój publiczny adres IP. Rusza dopiero po naciśnięciu przycisku.
 **Zapisane dane:** ustawienia i historia leżą na twoim komputerze w `%APPDATA%\NetMonitor`. Pomiary testu stabilności są usuwane po 30 dniach, a wyniki testu DNS w ogóle nie są zapisywane. Hasła proxy są zapisywane w postaci zaszyfrowanej.
 **Sieć domowa:** Po otwarciu widoku urządzeń NetMonitor odpytuje urządzenia we własnej sieci (ARP, Bonjour, UPnP, NetBIOS). Logowanie do FRITZ!Box jest dobrowolne, a hasło jest zaszyfrowane na komputerze. Jeśli router nie podaje publicznego IP, NetMonitor pyta Cloudflare tylko za twoją zgodą.
+**Ochrona DNS:** wybrany resolver DNS widzi nazwy, o które pyta twój komputer. Domyślnie usługa pobiera listy filtrów od ich dostawców raz dziennie; widzą oni wtedy twój adres IP.
 **Aktualizacje i kontakty:** Raz dziennie NetMonitor pyta GitHub o nową wersję. Lista w widoku *Prywatność* zostaje na twoim komputerze, jest usuwana po 90 dniach i można ją wyłączyć. Gdy *Ochrona przed zagrożeniami* jest włączona, NetMonitor mniej więcej raz dziennie pobiera dwie publiczne listy blokad; ich dostawca widzi wtedy Twój adres IP.
 **Antywirus:** sterowanie pasmem i przekierowanie programów ignorujących proxy Windows używają sterownika WinDivert. Niektóre programy ochronne go blokują.
 Użyte składniki
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 lub GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) i dane AS z [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 lub GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) i dane AS z [Route Views](https://www.routeviews.org) (CC BY 4.0). Usługa DNS jest napisana w Go i używa [dnsproxy](https://github.com/AdguardTeam/dnsproxy) firmy AdGuard (Apache 2.0). Listy filtrów należą do swoich dostawców i są pobierane dopiero po włączeniu.
 Lista producentów pochodzi z IEEE, a logo z [Simple Icons](https://simpleicons.org) (CC0). Wszystkie znaki towarowe należą do ich właścicieli.

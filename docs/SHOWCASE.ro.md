@@ -52,6 +52,26 @@ Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet p
 
 La prima pornire, programele care sunt online în primul minut sunt considerate permise. Serviciile de bază Windows și conexiunile către rețeaua de acasă ies fără întrebare.
 
+### DNS și adblocker: blochează reclamele pe tot PC-ul
+
+![Panoul protecției DNS cu interogări, blocări și servere active](img/ro/dns.png)
+*Panoul protecției DNS, aici cu valori de exemplu.*
+
+- Un serviciu Windows separat răspunde la interogările DNS ale întregului PC și blochează reclame, urmărire și domenii periculoase după liste de filtre (HaGeZi, OISD, AdGuard, StevenBlack sau proprii)
+- Servere DNS dintr-un catalog sau introduse manual, și criptate prin DoH, DoT, DoQ și DNSCrypt, cu măsurarea vitezei și comutare automată la defecțiune
+- Reguli proprii ca text în sintaxa AdGuard, liste de blocare și liste permise, răspunsuri DNS fixe pentru anumite nume și un tester care arată ce regulă se aplică și de ce
+- Istoricul interogărilor și o privire pe programe, în măsura în care Windows dezvăluie programul. Se salvează doar pe PC-ul tău și poate fi oprit.
+- La cerere, impusă tuturor programelor și browserelor: serverele DNS străine cunoscute sunt atunci blocate cât timp rulează NetMonitor
+- Cache cu preîncărcare, SafeSearch și partajare cu alte dispozitive din rețeaua de acasă
+- Se pot regla modul de blocare (standard, IP nul, NXDOMAIN, REFUSED sau IP propriu), limitele TTL, cache-ul optimist, timpul de așteptare, serverele DNS bootstrap și limita de interogări
+- Setările, listele de blocare, listele permise și regulile proprii se află într-un `adblock.json` lizibil și pot fi exportate și importate
+- Oprită din fabrică. La oprire, Windows își recapătă vechiul server DNS.
+
+**Limite:** un filtru DNS blochează doar domenii întregi. Reclamele din videoclipurile YouTube vin de pe aceleași servere ca videoclipurile și rămân. Numărul de blocări înseamnă interogări DNS, nu reclame. Un furnizor DNS fixat în browser trebuie oprit acolo.
+
+![Fila regulilor proprii cu un câmp de text și reguli colorate](img/ro/dns-regeln.png)
+*Reguli proprii, una pe rând.*
+
 ### Linie: împărțirea lățimii de bandă
 
 ![Controlul lățimii de bandă cu descărcare și încărcare](img/ro/bandbreite.png)
@@ -100,7 +120,6 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 | Test de viteză | Cât de rapidă este linia și cum era înainte? |
 | DNS | Ce server DNS răspunde cel mai repede? |
 | Test DNS | Ce servere DNS vede internetul și recunosc ele răspunsurile falsificate? |
-| Cache DNS | Ce nume a memorat Windows? Căutare și golire. |
 | Rută (traceroute, MTR) | La ce stație se pierd pachete? Export în CSV. |
 | Wi-Fi | Cât de bun este semnalul și ce canal este liber? |
 | Verifică adaptorul | Este ceva în neregulă cu conexiunea, DNS, dimensiunea pachetelor sau cablul? |
@@ -135,9 +154,9 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 
 ### În plus
 
-<img src="img/ro/widget.png" width="264" alt="Widget de desktop cu descărcare și încărcare">
+<img src="img/ro/widget.png" width="264" alt="Widget de desktop cu descărcare și încărcare"> <img src="img/ro/widget-dns.png" width="320" alt="Widget DNS cu patru plăci: interogări DNS, blocate, reguli de filtrare și timp de răspuns">
 
-Un mic widget pe desktop arată descărcarea și încărcarea. Mai există o pictogramă lângă ceas, pornire automată și notificări pentru programe noi sau căderi.
+Un mic widget pe desktop arată descărcarea și încărcarea. Mai există o pictogramă lângă ceas, pornire automată și notificări pentru programe noi sau căderi. Un al doilea widget, opțional, arată cifrele protecției DNS în patru plăci.
 
 NetMonitor se ține singur la zi: descarcă versiunile noi de pe GitHub, le verifică semnătura și le instalează într-un moment liniștit. Se poate dezactiva.
 
@@ -172,17 +191,18 @@ NetMonitor se ține singur la zi: descarcă versiunile noi de pe GitHub, le veri
 
 ## Bine de știut
 
-- **Blocarea, redirecționarea și controlul lățimii de bandă acționează doar cât timp rulează NetMonitor.** Firewallul Windows rămâne activ independent.
+- **Blocarea, redirecționarea și controlul lățimii de bandă acționează doar cât timp rulează NetMonitor.** Firewallul Windows rămâne activ independent. Protecția DNS este un serviciu separat și, la cerere, filtrează în continuare și fără NetMonitor.
 - **Consum de date:** testul de viteză, testul bufferbloat și calibrarea consumă în funcție de viteză până la 1 GB, iar testul de sarcină din testul de stabilitate mai mulți GB pe linii rapide. Testele se împart pe servere Hetzner, Cloudflare, FS IT-Systeme, Clouvider și CESNET.
 - **Monitorizarea liniei:** trimite în fiecare secundă un mic pachet de test către routerul tău și către 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) și 9.9.9.9 (Quad9) și poate fi oprită.
 - **Test DNS:** la testul extern, serviciul dnscheck.tools vede adresele resolverelor tale DNS, iar ipify.org vede IP-ul tău public. Pornește doar la apăsarea butonului.
 - **Date salvate:** setările și istoricul se află pe PC-ul tău în `%APPDATA%\NetMonitor`. Măsurătorile testului de stabilitate se șterg după 30 de zile, iar rezultatele testului DNS nu se salvează deloc. Parolele de proxy se salvează criptat.
 - **Rețeaua de acasă:** La deschiderea vederii cu dispozitive, NetMonitor le interoghează pe cele din rețeaua proprie (ARP, Bonjour, UPnP, NetBIOS). Autentificarea la FRITZ!Box este opțională, iar parola este salvată criptat pe PC. Dacă routerul nu spune IP-ul public, NetMonitor întreabă Cloudflare doar cu acordul tău.
+- **Protecție DNS:** serverul DNS ales vede numele pe care le caută PC-ul tău. Implicit, serviciul descarcă listele de filtre de la furnizorii lor o dată pe zi; aceștia îți văd atunci adresa IP.
 - **Actualizări și contacte:** O dată pe zi NetMonitor întreabă GitHub de o versiune nouă. Lista din *Confidențialitate* rămâne pe PC-ul tău, se șterge după 90 de zile și se poate dezactiva. Cu *Protecția împotriva amenințărilor* pornită, NetMonitor descarcă aproximativ o dată pe zi două liste publice de blocare; furnizorul lor vede atunci adresa ta IP.
 - **Antivirus:** controlul lățimii de bandă și redirecționarea programelor care ignoră proxy-ul Windows folosesc driverul WinDivert. Unele programe de protecție îl blochează.
 
 ## Componente folosite
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 sau GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) și date AS de la [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 sau GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) și date AS de la [Route Views](https://www.routeviews.org) (CC BY 4.0). Serviciul DNS este scris în Go și folosește [dnsproxy](https://github.com/AdguardTeam/dnsproxy) de la AdGuard (Apache 2.0). Listele de filtre aparțin furnizorilor lor și se descarcă abia la pornire.
 
 Lista producătorilor provine de la IEEE, siglele de la [Simple Icons](https://simpleicons.org) (CC0). Toate mărcile aparțin proprietarilor lor.

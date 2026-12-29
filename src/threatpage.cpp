@@ -1,6 +1,8 @@
 #include "threatpage.h"
 #include "models.h"
 #include <QtWidgets>
+#define NOMINMAX
+#include <windows.h>
 
 using namespace threat;
 static const QColor kMint{"#54e0c0"}, kCoral{"#ff7a6b"}, kYellow{"#ffd166"}, kIdle{"#8ba0ad"};
@@ -15,11 +17,13 @@ static QString program(const Hit &h) { return h.program.isEmpty() ? QObject::tr(
 static QString address(const Hit &h) { return h.ip.isNull() ? QObject::tr("Unbekannt") : h.ip.str(); }
 static QString action(const Hit &h) { return h.blocked ? QObject::tr("Blockiert") : QObject::tr("Protokolliert"); }
 
-Switch::Switch(const QString &n) { setCheckable(true); setAccessibleName(n); setCursor(Qt::PointingHandCursor); setFocusPolicy(Qt::StrongFocus); setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed); }
+Switch::Switch(const QString &n) { setCheckable(true); setAccessibleName(n); setCursor(Qt::PointingHandCursor); setFocusPolicy(Qt::StrongFocus); setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    m_slide.setStartValue(0.); m_slide.setEndValue(0.); m_slide.setDuration(150); m_slide.setEasingCurve(QEasingCurve::InOutQuad); connect(&m_slide, &QVariantAnimation::valueChanged, this, [this] { update(); });
+    connect(this, &QAbstractButton::toggled, this, [this](bool on) { BOOL anim = TRUE; SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anim, 0); const double from = m_slide.currentValue().toDouble(); m_slide.stop(); m_slide.setStartValue(anim && isVisible() ? from : double(on)); m_slide.setEndValue(double(on)); m_slide.start(); if (!anim || !isVisible()) m_slide.setCurrentTime(m_slide.duration()); }); }
 void Switch::paintEvent(QPaintEvent *)
 {
     QPainter p(this); p.setRenderHint(QPainter::Antialiasing); const QRectF r = QRectF(rect()).adjusted(2.5, 2.5, -2.5, -2.5); p.setPen(QPen(isChecked() ? kMint : QColor("#47667a"), 1)); p.setBrush(!isEnabled() ? QColor("#14202a") : isChecked() ? kMint : QColor("#182530")); p.drawRoundedRect(r, r.height() / 2, r.height() / 2);
-    const double d = r.height() - 6; p.setPen(Qt::NoPen); p.setBrush(isChecked() ? QColor("#ffffff") : kIdle); p.drawEllipse(QRectF(isChecked() ? r.right() - d - 3 : r.left() + 3, r.top() + 3, d, d)); if (hasFocus()) { p.setPen(QPen(QColor("#e6eef2"), 1.4)); p.setBrush(Qt::NoBrush); const QRectF f = QRectF(rect()).adjusted(.7, .7, -.7, -.7); p.drawRoundedRect(f, f.height() / 2, f.height() / 2); }
+    const double d = r.height() - 6; p.setPen(Qt::NoPen); p.setBrush(isChecked() ? QColor("#ffffff") : kIdle); p.drawEllipse(QRectF(r.left() + 3 + (r.width() - d - 6) * m_slide.currentValue().toDouble(), r.top() + 3, d, d)); if (hasFocus()) { p.setPen(QPen(QColor("#e6eef2"), 1.4)); p.setBrush(Qt::NoBrush); const QRectF f = QRectF(rect()).adjusted(.7, .7, -.7, -.7); p.drawRoundedRect(f, f.height() / 2, f.height() / 2); }
 }
 Glyph::Glyph(Kind k, int s) : m_kind(k), m_color(kIdle) { setFixedSize(s, s); }
 void Glyph::set(Kind k, const QColor &c) { if (m_kind == k && m_color == c) return; m_kind = k; m_color = c; update(); }

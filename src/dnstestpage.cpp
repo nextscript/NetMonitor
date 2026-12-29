@@ -1,4 +1,5 @@
 #include "dnstestpage.h"
+#include "keep.h"
 #include "models.h"
 #include <QtWidgets>
 #include <cmath>
@@ -48,6 +49,7 @@ DnsTestPage::DnsTestPage(Engine *e) : m_e(e)
     h = new QHBoxLayout; m_copy = button(tr("Ergebnis kopieren"), [this] { QGuiApplication::clipboard()->setText(m_test.result().text(m_mask->isChecked())); emit message(tr("Ergebnis kopiert."), false); }); m_json = button(tr("JSON exportieren"), [this] { save(true); }); m_csv = button(tr("CSV exportieren"), [this] { save(false); }); m_mask = new QCheckBox(tr("IPs und Hostnamen maskieren")); for (auto *b : {m_copy, m_json, m_csv}) h->addWidget(b); h->addSpacing(8); h->addWidget(m_mask); h->addStretch(); l->addLayout(h); l->addStretch();
     connect(m_mode, &QComboBox::currentIndexChanged, this, [this] { store(); show(); }); connect(m_meta, &QCheckBox::toggled, this, [this] { store(); show(); }); connect(m_expected, &QLineEdit::textChanged, this, [this](const QString &s) { store(); m_test.expect(s.split(',', Qt::SkipEmptyParts)); });
     connect(&m_test, &DnsTest::changed, this, &DnsTestPage::show); connect(&m_test, &DnsTest::sent, m_path, [this](int id, const QString &v) { m_path->sent(id, v); }); connect(&m_test, &DnsTest::answered, m_path, [this](int id, int k, double t) { m_path->answered(id, k, t); }); show();
+    keep::check(e, "dnstest/mask", m_mask);
 }
 void DnsTestPage::showEvent(QShowEvent *) { show(); }
 void DnsTestPage::store() { m_e->cfg.dnsTest = {{"external", m_mode->currentData().toBool()}, {"meta", m_meta->isChecked()}, {"expected", m_expected->text()}}; m_e->save(); }

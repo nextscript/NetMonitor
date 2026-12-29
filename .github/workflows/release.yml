@@ -76,10 +76,20 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_DIR\bin;$env:PATH"
-          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics hostsFile stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
+          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
           $code = $LASTEXITCODE
           Get-Content tests.txt
           exit $code
+
+      # Kein echtes Netz: Die Tests bringen ihre eigenen DNS-Server mit.
+      - name: Test DNS service
+        shell: pwsh
+        working-directory: dns
+        run: |
+          go mod verify; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet .; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 .
+          exit $LASTEXITCODE
 
       - name: Build installer
         shell: cmd

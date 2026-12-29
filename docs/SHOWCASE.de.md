@@ -52,6 +52,26 @@ Die Orte stammen aus einer mitgelieferten Datenbank. Dafür wird nichts im Inter
 
 Beim ersten Start gelten Programme, die in der ersten Minute online sind, als erlaubt. Windows-Kerndienste und Verbindungen ins Heimnetz gehen ohne Rückfrage hinaus.
 
+### DNS & Adblocker: Werbung für den ganzen PC sperren
+
+![Dashboard des DNS-Schutzes mit Anfragen, Sperrungen und aktiven Resolvern](img/de/dns.png)
+*Das Dashboard des DNS-Schutzes, hier mit Beispielwerten.*
+
+- Ein eigener Windows-Dienst beantwortet die DNS-Anfragen des ganzen PCs und sperrt Werbung, Tracking und gefährliche Domains nach Filterlisten (HaGeZi, OISD, AdGuard, StevenBlack oder eigene)
+- DNS-Resolver aus einem Katalog oder von Hand, auch verschlüsselt über DoH, DoT, DoQ und DNSCrypt, mit Geschwindigkeitsmessung und automatischem Wechsel bei Ausfall
+- Eigene Regeln als Text in AdGuard-Schreibweise, Sperr- und Erlaubnislisten, feste DNS-Antworten für einzelne Namen und ein Tester, der zeigt, welche Regel gilt und warum
+- Abfrageverlauf und Übersicht je Programm, soweit Windows das Programm verrät. Gespeichert wird nur auf deinem PC, abschaltbar.
+- Auf Wunsch für alle Programme und Browser erzwungen: Bekannte fremde DNS-Server werden dann gesperrt, solange NetMonitor läuft
+- Cache mit Vorabruf, SafeSearch und Freigabe für andere Geräte im Heimnetz
+- Einstellbar sind Sperrmodus (Standard, Null-IP, NXDOMAIN, REFUSED oder eigene IP), TTL-Grenzen, optimistischer Cache, Upstream-Timeout, Bootstrap-DNS-Server und Ratenlimit
+- Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln stehen lesbar in `adblock.json` und lassen sich exportieren und importieren
+- Ab Werk ausgeschaltet. Beim Ausschalten bekommt Windows seinen alten DNS-Server zurück.
+
+**Grenzen:** Ein DNS-Filter sperrt nur ganze Domains. Werbung in YouTube-Videos kommt von denselben Servern wie die Videos und bleibt. Die Zahl der Sperrungen zählt DNS-Anfragen, nicht einzelne Anzeigen. Ein im Browser fest eingestellter DNS-Anbieter muss dort abgeschaltet werden.
+
+![Reiter Eigene Regeln mit Textfeld und farbig markierten Regeln](img/de/dns-regeln.png)
+*Eigene Regeln, eine pro Zeile.*
+
 ### Leitung: Bandbreite verteilen
 
 ![Bandbreitensteuerung mit Download und Upload](img/de/bandbreite.png)
@@ -100,7 +120,6 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 | Speedtest | Wie schnell ist die Leitung, und wie war es früher? |
 | DNS | Welcher DNS-Server antwortet am schnellsten? |
 | DNS-Test | Welche DNS-Server sieht das Internet, und erkennen sie gefälschte Antworten? |
-| DNS-Cache | Welche Namen hat Windows gespeichert? Durchsuchen und leeren. |
 | Route (Traceroute, MTR) | Auf welcher Station gehen Pakete verloren? Export als CSV. |
 | WLAN | Wie gut ist der Empfang, welcher Kanal ist frei? |
 | Adapter prüfen | Stimmt etwas mit Verbindung, DNS, Paketgröße oder Kabel nicht? |
@@ -135,9 +154,9 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 
 ### Nebenbei
 
-<img src="img/de/widget.png" width="264" alt="Desktop-Widget mit Download und Upload">
+<img src="img/de/widget.png" width="264" alt="Desktop-Widget mit Download und Upload"> <img src="img/de/widget-dns.png" width="320" alt="DNS-Widget mit vier Kacheln: DNS-Anfragen, Blockiert, Filterregeln und Antwortzeit">
 
-Ein kleines Widget auf dem Desktop zeigt Download und Upload. Dazu kommen ein Symbol neben der Uhr, Autostart und Meldungen bei neuen Programmen oder Abbrüchen.
+Ein kleines Widget auf dem Desktop zeigt Download und Upload. Dazu kommen ein Symbol neben der Uhr, Autostart und Meldungen bei neuen Programmen oder Abbrüchen. Ein zweites Widget zeigt auf Wunsch die Zahlen des DNS-Schutzes in vier Kacheln.
 
 NetMonitor hält sich selbst aktuell: Es lädt neue Versionen von GitHub, prüft ihre Unterschrift und installiert sie in einem ruhigen Moment. Das lässt sich abschalten.
 
@@ -172,17 +191,18 @@ NetMonitor hält sich selbst aktuell: Es lädt neue Versionen von GitHub, prüft
 
 ## Gut zu wissen
 
-- **Sperren, Umleitung und Bandbreitensteuerung wirken nur, solange NetMonitor läuft.** Die Windows-Firewall bleibt unabhängig davon aktiv.
+- **Sperren, Umleitung und Bandbreitensteuerung wirken nur, solange NetMonitor läuft.** Die Windows-Firewall bleibt unabhängig davon aktiv. Der DNS-Schutz ist ein eigener Dienst und filtert auf Wunsch auch ohne NetMonitor weiter.
 - **Datenverbrauch:** Speedtest, Bufferbloat-Test und Kalibrierung verbrauchen je nach Tempo bis zu 1 GB, der Lasttest im Stabilitätstest auf schnellen Leitungen mehrere GB. Die Tests verteilen sich auf Server von Hetzner, Cloudflare, FS IT-Systeme, Clouvider und CESNET.
 - **Leitungsüberwachung:** Sie schickt jede Sekunde ein kleines Testpaket an deinen Router und an 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) und 9.9.9.9 (Quad9) und lässt sich abschalten.
 - **DNS-Test:** Mit externem Test sieht der Dienst dnscheck.tools die Adressen deiner DNS-Resolver, und ipify.org sieht deine öffentliche IP. Er startet nur auf Knopfdruck.
 - **Gespeicherte Daten:** Einstellungen und Verlauf liegen auf deinem PC unter `%APPDATA%\NetMonitor`. Messungen des Stabilitätstests werden nach 30 Tagen gelöscht, Ergebnisse des DNS-Tests gar nicht gespeichert. Proxy-Passwörter werden verschlüsselt gespeichert.
 - **Heimnetz:** Beim Öffnen der Geräteansicht fragt NetMonitor die Geräte im eigenen Netz ab (ARP, Bonjour, UPnP, NetBIOS). Die Anmeldung an der FRITZ!Box ist freiwillig, das Kennwort liegt verschlüsselt auf dem PC. Nennt der Router die öffentliche IP nicht, fragt NetMonitor nur mit deiner Zustimmung bei Cloudflare nach.
+- **DNS-Schutz:** Der gewählte DNS-Resolver sieht die Namen, die dein PC abfragt. Filterlisten lädt der Dienst standardmäßig einmal am Tag von ihren Anbietern, diese sehen dabei deine IP-Adresse.
 - **Updates und Kontakte:** Einmal am Tag fragt NetMonitor bei GitHub nach einer neuen Version. Die Liste unter *Privatsphäre* bleibt auf deinem PC, wird nach 90 Tagen gelöscht und lässt sich abschalten. Ist der *Bedrohungsschutz* eingeschaltet, lädt NetMonitor etwa einmal am Tag zwei öffentliche Sperrlisten; deren Anbieter sieht dabei deine IP-Adresse.
 - **Virenschutz:** Die Bandbreitensteuerung und die Umleitung von Programmen, die den Windows-Proxy ignorieren, nutzen den Treiber WinDivert. Manche Schutzprogramme blockieren ihn.
 
 ## Verwendete Komponenten
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 oder GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) und AS-Daten von [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 oder GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) und AS-Daten von [Route Views](https://www.routeviews.org) (CC BY 4.0). Der DNS-Dienst ist in Go geschrieben und nutzt [dnsproxy](https://github.com/AdguardTeam/dnsproxy) von AdGuard (Apache 2.0). Die Filterlisten gehören ihren Anbietern und werden erst beim Einschalten geladen.
 
 Die Herstellerliste stammt von der IEEE, die Logos von [Simple Icons](https://simpleicons.org) (CC0). Alle Marken gehören ihren Inhabern.

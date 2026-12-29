@@ -12,6 +12,8 @@
 #include <QFileInfo>
 #include <memory>
 
+// {6E3B0F5C-52B5-4C0B-9B5B-6D1B7D8A5A12}: eigene Ebene, damit eine Freigabe hier keine Sperre dort aufhebt
+static const GUID kDnsLayer = {0x6e3b0f5c, 0x52b5, 0x4c0b, {0x9b, 0x5b, 0x6d, 0x1b, 0x7d, 0x8a, 0x5a, 0x12}};
 // {6E3B0F5C-52B5-4C0B-9B5B-6D1B7D8A5A11}
 static const GUID kSublayer = {0x6e3b0f5c, 0x52b5, 0x4c0b, {0x9b, 0x5b, 0x6d, 0x1b, 0x7d, 0x8a, 0x5a, 0x11}};
 
@@ -58,6 +60,7 @@ bool Firewall::open()
     if (DWORD e = FwpmEngineOpen0(nullptr, RPC_C_AUTHN_WINNT, nullptr, &s, &m_engine)) { m_engine = nullptr; return fail(QT_TR_NOOP("Firewall lässt sich nicht öffnen"), e); }
     FWPM_SUBLAYER0 l{}; l.subLayerKey = own(kSublayer); l.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); l.weight = 0xFFFD; // darüber liegen nur die Ländersperren und der Bedrohungsschutz
     if (DWORD e = FwpmSubLayerAdd0(m_engine, &l, nullptr)) { close(); return fail(QT_TR_NOOP("Firewall lässt sich nicht einrichten"), e); }
+    l.subLayerKey = own(kDnsLayer); l.displayData.name = const_cast<wchar_t *>(L"NetMonitor DNS"); l.weight = 0xFFFC; if (DWORD e = FwpmSubLayerAdd0(m_engine, &l, nullptr)) { close(); return fail(QT_TR_NOOP("Firewall lässt sich nicht einrichten"), e); }
     FWP_VALUE0 *v = nullptr; // Meldungen über Sperren sind normalerweise schon an
     if (!FwpmEngineGetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &v) && v) { if (!v->uint32) { FWP_VALUE0 on{}; on.type = FWP_UINT32; on.uint32 = 1; FwpmEngineSetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &on); } FwpmFreeMemory0(reinterpret_cast<void **>(&v)); }
     FWPM_NET_EVENT_SUBSCRIPTION0 sub{}; if (DWORD e = FwpmNetEventSubscribe0(m_engine, &sub, onNetEvent, this, &m_events)) { close(); return fail(QT_TR_NOOP("Nachfrage lässt sich nicht einrichten"), e); }
@@ -73,9 +76,10 @@ bool Firewall::apply(const State &s)
     std::vector<quint64> ids; DWORD err = 0;
     for (quint64 id : m_ids) if (DWORD e = FwpmFilterDeleteById0(m_engine, id); e && e != DWORD(FWP_E_FILTER_NOT_FOUND)) err = e;
 
+    GUID sub = own(kSublayer);
     const auto add = [&](const GUID &layer, quint8 weight, bool permit, std::vector<FWPM_FILTER_CONDITION0> c, bool hard = false) {
         if (err) return;
-        FWPM_FILTER0 f{}; f.displayData.name = const_cast<wchar_t *>(L"NetMonitor-Regel"); f.layerKey = layer; f.subLayerKey = own(kSublayer);
+        FWPM_FILTER0 f{}; f.displayData.name = const_cast<wchar_t *>(L"NetMonitor-Regel"); f.layerKey = layer; f.subLayerKey = sub;
         f.weight.type = FWP_UINT8; f.weight.uint8 = weight; f.action.type = permit ? FWP_ACTION_PERMIT : FWP_ACTION_BLOCK;
         f.numFilterConditions = UINT32(c.size()); f.filterCondition = c.data();
         if (hard) f.flags = FWPM_FILTER_FLAG_CLEAR_ACTION_RIGHT; // Freigabe gilt auch gegen die Standardsperre der Windows-Firewall
@@ -134,6 +138,18 @@ bool Firewall::apply(const State &s)
             if (r.dir != 2) { if (any || !ip.v6) add(out4, weight, r.allow, c4, r.allow); if (any || ip.v6) add(out6, weight, r.allow, c6, r.allow); }
             if (r.dir != 1) { if (any || !ip.v6) add(in4, weight, r.allow, c4, r.allow); if (any || ip.v6) add(in6, weight, r.allow, c6, r.allow); }
         } else skipped << r.ip;
+    }
+    if (s.dnsOnly) { // Port 53 und 853 ins Internet nur für den eigenen Dienst; das Heimnetz und private VPN-Server bleiben frei. Dazu die Adressen bekannter DNS-Server auf Port 443 (DoH); unbekannte sehen aus wie Webseiten.
+        sub = own(kDnsLayer); for (const QString &p : s.dns) if (const AppId a(p); a.blob) for (const GUID &l : {out4, out6}) add(l, 12, true, {a.condition()});
+        // Bandbreitensteuerung und Umleitung schicken jedes Paket erneut ab, dann als "System" (wie in geofence.cpp). Das Programm selbst hat Windows da schon geprüft; ohne diese Freigabe verschwänden die Anfragen des eigenen Dienstes.
+        const AppId sys("System"); if (sys.blob) for (const GUID &l : {out4, out6}) add(l, 12, true, {sys.condition()});
+        static FWP_V4_ADDR_AND_MASK home4[] = {{0x0A000000, 0xFF000000}, {0xAC100000, 0xFFF00000}, {0xC0A80000, 0xFFFF0000}, {0xA9FE0000, 0xFFFF0000}, {0x7F000000, 0xFF000000}, {0x64400000, 0xFFC00000}}; static FWP_V6_ADDR_AND_MASK home6[] = {{{0xfe, 0x80}, 10}, {{0xfc}, 7}, {{0}, 127}}; std::vector<FWPM_FILTER_CONDITION0> h4, h6, ports;
+        for (auto &a : home4) { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_ADDRESS; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_V4_ADDR_MASK; x.conditionValue.v4AddrMask = &a; h4.push_back(x); } for (auto &a : home6) { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_ADDRESS; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_V6_ADDR_MASK; x.conditionValue.v6AddrMask = &a; h6.push_back(x); }
+        for (UINT16 p : {53, 853}) { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_PORT; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_UINT16; x.conditionValue.uint16 = p; ports.push_back(x); }
+        std::vector<FWP_BYTE_ARRAY16> six; six.reserve(size_t(s.dnsBlock.size())); std::vector<FWPM_FILTER_CONDITION0> b4, b6; for (const QString &t : s.dnsBlock) { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_ADDRESS; x.matchType = FWP_MATCH_EQUAL; IN_ADDR a4{}; IN6_ADDR a6{}; if (InetPtonW(AF_INET, reinterpret_cast<PCWSTR>(t.utf16()), &a4) == 1) { x.conditionValue.type = FWP_UINT32; x.conditionValue.uint32 = ntohl(a4.S_un.S_addr); b4.push_back(x); } else if (InetPtonW(AF_INET6, reinterpret_cast<PCWSTR>(t.utf16()), &a6) == 1) { FWP_BYTE_ARRAY16 y; memcpy(y.byteArray16, &a6, 16); six.push_back(y); x.conditionValue.type = FWP_BYTE_ARRAY16_TYPE; x.conditionValue.byteArray16 = &six.back(); b6.push_back(x); } }
+        { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_PORT; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_UINT16; x.conditionValue.uint16 = 443; const AppId only(s.dnsFor); if (s.dnsFor.isEmpty() || only.blob) for (auto [l, c] : {std::pair{&out4, &b4}, {&out6, &b6}}) if (!c->empty()) { c->push_back(x); if (only.blob) { c->push_back(only.condition()); if (sys.blob) c->push_back(sys.condition()); } add(*l, 11, false, *c); } }
+        if (s.dnsFor.isEmpty()) { add(out4, 12, true, h4); add(out6, 12, true, h6); for (const GUID &l : {out4, out6}) add(l, 11, false, ports); } else if (const AppId a(s.dnsFor); a.blob) { add(out4, 12, true, h4); auto c = ports; c.push_back(a.condition()); if (sys.blob) c.push_back(sys.condition()); for (const GUID &l : {out4, out6}) add(l, 11, false, c); }
+        sub = own(kSublayer);
     }
     if (s.ask) { // Grundsperre mit niedrigstem Rang, darüber die erlaubten Programme und das Heimnetz
         std::vector<FWPM_FILTER_CONDITION0> base; std::unique_ptr<AppId> only; if (!s.onlyFor.isEmpty()) { only = std::make_unique<AppId>(s.onlyFor); if (!only->blob) err = ERROR_FILE_NOT_FOUND; else base.push_back(only->condition()); }

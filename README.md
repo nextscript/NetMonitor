@@ -52,6 +52,26 @@ Locations come from a bundled database. No online lookup is needed.
 
 On first start, programs that are online during the first minute count as allowed. Core Windows services and connections to the home network go out without a prompt.
 
+### DNS & ad blocker: block ads for the whole PC
+
+![DNS protection dashboard with queries, blocks and active resolvers](docs/img/en/dns.png)
+*The DNS protection dashboard, shown with sample values.*
+
+- A separate Windows service answers the DNS queries of the whole PC and blocks ads, tracking and dangerous domains using filter lists (HaGeZi, OISD, AdGuard, StevenBlack or your own)
+- DNS resolvers from a catalog or entered by hand, also encrypted via DoH, DoT, DoQ and DNSCrypt, with speed measurement and automatic failover
+- Your own rules as text in AdGuard syntax, block and allow lists, fixed DNS answers for individual names, and a tester that shows which rule applies and why
+- Query log and overview per program, as far as Windows reveals the program. Stored only on your PC, can be turned off.
+- Can be enforced for all programs and browsers: known third-party DNS servers are then blocked while NetMonitor is running
+- Cache with prefetching, SafeSearch, and sharing with other devices on the home network
+- Adjustable block mode (default, null IP, NXDOMAIN, REFUSED or custom IP), TTL limits, optimistic caching, upstream timeout, bootstrap DNS servers and rate limit
+- Settings, block lists, allow lists and your own rules are kept in a readable `adblock.json` and can be exported and imported
+- Off by default. When you turn it off, Windows gets its previous DNS server back.
+
+**Limits:** A DNS filter can only block whole domains. Ads inside YouTube videos come from the same servers as the videos and stay. The number of blocks counts DNS queries, not individual ads. A DNS provider set in the browser has to be turned off there.
+
+![Custom rules tab with a text field and color-coded rules](docs/img/en/dns-regeln.png)
+*Your own rules, one per line.*
+
 ### Line: share the bandwidth
 
 ![Bandwidth control with download and upload](docs/img/en/bandbreite.png)
@@ -100,7 +120,6 @@ On first start, programs that are online during the first minute count as allowe
 | Speed test | How fast is the line, and how was it before? |
 | DNS | Which DNS server answers fastest? |
 | DNS test | Which DNS servers does the internet see, and do they detect forged answers? |
-| DNS cache | Which names has Windows stored? Search and clear them. |
 | Route (traceroute, MTR) | At which hop are packets lost? CSV export. |
 | Wi-Fi | How good is the signal, and which channel is free? |
 | Check adapter | Is something wrong with the connection, DNS, packet size or cable? |
@@ -135,9 +154,9 @@ On first start, programs that are online during the first minute count as allowe
 
 ### On the side
 
-<img src="docs/img/en/widget.png" width="264" alt="Desktop widget showing download and upload">
+<img src="docs/img/en/widget.png" width="264" alt="Desktop widget showing download and upload"> <img src="docs/img/en/widget-dns.png" width="320" alt="DNS widget with four tiles: DNS queries, blocked, filter rules and response time">
 
-A small desktop widget shows download and upload. There is also a tray icon, autostart, and notifications for new programs or outages.
+A small desktop widget shows download and upload. There is also a tray icon, autostart, and notifications for new programs or outages. A second, optional widget shows the DNS protection figures in four tiles.
 
 NetMonitor keeps itself up to date: it downloads new versions from GitHub, checks their signature and installs them in a quiet moment. This can be switched off.
 
@@ -172,17 +191,18 @@ NetMonitor keeps itself up to date: it downloads new versions from GitHub, check
 
 ## Good to know
 
-- **Blocking, rerouting and bandwidth control only work while NetMonitor is running.** The Windows firewall stays active independently.
+- **Blocking, rerouting and bandwidth control only work while NetMonitor is running.** The Windows firewall stays active independently. DNS protection is a separate service and can keep filtering without NetMonitor if you want.
 - **Data usage:** the speed test, bufferbloat test and calibration use up to 1 GB each, depending on your speed; the load test in the stability test uses several GB on fast lines. The tests are spread over servers of Hetzner, Cloudflare, FS IT-Systeme, Clouvider and CESNET.
 - **Line monitoring:** it sends one small test packet per second to your router and to 1.1.1.1 (Cloudflare), 8.8.8.8 (Google) and 9.9.9.9 (Quad9), and can be switched off.
 - **DNS test:** with the external test, the service dnscheck.tools sees the addresses of your DNS resolvers, and ipify.org sees your public IP. It only starts at the push of a button.
 - **Stored data:** settings and history are kept on your PC in `%APPDATA%\NetMonitor`. Stability test measurements are deleted after 30 days; DNS test results are not stored at all. Proxy passwords are stored encrypted.
 - **Home network:** When you open the device view, NetMonitor queries the devices in your own network (ARP, Bonjour, UPnP, NetBIOS). Logging in to the FRITZ!Box is optional and the password is stored encrypted on the PC. If the router does not tell the public IP, NetMonitor asks Cloudflare only with your consent.
+- **DNS protection:** The DNS resolver you choose sees the names your PC looks up. By default the service downloads filter lists from their providers once a day; they see your IP address when it does.
 - **Updates and contacts:** Once a day NetMonitor asks GitHub for a new version. The list under *Privacy* stays on your PC, is deleted after 90 days and can be switched off. When *Threat protection* is on, NetMonitor downloads two public block lists about once a day; their provider sees your IP address when it does.
 - **Antivirus software:** bandwidth control and rerouting of programs that ignore the Windows proxy use the WinDivert driver, which some security programs block.
 
 ## Components used
 
-Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 or GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) and AS data from [Route Views](https://www.routeviews.org) (CC BY 4.0).
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 or GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) and AS data from [Route Views](https://www.routeviews.org) (CC BY 4.0). The DNS service is written in Go and uses [dnsproxy](https://github.com/AdguardTeam/dnsproxy) by AdGuard (Apache 2.0). The filter lists belong to their providers and are only downloaded once you turn it on.
 
 The manufacturer list comes from the IEEE, the logos from [Simple Icons](https://simpleicons.org) (CC0). All trademarks belong to their owners.

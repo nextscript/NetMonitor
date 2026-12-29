@@ -4,18 +4,6 @@
 #include <QAbstractTableModel>
 class QCheckBox; class QButtonGroup; class QHBoxLayout; class QComboBox; class QLabel; class QLineEdit; class QTableWidget; class QTableView; class QSortFilterProxyModel;
 
-/** Was Windows an Namen im Gedächtnis hat. */
-class DnsCachePage : public QWidget {
-    Q_OBJECT
-public:
-    explicit DnsCachePage(QWidget *parent = nullptr); ~DnsCachePage() override { if (m_reader) m_reader->wait(); } void demo();
-signals:
-    void message(const QString &text, bool error);
-protected:
-    void showEvent(QShowEvent *) override { if (m_v.empty()) load(); }
-private:
-    void load(); void fill(); QString current() const; QTableWidget *m_table; QLabel *m_count; QLineEdit *m_find; QComboBox *m_type; QCheckBox *m_hosts; QPushButton *m_reload; std::vector<winsys::DnsEntry> m_v; std::unique_ptr<QThread> m_reader;
-};
 /** Offene Sockets mit TCP-Zustand. */
 class SocketModel : public QAbstractTableModel {
     Q_OBJECT

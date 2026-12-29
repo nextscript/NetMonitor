@@ -1,4 +1,5 @@
 #include "fwpages.h"
+#include "keep.h"
 #include "models.h"
 #include "winsys.h"
 #include <QtWidgets>
@@ -69,6 +70,7 @@ PrivacyPage::PrivacyPage(Engine *e) : m_e(e)
     auto *o = new QHBoxLayout; o->addWidget(m_regular = new QCheckBox(tr("Nur regelmäßige Kontakte"))); o->addWidget(m_ads = new QCheckBox(tr("Nur Werbung und Statistik"))); o->addStretch(); auto *on = new QCheckBox(tr("Kontakte aufzeichnen")); on->setToolTip(tr("Bleibt auf diesem PC und wird nach 90 Tagen gelöscht.")); on->setChecked(e->cfg.contacts); connect(on, &QCheckBox::clicked, this, [this](bool x) { m_e->cfg.contacts = x; m_e->save(); }); o->addWidget(on); o->addWidget(button(tr("Aufzeichnung löschen"), [this] { if (QMessageBox::question(this, tr("Aufzeichnung löschen?"), tr("Alle gespeicherten Kontakte löschen? Das lässt sich nicht rückgängig machen."), QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Yes) { m_e->history.clearContacts(); load(); } })); c->addLayout(o);
     m_table = table({tr("Programm"), tr("Dienst"), tr("Zweck"), tr("Netzbetreiber"), tr("Land"), tr("Wie oft"), tr("Tage"), tr("Gesendet"), tr("Empfangen")}, {170, 230, 175, 170, 150, 100, 85, 85, 90}, 1); c->addWidget(m_table, 1); connect(m_table, &QWidget::customContextMenuRequested, this, &PrivacyPage::menu); m_table->setSortingEnabled(true); m_table->sortByColumn(6, Qt::DescendingOrder);
     c->addWidget(m_none = text({}, "mute")); c->addWidget(text(tr("Ein Dienst zählt als regelmäßig, wenn ihn das Programm an mindestens 40 % seiner Tage nutzt. NetMonitor sieht nur Namen und Datenmengen, keine Inhalte."), "mute", true)); connect(m_range, &QComboBox::activated, this, &PrivacyPage::load); connect(m_program, &QComboBox::activated, this, &PrivacyPage::fill); connect(m_find, &QLineEdit::textChanged, this, &PrivacyPage::fill); for (auto *b : {m_regular, m_ads}) connect(b, &QCheckBox::toggled, this, &PrivacyPage::fill);
+    keep::combo(e, "contacts/range", m_range); keep::check(e, "contacts/regular", m_regular); keep::check(e, "contacts/ads", m_ads); keep::columns(e, "contacts/columns", m_table->horizontalHeader());
 }
 void PrivacyPage::load()
 {

@@ -1,7 +1,7 @@
 import sys,os,shutil,re
 D=sys.argv[1]; I=sys.argv[2] if len(sys.argv)>2 else D+"/img"; here=os.path.dirname(os.path.abspath(sys.argv[0])); D=D.rstrip('/'); t=open(here+'/template.md',encoding='utf-8').read(); n=t.count('§')
 N=dict(de='Deutsch',en='English',es='Español',pl='Polski',el='Ελληνικά',fr='Français',it='Italiano',pt='Português',nl='Nederlands',tr='Türkçe',cs='Čeština',ro='Română',ru='Русский')
-P=['netz','nachfrage','bandbreite','leitung','stabilitaet','wlan','dnstest','widget']; out={}
+P=['netz','nachfrage','bandbreite','leitung','stabilitaet','wlan','dnstest','widget','dns','dns-regeln','widget-dns']; out={}
 for l in N:
     r=open(f'{here}/{l}.txt',encoding='utf-8').read().rstrip('\n').split('\n'); assert len(r)==n and all(x.strip() for x in r),(l,len(r),n)
     nav=' · '.join(f'**{N[k]}**' if k==l else f'[{N[k]}](SHOWCASE.{k}.md)' for k in N); it=iter(r); s=re.sub('§',lambda m:next(it),t).replace('{nav}',nav).replace('{L}',l)

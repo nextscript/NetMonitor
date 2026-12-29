@@ -100,7 +100,8 @@ void Tunnel::readHttp()
     for (const auto &l : lines) upgrade |= l.toLower().startsWith("upgrade:");
     for (qsizetype i = 1; i < lines.size(); ++i) { const QByteArray k = lines[i].toLower(); if (k.startsWith("proxy-") || (!upgrade && k.startsWith("connection:"))) continue; m_first += lines[i] + "\r\n"; }
     if (!upgrade) m_first += "Connection: close\r\n"; // je Anfrage eine Verbindung, damit jede geprüft wird
-    m_first += "\r\n" + m_buf.mid(end + 4); connectTo(u.host(), u.port(80));
+    m_accept = req[0] == "GET" ? QByteArray("*/*") : QByteArray(); for (const auto &l : lines) if (req[0] == "GET" && l.left(7).toLower() == "accept:") m_accept = l.mid(7).trimmed().toLower();
+    m_plain = true; m_first += "\r\n" + m_buf.mid(end + 4); connectTo(u.host(), u.port(80));
 }
 void Tunnel::connectTo(const QString &host, int port)
 {
@@ -114,7 +115,11 @@ void Tunnel::connectTo(const QString &host, int port)
         m_up->setSocketOption(QAbstractSocket::LowDelayOption, 1); if (!socks) return connected();
         m_dial = Greeting; m_up->write(m_proxy.user().isEmpty() ? QByteArray("\x05\x01\x00", 3) : QByteArray("\x05\x02\x00\x02", 4));
     });
-    connect(m_up, &QTcpSocket::errorOccurred, this, [this] { if (m_state == Connecting) refuse(502, tr("Ziel oder Proxy nicht erreichbar: %1").arg(m_up->errorString()).toUtf8()); });
+    connect(m_up, &QTcpSocket::errorOccurred, this, [this] {
+        if (m_state != Connecting) return; const QByteArray why = tr("Ziel oder Proxy nicht erreichbar: %1").arg(m_up->errorString()).toUtf8();
+        if (!m_plain || !m_via.isEmpty() || !m_router->adBlocked) return refuse(502, why); // bei https zeigt der Browser seine eigene Seite, da käme nichts von uns an
+        m_router->adBlocked(m_host, [me = QPointer<Tunnel>(this), why](bool ad) { if (me && me->m_state == Connecting) ad ? me->blank() : me->refuse(502, why); });
+    });
     connect(m_up, &QTcpSocket::disconnected, this, &Tunnel::finish);
     connect(m_up, &QTcpSocket::readyRead, this, [this] { if (m_state == Piping) pump(m_up, m_client); else if (m_state == Connecting && m_dial != Direct) dialSocks(); });
     if (socks) m_up->connectToHost(m_proxy.hostName(), m_proxy.port()); else m_up->connectToHost(m_caught ? m_addr : host, quint16(port));
@@ -167,6 +172,14 @@ void Tunnel::refuse(int code, const QByteArray &text)
     if (m_up) m_up->abort();
     m_client->disconnectFromHost();
     if (m_client->state() == QAbstractSocket::UnconnectedState) finish();
+}
+void Tunnel::blank()
+{
+    static const QByteArray gif = QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"); // 1 x 1 Pixel, durchsichtig
+    // Nie ein Text (Wunsch des Nutzers): In einem Rahmen oder Fenster steht nur dieses Bild auf durchsichtigem Grund.
+    const bool page = m_accept.contains("text/html"), image = !page && m_accept.contains("image/"); const QByteArray body = page ? "<!DOCTYPE html><meta charset=utf-8><style>html,body{margin:0;background:transparent}</style><img alt=\"\" width=1 height=1 src=\"data:image/gif;base64," + gif.toBase64() + "\">" : image ? gif : QByteArray();
+    m_state = Done; m_client->write((body.isEmpty() ? QByteArray("HTTP/1.1 204 No Content\r\n") : "HTTP/1.1 200 OK\r\nContent-Type: " + QByteArray(page ? "text/html; charset=utf-8" : "image/gif") + "\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n") + "Cache-Control: no-store\r\nConnection: close\r\n\r\n" + body);
+    if (m_up) m_up->abort(); m_client->disconnectFromHost(); if (m_client->state() == QAbstractSocket::UnconnectedState) finish();
 }
 void Tunnel::recheck()
 {

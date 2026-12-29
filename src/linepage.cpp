@@ -1,4 +1,5 @@
 #include "linepage.h"
+#include "keep.h"
 #include "shapepage.h"
 #include "stabilitypage.h"
 #include "statspage.h"
@@ -100,6 +101,7 @@ LinePage::LinePage(Engine *e) : m_e(e)
     { auto *b = new QPushButton(QStringLiteral("FritzBOX")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 7); h->insertWidget(h->indexOf(m_tabButtons[0]) + 1, b); m_tabButtons.push_back(b); }
     m_tabs = new QStackedWidget; for (auto *w : {buildMonitor(), buildBloat(), buildHistory(), buildTune()}) m_tabs->addWidget(w); auto *sp = m_shape = new ShapePage(e); m_tabs->addWidget(sp); connect(sp, &ShapePage::message, this, &LinePage::message); m_stable = new StabilityPage(e); m_tabs->addWidget(m_stable); m_tabs->addWidget(m_stats = new StatsPage(e)); m_tabs->addWidget(new WanPage(e)); connect(m_stable, &StabilityPage::message, this, &LinePage::message); m_stable->otherLoad = [this] { return m_test.phase() != BloatTest::Off && m_test.phase() != BloatTest::Done; }; l->addWidget(m_tabs, 1);
     connect(e, &Engine::updated, this, [this] { if (isVisible() && m_tabs->currentIndex() == 0) stats(); }); connect(e, &Engine::historyChanged, this, [this] { if (isVisible() && m_tabs->currentIndex() == 2) fillHistory(); });
+    keep::combo(e, "line/range", m_range);
 }
 void LinePage::showTab(int i) { m_tabButtons[size_t(i)]->setChecked(true); m_tabs->setCurrentIndex(i); if (i == 2) fillHistory(); if (i == 3 && !m_tcpRead) { m_tcpRead = true; readTcp(); } }
 

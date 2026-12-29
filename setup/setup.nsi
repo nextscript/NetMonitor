@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include WinVer.nsh
 !include FileFunc.nsh
-!define VERSION "1.0.6"
+!define VERSION "1.0.7"
 !ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
   !define ROOT HKCU
   !define KEY "Software\NetMonitorSetupTest"
@@ -145,6 +145,13 @@ Section "NetMonitor" Main
   SetShellVarContext ${CONTEXT}
   SetRegView 64
   !insertmacro WAITCLOSED
+  !ifndef TEST ; DNS-Dienst anhalten; Windows benutzt so lange wieder den alten DNS-Server
+    ${If} ${FileExists} "$INSTDIR\netmonitor-dns.exe"
+      DetailPrint "DNS-Dienst wird angehalten …"
+      nsExec::Exec '"$INSTDIR\netmonitor-dns.exe" halt'
+      Pop $0
+    ${EndIf}
+  !endif
   SetOutPath "$INSTDIR"
   File /r /x windivert "..\dist\NetMonitor\*"
   SetOutPath "$INSTDIR\windivert" ; der Treiber kann noch geladen sein, gleiche Dateien bleiben unberührt
@@ -152,6 +159,10 @@ Section "NetMonitor" Main
   File "..\dist\NetMonitor\windivert\*"
   SetOverwrite on
   SetOutPath "$INSTDIR"
+  !ifndef TEST ; startet nur, wenn der Dienst vorher lief
+    nsExec::Exec '"$INSTDIR\netmonitor-dns.exe" resume'
+    Pop $0
+  !endif
   WriteUninstaller "$INSTDIR\Deinstallieren.exe"
   CreateShortcut "$SMPROGRAMS\${LINK}.lnk" "$INSTDIR\NetMonitor.exe"
   WriteRegStr ${ROOT} "${KEY}" "DisplayName" "NetMonitor"
@@ -184,6 +195,16 @@ Section Uninstall
   SetRegView 64
   !insertmacro WAITCLOSED
   !ifndef TEST
+    ${If} ${FileExists} "$INSTDIR\netmonitor-dns.exe"
+      DetailPrint "DNS-Dienst wird entfernt, der alte DNS-Server kommt zurück …"
+      nsExec::Exec '"$INSTDIR\netmonitor-dns.exe" uninstall'
+      Pop $0
+      ${If} $0 != 0 ; ohne den alten DNS-Server gäbe es danach kein Internet
+        MessageBox MB_ICONSTOP "Der alte DNS-Server ließ sich nicht zurückholen. NetMonitor bleibt deshalb installiert. Stelle DNS am Netzwerkadapter auf automatisch und versuche es dann noch einmal." /SD IDOK
+        SetErrorLevel 2
+        Abort "DNS-Einstellung nicht zurückgesetzt."
+      ${EndIf}
+    ${EndIf}
     nsExec::Exec '"$WINDIR\System32\schtasks.exe" /delete /f /tn "${TASK}"'
     Pop $0
     ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\WinDivert" "ImagePath"
