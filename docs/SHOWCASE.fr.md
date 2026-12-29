@@ -103,7 +103,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Montre les serveurs DNS réglés sur chaque adaptateur et les résolveurs qu'un serveur de test sur Internet voit vraiment
 - Les compare, si tu veux, aux fournisseurs que tu attends. On voit ainsi quand le DNS contourne le VPN.
 - Vérifie avec des réponses valides et volontairement erronées si DNSSEC fonctionne
-- Le mode *Local* lit seulement les réglages et n'envoie rien sur Internet. Les exports peuvent être masqués.
+- Le mode *Local* vérifie seulement si les serveurs DNS de ton réseau domestique répondent et n'envoie rien sur Internet. Les exports peuvent être masqués.
 
 ### Redirection : proxys par programme ou domaine
 

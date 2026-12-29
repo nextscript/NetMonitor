@@ -103,7 +103,7 @@ On first start, programs that are online during the first minute count as allowe
 - Shows the DNS servers configured on each adapter and the resolvers that a test server on the internet actually sees
 - Compares them with the providers you expect, if you like. That reveals when DNS bypasses the VPN.
 - Uses valid and deliberately faulty answers to check whether DNSSEC works
-- *Local* mode only reads the settings and sends nothing to the internet. Exports can be masked.
+- *Local* mode only checks whether the DNS servers in your home network respond and sends nothing to the internet. Exports can be masked.
 
 ### Rerouting: proxies per program or domain
 

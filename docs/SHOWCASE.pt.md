@@ -103,7 +103,7 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 - Mostra os servidores DNS definidos em cada adaptador e os resolvedores que um servidor de teste na Internet vê de facto
 - Se quiseres, compara-os com os fornecedores que esperas. Assim nota-se quando o DNS contorna a VPN.
 - Verifica com respostas válidas e propositadamente incorretas se o DNSSEC funciona
-- O modo *Local* só lê as definições e não envia nada para a Internet. As exportações podem ser mascaradas.
+- O modo *Local* só verifica se os servidores DNS da tua rede doméstica respondem e não envia nada para a Internet. As exportações podem ser mascaradas.
 
 ### Desvio: proxies por programa ou domínio
 

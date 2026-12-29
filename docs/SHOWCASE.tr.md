@@ -103,7 +103,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - Her bağdaştırıcıda ayarlı DNS sunucularını ve internetteki bir test sunucusunun gerçekten gördüğü çözümleyicileri gösterir
 - İstersen bunları beklediğin sağlayıcılarla karşılaştırır. Böylece DNS'in VPN dışından gittiği fark edilir.
 - Geçerli ve bilerek bozulmuş yanıtlarla DNSSEC'in çalışıp çalışmadığını denetler
-- *Yerel* kipi yalnızca ayarları okur ve internete hiçbir şey göndermez. Dışa aktarılanlar maskelenebilir.
+- *Yerel* kipi yalnızca ev ağındaki DNS sunucularının yanıt verip vermediğini denetler ve internete hiçbir şey göndermez. Dışa aktarılanlar maskelenebilir.
 
 ### Yönlendirme: program veya alan adı başına proxy
 

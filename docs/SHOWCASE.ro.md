@@ -103,7 +103,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Arată serverele DNS setate pe fiecare adaptor și resolverele pe care un server de test de pe internet le vede cu adevărat
 - La dorință le compară cu furnizorii pe care îi aștepți. Așa se observă când DNS ocolește VPN-ul.
 - Verifică prin răspunsuri valide și intenționat greșite dacă DNSSEC funcționează
-- Modul *Local* doar citește setările și nu trimite nimic pe internet. Exporturile pot fi mascate.
+- Modul *Local* verifică doar dacă serverele DNS din rețeaua ta de acasă răspund și nu trimite nimic pe internet. Exporturile pot fi mascate.
 
 ### Redirecționare: proxy pe program sau domeniu
 

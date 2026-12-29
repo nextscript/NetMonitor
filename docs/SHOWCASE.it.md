@@ -103,7 +103,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 - Mostra i server DNS impostati su ogni scheda e i resolver che un server di prova su Internet vede davvero
 - Volendo li confronta con i provider che ti aspetti. Così si nota quando il DNS aggira la VPN.
 - Verifica con risposte valide e volutamente errate se DNSSEC funziona
-- La modalità *Locale* legge solo le impostazioni e non invia nulla a Internet. Le esportazioni si possono mascherare.
+- La modalità *Locale* controlla solo se i server DNS nella tua rete di casa rispondono e non invia nulla a Internet. Le esportazioni si possono mascherare.
 
 ### Reindirizzamento: proxy per programma o dominio
 

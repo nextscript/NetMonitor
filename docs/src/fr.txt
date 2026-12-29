@@ -77,7 +77,7 @@ Le test DNS, ici avec des valeurs d'exemple.
 Montre les serveurs DNS réglés sur chaque adaptateur et les résolveurs qu'un serveur de test sur Internet voit vraiment
 Les compare, si tu veux, aux fournisseurs que tu attends. On voit ainsi quand le DNS contourne le VPN.
 Vérifie avec des réponses valides et volontairement erronées si DNSSEC fonctionne
-Le mode *Local* lit seulement les réglages et n'envoie rien sur Internet. Les exports peuvent être masqués.
+Le mode *Local* vérifie seulement si les serveurs DNS de ton réseau domestique répondent et n'envoie rien sur Internet. Les exports peuvent être masqués.
 Redirection : proxys par programme ou domaine
 Envoie certains programmes ou domaines par des proxys SOCKS5 ou HTTP, par exemple par un service Tor en marche
 Agit sur les programmes qui respectent le proxy de Windows, donc les navigateurs et beaucoup d'applications

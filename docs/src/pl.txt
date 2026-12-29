@@ -77,7 +77,7 @@ Test DNS, tu z przykładowymi wartościami.
 Pokazuje serwery DNS ustawione na każdej karcie i resolvery, które naprawdę widzi serwer testowy w internecie
 Na życzenie porównuje je z oczekiwanymi dostawcami. Dzięki temu widać, gdy DNS omija VPN.
 Sprawdza prawidłowymi i celowo wadliwymi odpowiedziami, czy DNSSEC działa
-Tryb *Lokalnie* tylko odczytuje ustawienia i nic nie wysyła do internetu. Eksport można zamaskować.
+Tryb *Lokalnie* sprawdza tylko, czy serwery DNS w twojej sieci domowej odpowiadają, i nic nie wysyła do internetu. Eksport można zamaskować.
 Przekierowanie: serwery proxy dla programu lub domeny
 Kieruje wybrane programy lub domeny przez proxy SOCKS5 lub HTTP, na przykład przez działającą usługę Tor
 Działa z programami, które respektują proxy Windows, czyli z przeglądarkami i wieloma aplikacjami

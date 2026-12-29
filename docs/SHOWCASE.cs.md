@@ -103,7 +103,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Ukazuje servery DNS nastavené na každém adaptéru a resolvery, které testovací server na internetu skutečně vidí
 - Na přání je porovná s poskytovateli, které očekáváte. Tak se pozná, když DNS obchází VPN.
 - Platnými a záměrně vadnými odpověďmi ověří, zda funguje DNSSEC
-- Režim *Místní* jen čte nastavení a nic neposílá do internetu. Exporty lze maskovat.
+- Režim *Místní* jen ověří, zda servery DNS ve vaší domácí síti odpovídají, a nic neposílá do internetu. Exporty lze maskovat.
 
 ### Přesměrování: proxy podle programu nebo domény
 

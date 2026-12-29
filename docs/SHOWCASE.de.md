@@ -103,7 +103,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Zeigt die eingerichteten DNS-Server je Adapter und die Resolver, die ein Testserver im Internet wirklich sieht
 - Vergleicht sie auf Wunsch mit den Anbietern, die du erwartest. So fällt auf, wenn DNS am VPN vorbeiläuft.
 - Prüft mit gültigen und absichtlich fehlerhaften Antworten, ob DNSSEC wirkt
-- Der Modus *Lokal* liest nur die Einstellungen und schickt nichts ins Internet. Exporte lassen sich maskieren.
+- Der Modus *Lokal* prüft nur, ob die DNS-Server in deinem Heimnetz antworten, und schickt nichts ins Internet. Exporte lassen sich maskieren.
 
 ### Umleitung: Proxys je Programm oder Domain
 

@@ -103,7 +103,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Toont de ingestelde DNS-servers per adapter en de resolvers die een testserver op internet echt ziet
 - Vergelijkt ze desgewenst met de aanbieders die je verwacht. Zo valt op wanneer DNS buiten de VPN om loopt.
 - Controleert met geldige en opzettelijk foutieve antwoorden of DNSSEC werkt
-- De modus *Lokaal* leest alleen de instellingen en stuurt niets naar internet. Exports zijn te maskeren.
+- De modus *Lokaal* controleert alleen of de DNS-servers in je thuisnetwerk antwoorden en stuurt niets naar internet. Exports zijn te maskeren.
 
 ### Omleiding: proxy's per programma of domein
 

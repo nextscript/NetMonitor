@@ -77,7 +77,7 @@ Test DNS, zde s ukázkovými hodnotami.
 Ukazuje servery DNS nastavené na každém adaptéru a resolvery, které testovací server na internetu skutečně vidí
 Na přání je porovná s poskytovateli, které očekáváte. Tak se pozná, když DNS obchází VPN.
 Platnými a záměrně vadnými odpověďmi ověří, zda funguje DNSSEC
-Režim *Místní* jen čte nastavení a nic neposílá do internetu. Exporty lze maskovat.
+Režim *Místní* jen ověří, zda servery DNS ve vaší domácí síti odpovídají, a nic neposílá do internetu. Exporty lze maskovat.
 Přesměrování: proxy podle programu nebo domény
 Posílá jednotlivé programy nebo domény přes proxy SOCKS5 nebo HTTP, například přes běžící službu Tor
 Funguje u programů, které respektují proxy Windows, tedy u prohlížečů a mnoha aplikací
