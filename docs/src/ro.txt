@@ -50,7 +50,7 @@ Recunoaște apelurile vocale și video (Discord, Teams, Zoom, TeamSpeak …) și
 Găsește dimensiunea potrivită a pachetelor (MTU) și reglează valorile TCP. Valorile TCP inițiale pot fi restabilite.
 Privire săptămânală asupra orelor la care conexiunea este proastă
 Limite de date pe program pentru zi, săptămână și lună, cu mesaj și blocare opțională
-Informații de la router sau FRITZ!Box și istoricul adresei IP publice
+Panou FritzBOX cu debitul în timp real al întregii conexiuni, starea internetului, test de conexiune și istoricul adresei IP publice
 Linie: test de stabilitate
 Test de stabilitate cu routerul și două ținte pe internet
 Timpii de răspuns ai routerului și internetului comparați, aici cu valori de exemplu. Fiecare punct de pe linie este o cerere reală.

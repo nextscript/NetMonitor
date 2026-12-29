@@ -46,7 +46,7 @@ struct Config {
     bool closeToTray = true, startMinimized = true, notifyNew = true, updates = true, contacts = true; double burstLeast = 0; fence::Settings fence;
     QString adapter; QByteArray geometry;
     bool widget = true, widgetPlaced = false; int widgetX = 0, widgetY = 0;
-    bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost; QJsonObject tcpOriginal, stability, dnsTest, shortEvents; // Leitung überwachen; TCP-Werte vor der ersten Änderung
+    bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost, fritzTrust; QJsonObject tcpOriginal, stability, dnsTest, shortEvents; // Leitung überwachen; TCP-Werte vor der ersten Änderung
     shape::Settings shape; QMap<QString, shape::Band> bands; // Schlüssel: Programmpfad, klein geschrieben
     bool gaming = false, streaming = false; double reserve = 1e6; QMap<QString, bool> games; // Upload in Byte/s fürs Streamen; games: von Hand festgelegt, ob Spiel oder nicht
     // Firewall

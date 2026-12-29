@@ -50,7 +50,7 @@ Erkennt Sprach- und Videoanrufe (Discord, Teams, Zoom, TeamSpeak …) und deren 
 Findet die passende Paketgröße (MTU) und stellt TCP-Werte ein. Die ursprünglichen TCP-Werte lassen sich wiederherstellen.
 Wochenübersicht, zu welchen Tageszeiten die Verbindung schlecht ist
 Datenlimits je Programm pro Tag, Woche und Monat, mit Meldung und auf Wunsch Sperre
-Auskunft von Router oder FRITZ!Box und ein Verlauf der öffentlichen IP-Adresse
+FritzBOX-Dashboard mit Live-Durchsatz des ganzen Anschlusses, Internetstatus, Verbindungstest und Verlauf der öffentlichen IP-Adresse
 Leitung: Stabilitätstest
 Stabilitätstest mit Router und zwei Zielen im Internet
 Antwortzeiten von Router und Internet im Vergleich, hier mit Beispielwerten. Jeder Punkt auf der Linie ist eine echte Anfrage.

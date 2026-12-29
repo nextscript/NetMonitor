@@ -74,7 +74,7 @@ On first start, programs that are online during the first minute count as allowe
 - Finds the right packet size (MTU) and adjusts TCP settings. The original TCP values can be restored.
 - Weekly overview of the times of day when the connection is bad
 - Data limits per program for the day, week and month, with a message and an optional block
-- Information from the router or FRITZ!Box and a history of the public IP address
+- FritzBOX dashboard with the live throughput of the whole connection, internet status, connection test and a history of the public IP address
 
 ### Line: stability test
 

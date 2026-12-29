@@ -74,7 +74,7 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 - Encuentra el tamaño de paquete adecuado (MTU) y ajusta los valores TCP. Los valores TCP originales se pueden restaurar.
 - Vista semanal de las horas en que la conexión va mal
 - Límites de datos por programa al día, a la semana y al mes, con aviso y bloqueo opcional
-- Información del router o de la FRITZ!Box e historial de la dirección IP pública
+- Panel FritzBOX con el rendimiento en directo de toda la conexión, estado de Internet, prueba de conexión e historial de la dirección IP pública
 
 ### Línea: test de estabilidad
 

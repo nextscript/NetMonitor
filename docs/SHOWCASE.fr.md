@@ -74,7 +74,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Trouve la bonne taille de paquet (MTU) et règle les valeurs TCP. Les valeurs TCP d'origine peuvent être rétablies.
 - Vue hebdomadaire des heures où la connexion est mauvaise
 - Limites de données par programme, par jour, semaine et mois, avec message et blocage facultatif
-- Informations du routeur ou de la FRITZ!Box et historique de l'adresse IP publique
+- Tableau de bord FritzBOX avec le débit en direct de toute la connexion, l'état d'Internet, un test de connexion et l'historique de l'adresse IP publique
 
 ### Ligne : test de stabilité
 

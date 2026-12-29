@@ -74,7 +74,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Findet die passende Paketgröße (MTU) und stellt TCP-Werte ein. Die ursprünglichen TCP-Werte lassen sich wiederherstellen.
 - Wochenübersicht, zu welchen Tageszeiten die Verbindung schlecht ist
 - Datenlimits je Programm pro Tag, Woche und Monat, mit Meldung und auf Wunsch Sperre
-- Auskunft von Router oder FRITZ!Box und ein Verlauf der öffentlichen IP-Adresse
+- FritzBOX-Dashboard mit Live-Durchsatz des ganzen Anschlusses, Internetstatus, Verbindungstest und Verlauf der öffentlichen IP-Adresse
 
 ### Leitung: Stabilitätstest
 

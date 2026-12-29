@@ -74,7 +74,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Găsește dimensiunea potrivită a pachetelor (MTU) și reglează valorile TCP. Valorile TCP inițiale pot fi restabilite.
 - Privire săptămânală asupra orelor la care conexiunea este proastă
 - Limite de date pe program pentru zi, săptămână și lună, cu mesaj și blocare opțională
-- Informații de la router sau FRITZ!Box și istoricul adresei IP publice
+- Panou FritzBOX cu debitul în timp real al întregii conexiuni, starea internetului, test de conexiune și istoricul adresei IP publice
 
 ### Linie: test de stabilitate
 

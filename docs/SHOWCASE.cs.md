@@ -74,7 +74,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Najde vhodnou velikost paketů (MTU) a nastaví hodnoty TCP. Původní hodnoty TCP lze obnovit.
 - Týdenní přehled hodin, kdy je připojení špatné
 - Datové limity pro programy na den, týden a měsíc, s hlášením a volitelným blokováním
-- Informace z routeru nebo FRITZ!Boxu a historie veřejné IP adresy
+- Přehled FritzBOX s aktuální propustností celého připojení, stavem internetu, testem spojení a historií veřejné IP adresy
 
 ### Linka: test stability
 

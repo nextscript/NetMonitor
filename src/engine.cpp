@@ -42,7 +42,7 @@ void Engine::start(const QString &geoDir)
     m_backup.setSingleShot(true); connect(&m_backup, &QTimer::timeout, this, [this] { rulestore::snapshot(backupDir(), cfg.firewallJson(), QDateTime::currentMSecsSinceEpoch()); }); m_backup.start(2000);
     m_quota.load(cfg.quotaState); for (auto i = cfg.limits.begin(); i != cfg.limits.end(); ++i) for (int p = 0; p < 3; ++p) m_quota.seed(i.key(), p, history.used(i.key(), Quota::begin(p, m_started / 1000)), m_started / 1000); if (limitRules(m_started / 1000)) applyRules();
     if (cfg.shape.on && !startShaper()) emit message(tr("Bandbreitensteuerung ist nicht aktiv. %1").arg(m_shapeError), true);
-    startPings(); home.setLogin(cfg.fritzUser, cfg.fritzPass, cfg.fritzHost); home.setLookup(cfg.wanLookup); home.start(geoDir, QFileInfo(Config::file()).absolutePath() + "/home.json");
+    startPings(); connect(&home, &home::Home::trusted, this, [this](const QString &id) { cfg.fritzTrust = id; save(); }); home.setLogin(cfg.fritzUser, cfg.fritzPass, cfg.fritzHost, cfg.fritzTrust); home.setLookup(cfg.wanLookup); home.start(geoDir, QFileInfo(Config::file()).absolutePath() + "/home.json");
     applyBurstLimit(); connect(this, &Engine::historyChanged, this, &Engine::applyBurstLimit); m_drain.start(100); m_poll.start(500); m_tick.start(1000);
 }
 void Engine::demo(const QString &geoDir)

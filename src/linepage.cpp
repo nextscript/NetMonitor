@@ -2,7 +2,7 @@
 #include "shapepage.h"
 #include "stabilitypage.h"
 #include "statspage.h"
-#include "homepage.h"
+#include "boxpage.h"
 #include "models.h"
 #include "netcfg.h"
 #include <QtWidgets>
@@ -97,7 +97,7 @@ LinePage::LinePage(Engine *e) : m_e(e)
 {
     setObjectName("page"); auto *l = new QVBoxLayout(this); l->setContentsMargins(20, 14, 20, 16); l->setSpacing(12); auto *h = new QHBoxLayout; h->addWidget(text(tr("Leitung"), "h2")); h->addStretch(); auto *g = new QButtonGroup(this); int i = 0;
     for (const QString &t : {tr("Überwachung"), tr("Bufferbloat-Test"), tr("Verlauf"), tr("Optimierung")}) { auto *b = new QPushButton(t); b->setCheckable(true); b->setProperty("nav", true); b->setChecked(!i); g->addButton(b, i++); h->addWidget(b); m_tabButtons.push_back(b); } { auto *b = new QPushButton(tr("Bandbreite")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 4); h->insertWidget(3, b); m_tabButtons.push_back(b); } { auto *b = new QPushButton(tr("Stabilitätstest")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 5); h->insertWidget(h->indexOf(m_tabButtons[1]) + 1, b); m_tabButtons.push_back(b); connect(&e->stability, &Stability::stateChanged, b, [this, b] { const bool on = m_e->stability.busy(); b->setText(on ? tr("Stabilitätstest") + " ●" : tr("Stabilitätstest")); emit testRunning(on); }); } { auto *b = new QPushButton(tr("Statistik")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 6); h->insertWidget(h->indexOf(m_tabButtons[2]) + 1, b); m_tabButtons.push_back(b); } connect(g, &QButtonGroup::idClicked, this, &LinePage::showTab); l->addLayout(h);
-    { auto *b = new QPushButton(tr("Router und IP")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 7); h->insertWidget(h->indexOf(m_tabButtons[0]) + 1, b); m_tabButtons.push_back(b); }
+    { auto *b = new QPushButton(QStringLiteral("FritzBOX")); b->setCheckable(true); b->setProperty("nav", true); g->addButton(b, 7); h->insertWidget(h->indexOf(m_tabButtons[0]) + 1, b); m_tabButtons.push_back(b); }
     m_tabs = new QStackedWidget; for (auto *w : {buildMonitor(), buildBloat(), buildHistory(), buildTune()}) m_tabs->addWidget(w); auto *sp = m_shape = new ShapePage(e); m_tabs->addWidget(sp); connect(sp, &ShapePage::message, this, &LinePage::message); m_stable = new StabilityPage(e); m_tabs->addWidget(m_stable); m_tabs->addWidget(m_stats = new StatsPage(e)); m_tabs->addWidget(new WanPage(e)); connect(m_stable, &StabilityPage::message, this, &LinePage::message); m_stable->otherLoad = [this] { return m_test.phase() != BloatTest::Off && m_test.phase() != BloatTest::Done; }; l->addWidget(m_tabs, 1);
     connect(e, &Engine::updated, this, [this] { if (isVisible() && m_tabs->currentIndex() == 0) stats(); }); connect(e, &Engine::historyChanged, this, [this] { if (isVisible() && m_tabs->currentIndex() == 2) fillHistory(); });
 }

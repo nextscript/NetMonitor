@@ -50,7 +50,7 @@ Riconosce le chiamate vocali e video (Discord, Teams, Zoom, TeamSpeak …) e la 
 Trova la dimensione giusta dei pacchetti (MTU) e regola i valori TCP. I valori TCP originali si possono ripristinare.
 Panoramica settimanale degli orari in cui la connessione è cattiva
 Limiti di dati per programma al giorno, alla settimana e al mese, con avviso e blocco facoltativo
-Informazioni dal router o dal FRITZ!Box e cronologia dell'indirizzo IP pubblico
+Dashboard FritzBOX con la velocità in tempo reale dell'intera connessione, stato di Internet, prova di connessione e cronologia dell'indirizzo IP pubblico
 Linea: test di stabilità
 Test di stabilità con il router e due destinazioni su Internet
 Tempi di risposta di router e Internet a confronto, qui con valori di esempio. Ogni punto sulla linea è una richiesta reale.

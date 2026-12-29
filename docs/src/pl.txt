@@ -50,7 +50,7 @@ Rozpoznaje rozmowy głosowe i wideo (Discord, Teams, Zoom, TeamSpeak …) oraz i
 Znajduje właściwy rozmiar pakietu (MTU) i ustawia wartości TCP. Pierwotne wartości TCP można przywrócić.
 Tygodniowy przegląd godzin, w których połączenie jest złe
 Limity danych dla programów na dzień, tydzień i miesiąc, z komunikatem i opcjonalną blokadą
-Informacje z routera lub FRITZ!Box i historia publicznego adresu IP
+Pulpit FritzBOX z bieżącą przepustowością całego łącza, stanem internetu, testem połączenia i historią publicznego adresu IP
 Łącze: test stabilności
 Test stabilności z routerem i dwoma celami w internecie
 Porównanie czasów odpowiedzi routera i internetu, tu z przykładowymi wartościami. Każdy punkt na linii to prawdziwe zapytanie.

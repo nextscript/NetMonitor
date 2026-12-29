@@ -74,7 +74,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Vindt de juiste pakketgrootte (MTU) en stelt TCP-waarden in. De oorspronkelijke TCP-waarden zijn terug te zetten.
 - Weekoverzicht van de tijden waarop de verbinding slecht is
 - Datalimieten per programma per dag, week en maand, met melding en desgewenst blokkade
-- Informatie van router of FRITZ!Box en een geschiedenis van het openbare IP-adres
+- FritzBOX-dashboard met de live doorvoer van de hele aansluiting, internetstatus, verbindingstest en een geschiedenis van het openbare IP-adres
 
 ### Lijn: stabiliteitstest
 

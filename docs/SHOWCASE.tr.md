@@ -74,7 +74,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - Uygun paket boyutunu (MTU) bulur ve TCP değerlerini ayarlar. İlk TCP değerleri geri yüklenebilir.
 - Bağlantının hangi saatlerde kötü olduğunu gösteren haftalık görünüm
 - Program başına günlük, haftalık ve aylık veri sınırları, bildirim ve isteğe bağlı engelleme
-- Yönlendiriciden veya FRITZ!Box'tan bilgi ve genel IP adresinin geçmişi
+- Tüm bağlantının canlı hızı, internet durumu, bağlantı testi ve genel IP adresi geçmişiyle FritzBOX panosu
 
 ### Hat: kararlılık testi
 

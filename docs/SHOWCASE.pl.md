@@ -74,7 +74,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Znajduje właściwy rozmiar pakietu (MTU) i ustawia wartości TCP. Pierwotne wartości TCP można przywrócić.
 - Tygodniowy przegląd godzin, w których połączenie jest złe
 - Limity danych dla programów na dzień, tydzień i miesiąc, z komunikatem i opcjonalną blokadą
-- Informacje z routera lub FRITZ!Box i historia publicznego adresu IP
+- Pulpit FritzBOX z bieżącą przepustowością całego łącza, stanem internetu, testem połączenia i historią publicznego adresu IP
 
 ### Łącze: test stabilności
 

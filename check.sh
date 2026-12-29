@@ -22,5 +22,7 @@ d fenceRanges homeRouter
 7 shaperQueues shaperDynamic shaperFilter
 3 routerDirectAndSocks routerPlainHttpAndPac routerBlocksAndNeverLeaks
 h shortLive
+i boxTarget boxNoGateway boxSwitch boxLogin
+j boxPartial boxForeign boxLive
 G
 grep -hE '^(PASS|FAIL|SKIP|QINFO|Totals|QFATAL|QWARN|   )' build/t?.txt | grep -v 'TestCase()'

@@ -50,7 +50,7 @@ Herkent spraak- en videogesprekken (Discord, Teams, Zoom, TeamSpeak …) en hun 
 Vindt de juiste pakketgrootte (MTU) en stelt TCP-waarden in. De oorspronkelijke TCP-waarden zijn terug te zetten.
 Weekoverzicht van de tijden waarop de verbinding slecht is
 Datalimieten per programma per dag, week en maand, met melding en desgewenst blokkade
-Informatie van router of FRITZ!Box en een geschiedenis van het openbare IP-adres
+FritzBOX-dashboard met de live doorvoer van de hele aansluiting, internetstatus, verbindingstest en een geschiedenis van het openbare IP-adres
 Lijn: stabiliteitstest
 Stabiliteitstest met de router en twee doelen op internet
 Reactietijden van router en internet vergeleken, hier met voorbeeldwaarden. Elke stip op de lijn is een echt verzoek.
