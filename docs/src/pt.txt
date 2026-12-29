@@ -18,6 +18,7 @@ Todas as ligações por programa, em gráfico animado e em tabela
 De cada ligação: destino, serviço, local aproximado, operador e volume de dados
 Filtros para Internet, rede doméstica, ligações de entrada e ativas, mais uma pesquisa
 Vista própria para pacotes individuais
+Caminho da ligação com um clique: rota do Windows e estações intermédias até à outra ponta, medidas com poucos pacotes ICMP. Os destinos bloqueados e o destino atrás de um proxy nunca são consultados.
 Com o botão direito na lista ou no gráfico: pausar (também por 5, 15 ou 60 minutos), bloquear, desligar ou desviar
 Os locais vêm de uma base de dados incluída. Nada é consultado na Internet para isso.
 Firewall: os programas novos perguntam primeiro
@@ -29,6 +30,7 @@ Bloquear ligações TCP de entrada com uma caixa de seleção
 *Bloquear tudo* desliga logo o PC da rede
 Bloquear países inteiros e operadores de rede, com exceções para programas e endereços
 Vista *Privacidade*: que programa fala com que serviço e com que regularidade; os serviços conhecidos de publicidade e estatísticas estão assinalados
+*Proteção contra ameaças*: registar ou bloquear ligações a intervalos de endereços de listas de bloqueio públicas, com exceções; desligada de origem
 Exportar e importar regras ou voltar a versões anteriores
 No primeiro arranque, os programas que estiverem em linha no primeiro minuto contam como permitidos. Os serviços essenciais do Windows e as ligações à rede doméstica saem sem perguntar.
 Linha: repartir a largura de banda
@@ -143,7 +145,7 @@ Bom saber
 **Teste de DNS:** com o teste externo, o serviço dnscheck.tools vê os endereços dos teus resolvedores DNS e o ipify.org vê o teu IP público. Só começa quando carregas no botão.
 **Dados guardados:** definições e histórico ficam no teu PC em `%APPDATA%\NetMonitor`. As medições do teste de estabilidade são apagadas ao fim de 30 dias; os resultados do teste de DNS não são guardados. As palavras-passe dos proxies são guardadas cifradas.
 **Rede doméstica:** Ao abrir a vista de dispositivos, o NetMonitor consulta os da própria rede (ARP, Bonjour, UPnP, NetBIOS). O início de sessão na FRITZ!Box é opcional e a palavra-passe fica cifrada no PC. Se o router não indicar o IP público, o NetMonitor só pergunta à Cloudflare com o seu consentimento.
-**Atualizações e contactos:** Uma vez por dia, o NetMonitor pergunta ao GitHub por uma nova versão. A lista em *Privacidade* fica no seu PC, é apagada após 90 dias e pode ser desligada.
+**Atualizações e contactos:** Uma vez por dia, o NetMonitor pergunta ao GitHub por uma nova versão. A lista em *Privacidade* fica no seu PC, é apagada após 90 dias e pode ser desligada. Com a *Proteção contra ameaças* ligada, o NetMonitor descarrega cerca de uma vez por dia duas listas de bloqueio públicas; o fornecedor vê então o teu endereço IP.
 **Antivírus:** o controlo da largura de banda e o redirecionamento de programas que ignoram o proxy do Windows usam o controlador WinDivert. Alguns programas de proteção bloqueiam-no.
 Componentes usados
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) e dados AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).

@@ -19,9 +19,11 @@ struct Settings {
     bool useful() const { return on && (!countries.empty() || !operators.empty()); }
     QJsonObject json() const; static Settings from(const QJsonObject &o); bool operator==(const Settings &) const = default;
 };
-struct Range { std::array<quint8, 16> a{}, b{}; };  // IPv4 belegt die ersten vier Byte
-struct Ranges { std::vector<Range> v4, v6; bool contains(const Ip &ip) const; };
+struct Range { std::array<quint8, 16> a{}, b{}; bool operator==(const Range &) const = default; };  // IPv4 belegt die ersten vier Byte
+struct Ranges { std::vector<Range> v4, v6; bool contains(const Ip &ip) const; bool empty() const { return v4.empty() && v6.empty(); } bool operator==(const Ranges &) const = default; };
 bool parseNet(const QString &text, Range *r, bool *v6);
+void tidy(std::vector<Range> &v, int bytes);        // sortieren und zusammenfassen, ohne eine Adresse mehr
+std::vector<Range> without(const std::vector<Range> &v, const std::vector<Range> &holes, int bytes); // beide sortiert
 /** Durchsucht die Standortdaten; dauert ein bis zwei Sekunden, daher im Hintergrund. */
 bool collect(const QString &dir, const Settings &s, Ranges *r, const std::atomic<bool> *stop = nullptr);
 std::vector<std::pair<quint32, QString>> operators(const QString &dir);

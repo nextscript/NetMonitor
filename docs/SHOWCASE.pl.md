@@ -31,6 +31,7 @@ NetMonitor pokazuje, które programy na twoim komputerze z Windows właśnie z k
 - Dla każdego połączenia: druga strona, usługa, przybliżone miejsce, operator i ilość danych
 - Filtry dla internetu, sieci domowej, połączeń przychodzących i właśnie aktywnych oraz wyszukiwarka
 - Osobny widok pojedynczych pakietów
+- Ścieżka połączenia po kliknięciu: trasa Windows i stacje pośrednie aż do drugiej strony, zmierzone kilkoma pakietami ICMP. Zablokowane cele i cel za proxy nigdy nie są odpytywane.
 - Prawym przyciskiem na liście lub grafice: wstrzymanie (także na 5, 15 lub 60 minut), blokada, rozłączenie lub przekierowanie
 
 Miejsca pochodzą z dołączonej bazy danych. Nic nie jest w tym celu sprawdzane w internecie.
@@ -46,6 +47,7 @@ Miejsca pochodzą z dołączonej bazy danych. Nic nie jest w tym celu sprawdzane
 - *Zablokuj wszystko* natychmiast odcina komputer od sieci
 - Blokowanie całych krajów i operatorów sieci, z wyjątkami dla programów i adresów
 - Widok *Prywatność*: który program jak regularnie łączy się z którą usługą; znane usługi reklamowe i statystyczne są oznaczone
+- *Ochrona przed zagrożeniami*: zapisywanie lub blokowanie połączeń z zakresami adresów z publicznych list blokad, z wyjątkami; domyślnie wyłączona
 - Eksport i import reguł oraz powrót do wcześniejszych wersji
 
 Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawane są za dozwolone. Podstawowe usługi Windows i połączenia z siecią domową wychodzą bez pytania.
@@ -176,7 +178,7 @@ NetMonitor sam dba o aktualność: pobiera nowe wersje z GitHuba, sprawdza ich p
 - **Test DNS:** przy teście zewnętrznym usługa dnscheck.tools widzi adresy twoich resolverów DNS, a ipify.org twój publiczny adres IP. Rusza dopiero po naciśnięciu przycisku.
 - **Zapisane dane:** ustawienia i historia leżą na twoim komputerze w `%APPDATA%\NetMonitor`. Pomiary testu stabilności są usuwane po 30 dniach, a wyniki testu DNS w ogóle nie są zapisywane. Hasła proxy są zapisywane w postaci zaszyfrowanej.
 - **Sieć domowa:** Po otwarciu widoku urządzeń NetMonitor odpytuje urządzenia we własnej sieci (ARP, Bonjour, UPnP, NetBIOS). Logowanie do FRITZ!Box jest dobrowolne, a hasło jest zaszyfrowane na komputerze. Jeśli router nie podaje publicznego IP, NetMonitor pyta Cloudflare tylko za twoją zgodą.
-- **Aktualizacje i kontakty:** Raz dziennie NetMonitor pyta GitHub o nową wersję. Lista w widoku *Prywatność* zostaje na twoim komputerze, jest usuwana po 90 dniach i można ją wyłączyć.
+- **Aktualizacje i kontakty:** Raz dziennie NetMonitor pyta GitHub o nową wersję. Lista w widoku *Prywatność* zostaje na twoim komputerze, jest usuwana po 90 dniach i można ją wyłączyć. Gdy *Ochrona przed zagrożeniami* jest włączona, NetMonitor mniej więcej raz dziennie pobiera dwie publiczne listy blokad; ich dostawca widzi wtedy Twój adres IP.
 - **Antywirus:** sterowanie pasmem i przekierowanie programów ignorujących proxy Windows używają sterownika WinDivert. Niektóre programy ochronne go blokują.
 
 ## Użyte składniki

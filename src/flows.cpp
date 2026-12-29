@@ -94,7 +94,7 @@ void FlowTable::assign(Flow &f, quint32 pid)
 {
     if (!f.proc.exe.isEmpty() || !pid) return;
     f.hasPid = true;
-    if (auto it = m_owner.find(f.key.lport); it != m_owner.end() && f.key.proto == 6) { f.proc = it->proc; f.host = it->host; f.via = it->via; return; }
+    if (auto it = m_owner.find(f.key.lport); it != m_owner.end() && f.key.proto == 6) { f.proc = it->proc; f.host = it->host; f.via = it->via; f.decided = true; return; }
     f.proc.pid = pid;
     if (procInfo) f.proc = procInfo(pid);
 }

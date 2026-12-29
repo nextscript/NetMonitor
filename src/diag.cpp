@@ -5,6 +5,7 @@
 #include <QRandomGenerator>
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #define NOMINMAX
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -18,29 +19,51 @@ namespace diag {
 static QString text(IN_ADDR a) { wchar_t b[32]{}; InetNtopW(AF_INET, &a, b, 32); return QString::fromWCharArray(b); }
 static double now() { LARGE_INTEGER f, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t); return double(t.QuadPart) * 1000 / double(f.QuadPart); }
 
-std::vector<Reply> probe(const QString &ip, int maxTtl, int timeout)
+static QString text(const IN6_ADDR &a) { wchar_t b[64]{}; InetNtopW(AF_INET6, &a, b, 64); return QString::fromWCharArray(b); }
+std::vector<Reply> probeFrom(const Ask &q, int maxTtl, int timeout, const std::atomic<bool> *stop)
 {
-    maxTtl = std::clamp(maxTtl, 1, 40); std::vector<Reply> r(static_cast<size_t>(maxTtl)); IN_ADDR a{}; if (InetPtonW(AF_INET, reinterpret_cast<PCWSTR>(ip.utf16()), &a) != 1) return r;
-    const HANDLE h = IcmpCreateFile(); if (h == INVALID_HANDLE_VALUE) return r; char data[32]; memset(data, 'n', sizeof data); constexpr DWORD size = sizeof(ICMP_ECHO_REPLY) + 32 + 64;
-    struct One { HANDLE ev; double t; IP_OPTION_INFORMATION o{}; QByteArray buf; bool open = false; }; std::vector<One> v(r.size());
-    for (size_t i = 0; i < v.size(); ++i) { auto &x = v[i]; x.ev = CreateEventW(nullptr, TRUE, FALSE, nullptr); x.o.Ttl = UCHAR(i + 1); x.buf.resize(size); x.t = now(); x.open = IcmpSendEcho2(h, x.ev, nullptr, nullptr, a.S_un.S_addr, data, sizeof data, &x.o, x.buf.data(), size, DWORD(timeout)) == 0 && GetLastError() == ERROR_IO_PENDING; }
-    for (;;) {
-        std::vector<HANDLE> w; std::vector<size_t> id; for (size_t i = 0; i < v.size(); ++i) if (v[i].open) { w.push_back(v[i].ev); id.push_back(i); } if (w.empty()) break;
-        const DWORD k = WaitForMultipleObjects(DWORD(w.size()), w.data(), FALSE, DWORD(timeout) + 1500); if (k >= WAIT_OBJECT_0 + w.size()) break;
-        const size_t i = id[k - WAIT_OBJECT_0]; const double t = now(); v[i].open = false; if (!IcmpParseReplies(v[i].buf.data(), size)) continue; const auto *e = reinterpret_cast<const ICMP_ECHO_REPLY *>(v[i].buf.constData());
-        if (e->Status == IP_SUCCESS || e->Status == IP_TTL_EXPIRED_TRANSIT) { IN_ADDR from{}; from.S_un.S_addr = e->Address; r[i] = {text(from), t - v[i].t, e->Status == IP_SUCCESS}; }
+    maxTtl = std::clamp(maxTtl, 1, 40); std::vector<Reply> r(static_cast<size_t>(maxTtl)); const bool v6 = q.ip.contains(':'); const auto fail = [&](quint32 code) { for (auto &x : r) { x.state = Reply::Failed; x.code = code; } return r; };
+    const auto read = [](int family, const QString &s, void *to) { return InetPtonW(family, reinterpret_cast<PCWSTR>(s.utf16()), to) == 1; }; IN_ADDR a4{}, s4{}; sockaddr_in6 a6{}, s6{}; a6.sin6_family = s6.sin6_family = AF_INET6; a6.sin6_scope_id = s6.sin6_scope_id = q.scope;
+    if (v6 ? !read(AF_INET6, q.ip, &a6.sin6_addr) || (!q.source.isEmpty() && !read(AF_INET6, q.source, &s6.sin6_addr)) : !read(AF_INET, q.ip, &a4) || (!q.source.isEmpty() && !read(AF_INET, q.source, &s4))) return fail(ERROR_INVALID_PARAMETER);
+    const HANDLE h = v6 ? Icmp6CreateFile() : IcmpCreateFile(); if (h == INVALID_HANDLE_VALUE) return fail(GetLastError()); static char data[32]; memset(data, 'n', sizeof data); constexpr DWORD size = DWORD(std::max(sizeof(ICMP_ECHO_REPLY), sizeof(ICMPV6_ECHO_REPLY)) + 32 + 64);
+    struct One { HANDLE ev = nullptr; double t = 0; IP_OPTION_INFORMATION o{}; QByteArray buf; bool open = false; }; auto v = std::make_unique<std::vector<One>>(r.size());
+    const auto take = [&](size_t i) {
+        const double ms = now() - (*v)[i].t; void *buf = (*v)[i].buf.data(); DWORD status = 0; QString from; const DWORD n = v6 ? Icmp6ParseReplies(buf, size) : IcmpParseReplies(buf, size); auto &x = r[i];
+        if (!n) { const DWORD e = GetLastError(); if (e && e != IP_REQ_TIMED_OUT) { x.state = Reply::Failed; x.code = e; } return; }
+        if (v6) { const auto *e = static_cast<const ICMPV6_ECHO_REPLY *>(buf); status = e->Status; IN6_ADDR a; memcpy(&a, e->Address.sin6_addr, sizeof a); from = text(a); } else { const auto *e = static_cast<const ICMP_ECHO_REPLY *>(buf); status = e->Status; IN_ADDR a{}; a.S_un.S_addr = e->Address; from = text(a); }
+        if (status == IP_SUCCESS || status == IP_TTL_EXPIRED_TRANSIT) x = {from, ms, status == IP_SUCCESS, Reply::Answer, status};
+        else if (status == IP_REQ_TIMED_OUT) return; else if (status >= IP_DEST_NET_UNREACHABLE && status <= IP_DEST_PORT_UNREACHABLE && !from.isEmpty() && from != "0.0.0.0" && from != "::" && from != q.source) x = {from, -1, false, Reply::Unreachable, status}; else { x.state = Reply::Failed; x.code = status; }
+    };
+    for (size_t i = 0; i < v->size(); ++i) {
+        auto &x = (*v)[i]; x.ev = CreateEventW(nullptr, TRUE, FALSE, nullptr); x.o.Ttl = UCHAR(i + 1); x.buf.resize(size); x.t = now();
+        const DWORD n = v6 ? Icmp6SendEcho2(h, x.ev, nullptr, nullptr, &s6, &a6, data, sizeof data, &x.o, x.buf.data(), size, DWORD(timeout)) : q.source.isEmpty() ? IcmpSendEcho2(h, x.ev, nullptr, nullptr, a4.S_un.S_addr, data, sizeof data, &x.o, x.buf.data(), size, DWORD(timeout)) : IcmpSendEcho2Ex(h, x.ev, nullptr, nullptr, s4.S_un.S_addr, a4.S_un.S_addr, data, sizeof data, &x.o, x.buf.data(), size, DWORD(timeout));
+        if (n) take(i); else if (const DWORD e = GetLastError(); e == ERROR_IO_PENDING) x.open = true; else if (e != IP_REQ_TIMED_OUT) { r[i].state = Reply::Failed; r[i].code = e; } // sofort fertig, unterwegs oder gar nicht gesendet
     }
-    IcmpCloseHandle(h); for (auto &x : v) CloseHandle(x.ev); return r; // erst schließen, dann die Puffer freigeben
+    bool pending = false; const double limit = now() + timeout + 1500;
+    for (bool told = false;;) {
+        std::vector<HANDLE> w; std::vector<size_t> id; for (size_t i = 0; i < v->size(); ++i) if ((*v)[i].open) { w.push_back((*v)[i].ev); id.push_back(i); } if (w.empty()) break;
+        if (stop && *stop && !told) { told = true; CancelIoEx(h, nullptr); } // danach auf das Ende jeder Anfrage warten: Windows schreibt sonst noch in die Puffer
+        const size_t k = WaitForMultipleObjects(DWORD(w.size()), w.data(), FALSE, stop ? 50 : DWORD(timeout) + 1500); if (k == WAIT_TIMEOUT && now() < limit) continue; if (k >= WAIT_OBJECT_0 + w.size()) { pending = true; break; }
+        const size_t i = id[k - WAIT_OBJECT_0]; (*v)[i].open = false; take(i);
+    }
+    IcmpCloseHandle(h); if (pending) { v.release(); return r; } // kommt nicht vor; dann lieber ein paar Bytes verlieren als freigegebenen Speicher beschreiben lassen
+    for (auto &x : *v) CloseHandle(x.ev); return r;
 }
+std::vector<Reply> probe(const QString &ip, int maxTtl, int timeout) { auto r = probeFrom({ip}, maxTtl, timeout); for (auto &x : r) if (x.state != Reply::Answer) x = {}; return r; }
 QString resolve(const QString &n)
 {
     IN_ADDR a{}; if (InetPtonW(AF_INET, reinterpret_cast<PCWSTR>(n.utf16()), &a) == 1) return n; ADDRINFOW h{}, *r = nullptr; h.ai_family = AF_INET; if (GetAddrInfoW(reinterpret_cast<PCWSTR>(n.utf16()), nullptr, &h, &r) || !r) return {};
     const QString s = text(reinterpret_cast<sockaddr_in *>(r->ai_addr)->sin_addr); FreeAddrInfoW(r); return s;
 }
-QString reverse(const QString &ip) { sockaddr_in s{}; s.sin_family = AF_INET; if (InetPtonW(AF_INET, reinterpret_cast<PCWSTR>(ip.utf16()), &s.sin_addr) != 1) return {}; wchar_t b[NI_MAXHOST]{}; return GetNameInfoW(reinterpret_cast<sockaddr *>(&s), sizeof s, b, NI_MAXHOST, nullptr, 0, NI_NAMEREQD) ? QString() : QString::fromWCharArray(b); }
+QString reverse(const QString &ip)
+{
+    sockaddr_in s{}; sockaddr_in6 s6{}; s.sin_family = AF_INET; s6.sin6_family = AF_INET6; const bool v6 = ip.contains(':'); if (InetPtonW(v6 ? AF_INET6 : AF_INET, reinterpret_cast<PCWSTR>(ip.utf16()), v6 ? static_cast<void *>(&s6.sin6_addr) : &s.sin_addr) != 1) return {};
+    wchar_t b[NI_MAXHOST]{}; return GetNameInfoW(v6 ? reinterpret_cast<sockaddr *>(&s6) : reinterpret_cast<sockaddr *>(&s), v6 ? int(sizeof s6) : int(sizeof s), b, NI_MAXHOST, nullptr, 0, NI_NAMEREQD) ? QString() : QString::fromWCharArray(b);
+}
 
 void Trace::add(const std::vector<Reply> &r)
 {
+    if (int(single.size()) < keep) single.push_back(r);
     size_t n = r.size(); for (size_t i = 0; i < r.size(); ++i) if (r[i].reached) { n = i + 1; reached = true; break; }
     if (n == r.size() && !(n && r[n - 1].reached)) { while (n && r[n - 1].ip.isEmpty()) --n; n = std::max(n, std::min(hops.size(), r.size())); } // Ziel stumm: bis zur letzten bekannten Station zählen
     if (hops.size() < n) hops.resize(n); else if (n && r[n - 1].reached) hops.resize(n); ++rounds;

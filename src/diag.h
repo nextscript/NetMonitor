@@ -2,11 +2,17 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include <atomic>
 #include <vector>
 
 /** Bausteine der Netzwerkdiagnose. Alles mit "blockiert" gehört in einen eigenen Thread. */
 namespace diag {
-struct Reply { QString ip; double ms = -1; bool reached = false; };
+struct Reply { QString ip; double ms = -1; bool reached = false; enum State : quint8 { Silent, Answer, Unreachable, Failed } state = Silent; quint32 code = 0; }; // Unreachable: eine Station meldet das Ziel als unerreichbar. Failed: Windows konnte nicht senden, code ist die Fehlernummer
+struct Ask { QString ip, source; quint32 scope = 0; }; // source: eigene Adresse, an die die Anfragen gebunden sind (leer: Windows wählt); scope: Schnittstelle für fe80-Adressen
+/** Wie probe(), für IPv4 und IPv6, mit fester Quelladresse und Abbruch. Trennt fehlende Antworten von lokalen Fehlern. */
+std::vector<Reply> probeFrom(const Ask &a, int maxTtl, int timeout = 1000, const std::atomic<bool> *stop = nullptr);
+/** Solange eine Diagnose läuft, warten Messungen im Hintergrund. */
+struct Running { Running() { ++count; } ~Running() { --count; } Running(const Running &) = delete; static inline std::atomic<int> count{0}; };
 /** Fragt alle Stationen bis maxTtl gleichzeitig an; blockiert höchstens timeout ms. */
 std::vector<Reply> probe(const QString &ip, int maxTtl, int timeout = 1000);
 QString resolve(const QString &name);        // IPv4 oder leer, blockiert
@@ -15,7 +21,7 @@ QString reverse(const QString &ip);          // Name oder leer, blockiert
 /** Sammelt Runden zu einer MTR-Tabelle. */
 struct Trace {
     struct Hop { QString ip, name; int sent = 0, got = 0; double last = -1, best = -1, worst = -1, sum = 0, jitter = 0; double loss() const { return sent ? 100. * (sent - got) / sent : 0; } double average() const { return got ? sum / got : -1; } };
-    std::vector<Hop> hops; int rounds = 0; bool reached = false;
+    std::vector<Hop> hops; int rounds = 0; bool reached = false; int keep = 0; std::vector<std::vector<Reply>> single; // einzelne Antworten der ersten keep Runden
     void add(const std::vector<Reply> &r);
     /** Erste Station, ab der Verlust bis zum Ziel anhält; -1 = keine. Verlust nur unterwegs ist harmlos. */
     int lossFrom(double percent = 2) const;

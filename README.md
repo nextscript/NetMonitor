@@ -31,6 +31,7 @@ NetMonitor shows which programs on your Windows PC are talking to whom, and lets
 - For each connection: remote host, service, approximate location, operator and data volume
 - Filters for internet, home network, incoming and currently active connections, plus a search
 - A separate view for individual packets
+- Connection path on click: Windows route and intermediate stations up to the remote end, measured with a few ICMP packets. Blocked targets and the target behind a proxy are never probed.
 - Right-click in the list or the graph to pause (also for 5, 15 or 60 minutes), block, disconnect or reroute
 
 Locations come from a bundled database. No online lookup is needed.
@@ -46,6 +47,7 @@ Locations come from a bundled database. No online lookup is needed.
 - *Block everything* cuts the PC off the network immediately
 - Block whole countries and network operators, with exceptions for programs and addresses
 - *Privacy* overview: which program talks to which service and how regularly, with known advertising and statistics services marked
+- *Threat protection*: log or block connections to address ranges from public block lists, with exceptions; switched off by default
 - Export and import rules or go back to earlier versions
 
 On first start, programs that are online during the first minute count as allowed. Core Windows services and connections to the home network go out without a prompt.
@@ -176,7 +178,7 @@ NetMonitor keeps itself up to date: it downloads new versions from GitHub, check
 - **DNS test:** with the external test, the service dnscheck.tools sees the addresses of your DNS resolvers, and ipify.org sees your public IP. It only starts at the push of a button.
 - **Stored data:** settings and history are kept on your PC in `%APPDATA%\NetMonitor`. Stability test measurements are deleted after 30 days; DNS test results are not stored at all. Proxy passwords are stored encrypted.
 - **Home network:** When you open the device view, NetMonitor queries the devices in your own network (ARP, Bonjour, UPnP, NetBIOS). Logging in to the FRITZ!Box is optional and the password is stored encrypted on the PC. If the router does not tell the public IP, NetMonitor asks Cloudflare only with your consent.
-- **Updates and contacts:** Once a day NetMonitor asks GitHub for a new version. The list under *Privacy* stays on your PC, is deleted after 90 days and can be switched off.
+- **Updates and contacts:** Once a day NetMonitor asks GitHub for a new version. The list under *Privacy* stays on your PC, is deleted after 90 days and can be switched off. When *Threat protection* is on, NetMonitor downloads two public block lists about once a day; their provider sees your IP address when it does.
 - **Antivirus software:** bandwidth control and rerouting of programs that ignore the Windows proxy use the WinDivert driver, which some security programs block.
 
 ## Components used

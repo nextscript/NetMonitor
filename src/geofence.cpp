@@ -31,9 +31,14 @@ QStringList countryCodes()
     static const QStringList all = [] { QStringList r; for (int i = QLocale::AnyTerritory + 1; i <= QLocale::LastTerritory; ++i) { const QString c = QLocale::territoryToCode(QLocale::Territory(i)); if (c.size() == 2 && c[0].isLetter() && !QStringList{"EU", "EZ", "UN", "XK", "ZZ"}.contains(c)) r << c; } r << "XK"; r.sort(); r.removeDuplicates(); return r; }(); return all;
 }
 static bool nextTo(const std::array<quint8, 16> &end, const std::array<quint8, 16> &start, int bytes) { auto x = end; for (int i = bytes - 1; i >= 0; --i) if (++x[size_t(i)]) return x == start; return false; }
-static void tidy(std::vector<Range> &v, int bytes) // sortieren und zusammenfassen
+void tidy(std::vector<Range> &v, int bytes)
 {
     std::sort(v.begin(), v.end(), [](const Range &x, const Range &y) { return x.a < y.a; }); std::vector<Range> r; for (const auto &x : v) if (!r.empty() && (x.a <= r.back().b || nextTo(r.back().b, x.a, bytes))) r.back().b = std::max(r.back().b, x.b); else r.push_back(x); v = std::move(r);
+}
+std::vector<Range> without(const std::vector<Range> &v, const std::vector<Range> &holes, int bytes)
+{
+    const auto step = [bytes](std::array<quint8, 16> x, bool up) { for (int i = bytes - 1; i >= 0; --i) if (up ? ++x[size_t(i)] != 0 : x[size_t(i)]-- != 0) break; return x; }; std::vector<Range> r; size_t from = 0;
+    for (Range x : v) { while (from < holes.size() && holes[from].b < x.a) ++from; bool rest = true; for (size_t i = from; i < holes.size() && holes[i].a <= x.b; ++i) { if (holes[i].a > x.a) r.push_back({x.a, step(holes[i].a, false)}); if (holes[i].b >= x.b) { rest = false; break; } x.a = step(holes[i].b, true); } if (rest) r.push_back(x); } return r;
 }
 bool collect(const QString &dir, const Settings &s, Ranges *out, const std::atomic<bool> *stop)
 {
@@ -80,10 +85,7 @@ QString Guard::install(const Settings &s, const Ranges &r, std::vector<quint64> 
         // Paketfilter wie WinDivert oder ein Virenschutz schicken Pakete erneut ab, dann als "System". Das Programm selbst hat Windows da schon geprüft; ohne das gälte keine Ausnahme.
         if (const AppId sys("System"); sys.blob) for (int k : {0, 1}) add(out[k], 13, true, {sys.condition()});
         if (const AppId dns(QDir::toNativeSeparators(qEnvironmentVariable("SystemRoot") + "/System32/svchost.exe")); dns.blob) { std::vector<FWPM_FILTER_CONDITION0> c{dns.condition()}; for (UINT16 p : {53, 853}) { FWPM_FILTER_CONDITION0 x{}; x.fieldKey = FWPM_CONDITION_IP_REMOTE_PORT; x.matchType = FWP_MATCH_EQUAL; x.conditionValue.type = FWP_UINT16; x.conditionValue.uint16 = p; c.push_back(x); } for (int k : {0, 1}) add(out[k], 13, true, c); } // ohne DNS ginge gar nichts mehr
-        const auto each = [&](const std::vector<Range> &v, bool six, quint8 weight, bool permit) { constexpr size_t Most = 1500; for (size_t from = 0; from < v.size() && !err; from += Most) { const size_t n = std::min(Most, v.size() - from); std::vector<FWP_RANGE0> q(n); std::vector<FWP_BYTE_ARRAY16> b(six ? n * 2 : 0); std::vector<FWPM_FILTER_CONDITION0> c(n);
-            for (size_t i = 0; i < n; ++i) { const auto &x = v[from + i]; if (six) { memcpy(b[2 * i].byteArray16, x.a.data(), 16); memcpy(b[2 * i + 1].byteArray16, x.b.data(), 16); q[i].valueLow.type = q[i].valueHigh.type = FWP_BYTE_ARRAY16_TYPE; q[i].valueLow.byteArray16 = &b[2 * i]; q[i].valueHigh.byteArray16 = &b[2 * i + 1]; } else { const auto n4 = [](const auto &y) { return quint32(y[0]) << 24 | quint32(y[1]) << 16 | quint32(y[2]) << 8 | y[3]; }; q[i].valueLow.type = q[i].valueHigh.type = FWP_UINT32; q[i].valueLow.uint32 = n4(x.a); q[i].valueHigh.uint32 = n4(x.b); }
-                c[i] = {}; c[i].fieldKey = FWPM_CONDITION_IP_REMOTE_ADDRESS; c[i].matchType = FWP_MATCH_RANGE; c[i].conditionValue.type = FWP_RANGE_TYPE; c[i].conditionValue.rangeValue = &q[i]; }
-            add(out[six], weight, permit, c); add(in[six], weight, permit, c); } };
+        const auto each = [&](const std::vector<Range> &v, bool six, quint8 weight, bool permit) { for (size_t from = 0; from < v.size() && !err; from += RangeSet::Most) { const RangeSet c(v, from, six); add(out[six], weight, permit, c.c); add(in[six], weight, permit, c.c); } };
         std::vector<Range> e4, e6; for (const auto &a : s.addresses) { Range x; bool six; if (parseNet(a, &x, &six)) (six ? e6 : e4).push_back(x); } each(e4, false, 12, true); each(e6, true, 12, true); each(r.v4, false, 5, false); each(r.v6, true, 5, false);
     }
     if (!err) err = FwpmTransactionCommit0(m_engine); if (err) { FwpmTransactionAbort0(m_engine); ids->clear(); return text(err); } m_old = std::move(all); return {};

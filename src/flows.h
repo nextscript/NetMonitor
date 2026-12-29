@@ -38,7 +38,7 @@ struct Flow {
     double lossIn() const { return teamspeak() ? speak[0].t.loss() : rtp[0].loss(); }
     QString rtpKind() const;
     quint64 id = 0; FlowKey key; Scope scope = Scope::Internet; GeoInfo geo;
-    bool hasPid = false; ProcInfo proc; QString host, via; Origin origin = Origin::Unknown;
+    bool decided = false; /* die eigene Umleitung hat diese Verbindung aufgebaut: via leer heißt dann wirklich direkt */ bool hasPid = false; ProcInfo proc; QString host, via; Origin origin = Origin::Unknown;
     quint64 down = 0, up = 0, pd = 0, pu = 0, d0 = 0, u0 = 0; double rd = 0, ru = 0;
     qint64 first = 0, last = 0; bool closed = false, inTable = false;
 

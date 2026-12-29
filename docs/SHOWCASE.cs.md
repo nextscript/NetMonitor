@@ -31,6 +31,7 @@ NetMonitor ukazuje, které programy na vašem počítači s Windows právě s k�
 - U každého připojení: protějšek, služba, přibližné místo, provozovatel a množství dat
 - Filtry pro internet, domácí síť, příchozí a právě aktivní připojení a k tomu hledání
 - Vlastní zobrazení jednotlivých paketů
+- Cesta spojení na kliknutí: trasa Windows a mezistanice až k protistraně, změřené několika pakety ICMP. Blokované cíle ani cíl za proxy se nikdy nedotazují.
 - Pravým tlačítkem v seznamu nebo grafice: pozastavit (i na 5, 15 nebo 60 minut), blokovat, odpojit nebo přesměrovat
 
 Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na internetu.
@@ -46,6 +47,7 @@ Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na 
 - *Blokovat vše* okamžitě odpojí počítač od sítě
 - Blokování celých zemí a síťových operátorů s výjimkami pro programy a adresy
 - Přehled *Soukromí*: který program jak pravidelně mluví s kterou službou; známé reklamní a statistické služby jsou označené
+- *Ochrana před hrozbami*: zaznamenávání nebo blokování spojení s rozsahy adres z veřejných seznamů blokovaných adres, s výjimkami; z výroby vypnutá
 - Export a import pravidel a návrat k dřívějším verzím
 
 Při prvním spuštění se programy, které jsou online v první minutě, považují za povolené. Základní služby Windows a připojení do domácí sítě odcházejí bez dotazu.
@@ -176,7 +178,7 @@ NetMonitor se sám udržuje aktuální: stahuje nové verze z GitHubu, kontroluj
 - **Test DNS:** při externím testu vidí služba dnscheck.tools adresy vašich resolverů DNS a ipify.org vaši veřejnou IP. Spustí se jen stiskem tlačítka.
 - **Uložená data:** nastavení a historie jsou ve vašem počítači v `%APPDATA%\NetMonitor`. Měření testu stability se po 30 dnech mažou, výsledky testu DNS se vůbec neukládají. Hesla k proxy se ukládají šifrovaně.
 - **Domácí síť:** Při otevření přehledu zařízení se NetMonitor dotazuje zařízení ve vlastní síti (ARP, Bonjour, UPnP, NetBIOS). Přihlášení k FRITZ!Boxu je dobrovolné a heslo je v PC uloženo šifrovaně. Pokud router veřejnou IP nesdělí, ptá se NetMonitor služby Cloudflare jen s vaším souhlasem.
-- **Aktualizace a kontakty:** Jednou denně se NetMonitor ptá GitHubu na novou verzi. Seznam v části *Soukromí* zůstává ve vašem PC, po 90 dnech se smaže a lze ho vypnout.
+- **Aktualizace a kontakty:** Jednou denně se NetMonitor ptá GitHubu na novou verzi. Seznam v části *Soukromí* zůstává ve vašem PC, po 90 dnech se smaže a lze ho vypnout. Je-li *Ochrana před hrozbami* zapnutá, stahuje NetMonitor zhruba jednou denně dva veřejné seznamy blokovaných adres; jejich poskytovatel přitom vidí tvou IP adresu.
 - **Antivirus:** řízení šířky pásma a přesměrování programů, které ignorují proxy Windows, používají ovladač WinDivert. Některé ochranné programy ho blokují.
 
 ## Použité součásti

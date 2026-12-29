@@ -18,6 +18,7 @@ Alle verbindingen per programma, als bewegende grafiek en als tabel
 Bij elke verbinding: tegenpartij, dienst, plaats bij benadering, aanbieder en hoeveelheid data
 Filters voor internet, thuisnetwerk, inkomende en nu actieve verbindingen, plus een zoekveld
 Eigen weergave voor losse pakketten
+Verbindingspad met één klik: Windows-route en tussenstations tot de andere kant, gemeten met enkele ICMP-pakketten. Geblokkeerde doelen en het doel achter een proxy worden nooit bevraagd.
 Met rechtsklik in lijst of grafiek: pauzeren (ook 5, 15 of 60 minuten), blokkeren, verbreken of omleiden
 De plaatsen komen uit een meegeleverde database. Daarvoor wordt niets op internet opgevraagd.
 Firewall: nieuwe programma's vragen het eerst
@@ -29,6 +30,7 @@ Inkomende TCP-verbindingen blokkeren met één vinkje
 *Alles blokkeren* haalt de pc meteen van het netwerk
 Hele landen en netwerkaanbieders blokkeren, met uitzonderingen voor programma's en adressen
 Overzicht *Privacy*: welk programma hoe regelmatig met welke dienst praat; bekende reclame- en statistiekdiensten zijn gemarkeerd
+*Dreigingsbescherming*: verbindingen met adresbereiken uit openbare blokkeerlijsten vastleggen of blokkeren, met uitzonderingen; standaard uitgeschakeld
 Regels exporteren, importeren en terugzetten naar eerdere versies
 Bij de eerste start gelden programma's die in de eerste minuut online zijn als toegestaan. Windows-kerndiensten en verbindingen met het thuisnetwerk gaan zonder vraag naar buiten.
 Lijn: bandbreedte verdelen
@@ -143,7 +145,7 @@ Goed om te weten
 **DNS-test:** bij de externe test ziet de dienst dnscheck.tools de adressen van je DNS-resolvers, en ipify.org ziet je openbare IP. Hij start alleen met een druk op de knop.
 **Opgeslagen gegevens:** instellingen en geschiedenis staan op je pc in `%APPDATA%\NetMonitor`. Metingen van de stabiliteitstest worden na 30 dagen gewist, resultaten van de DNS-test worden helemaal niet opgeslagen. Proxywachtwoorden worden versleuteld opgeslagen.
 **Thuisnetwerk:** Bij het openen van de apparaatweergave bevraagt NetMonitor de apparaten in het eigen netwerk (ARP, Bonjour, UPnP, NetBIOS). Aanmelden bij de FRITZ!Box is vrijwillig, het wachtwoord staat versleuteld op de pc. Noemt de router het openbare IP niet, dan vraagt NetMonitor alleen met jouw toestemming bij Cloudflare na.
-**Updates en contacten:** Eenmaal per dag vraagt NetMonitor bij GitHub naar een nieuwe versie. De lijst onder *Privacy* blijft op je pc, wordt na 90 dagen verwijderd en kan worden uitgeschakeld.
+**Updates en contacten:** Eenmaal per dag vraagt NetMonitor bij GitHub naar een nieuwe versie. De lijst onder *Privacy* blijft op je pc, wordt na 90 dagen verwijderd en kan worden uitgeschakeld. Staat de *Dreigingsbescherming* aan, dan haalt NetMonitor ongeveer één keer per dag twee openbare blokkeerlijsten op; de aanbieder ziet daarbij je IP-adres.
 **Virusscanner:** de bandbreedteregeling en het omleiden van programma's die de Windows-proxy negeren gebruiken het stuurprogramma WinDivert. Sommige beveiligingsprogramma's blokkeren het.
 Gebruikte onderdelen
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 of GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) en AS-gegevens van [Route Views](https://www.routeviews.org) (CC BY 4.0).

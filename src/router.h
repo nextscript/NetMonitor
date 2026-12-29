@@ -33,12 +33,13 @@ public:
     quint16 port() const { return m_server.serverPort(); }
     QString pacUrl() const { return QStringLiteral("http://127.0.0.1:%1/proxy.pac").arg(port()); }
     QByteArray pac() const;
-    void recheck(); // nach Regeländerungen: jetzt verbotene Tunnel beenden
+    void recheck(); bool rechecking() const { return m_rechecking; } // nach Regeländerungen: jetzt verbotene Tunnel beenden
     int tunnels() const;
 signals:
     void opened(quint16 localPort, const ProcInfo &proc, const QString &host, const QString &via);
     void closed(quint16 localPort);
 private:
+    bool m_rechecking = false;
     QTcpServer m_server, m_catch;
 };
 

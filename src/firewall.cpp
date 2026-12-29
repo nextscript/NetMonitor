@@ -31,9 +31,10 @@ static QString dosPath(const QString &nt)
 void Firewall::event(const void *p)
 {
     const auto *e = static_cast<const FWPM_NET_EVENT1 *>(p);
-    if (e->type != FWPM_NET_EVENT_TYPE_CLASSIFY_DROP || !e->classifyDrop || !(e->header.flags & FWPM_NET_EVENT_FLAG_APP_ID_SET) || !e->header.appId.data) return;
-    Drop d; { QMutexLocker l(&m_mutex); const quint64 id = e->classifyDrop->filterId; d.fence = m_fence.contains(id); d.inbound = d.fence ? e->classifyDrop->msFwpDirection == FWP_DIRECTION_INBOUND || e->classifyDrop->msFwpDirection == 0x3900 : m_askIn.contains(id); if (!d.fence && !d.inbound && !m_askOut.contains(id)) return; }
-    d.path = dosPath(QString::fromWCharArray(reinterpret_cast<const wchar_t *>(e->header.appId.data), e->header.appId.size / 2).remove(QChar(0)));
+    if (e->type != FWPM_NET_EVENT_TYPE_CLASSIFY_DROP || !e->classifyDrop) return; const bool app = (e->header.flags & FWPM_NET_EVENT_FLAG_APP_ID_SET) && e->header.appId.data;
+    Drop d; { QMutexLocker l(&m_mutex); const quint64 id = e->classifyDrop->filterId; if (const auto t = m_threat.constFind(id); t != m_threat.constEnd()) { d.threat = id; d.inbound = *t == 2; } else if (!app) return; else { d.fence = m_fence.contains(id); d.inbound = d.fence ? e->classifyDrop->msFwpDirection == FWP_DIRECTION_INBOUND || e->classifyDrop->msFwpDirection == 0x3900 : m_askIn.contains(id); if (!d.fence && !d.inbound && !m_askOut.contains(id)) return; } }
+    if (d.threat) { d.at = (qint64(e->header.timeStamp.dwHighDateTime) << 32 | e->header.timeStamp.dwLowDateTime) / 10000 - 11644473600000; if (e->header.flags & FWPM_NET_EVENT_FLAG_IP_PROTOCOL_SET) d.proto = e->header.ipProtocol; }
+    if (app) d.path = dosPath(QString::fromWCharArray(reinterpret_cast<const wchar_t *>(e->header.appId.data), e->header.appId.size / 2).remove(QChar(0)));
     if (e->header.flags & FWPM_NET_EVENT_FLAG_REMOTE_ADDR_SET) {
         if (e->header.ipVersion == FWP_IP_VERSION_V4) { const quint32 a = htonl(e->header.remoteAddrV4); d.ip = Ip::v4(reinterpret_cast<const quint8 *>(&a)).str(); }
         else d.ip = Ip::v6From(e->header.remoteAddrV6.byteArray16).str();
@@ -55,7 +56,7 @@ bool Firewall::open()
     if (m_engine) return true;
     FWPM_SESSION0 s{}; s.flags = FWPM_SESSION_FLAG_DYNAMIC; s.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); s.txnWaitTimeoutInMSec = 5000;
     if (DWORD e = FwpmEngineOpen0(nullptr, RPC_C_AUTHN_WINNT, nullptr, &s, &m_engine)) { m_engine = nullptr; return fail(QT_TR_NOOP("Firewall lässt sich nicht öffnen"), e); }
-    FWPM_SUBLAYER0 l{}; l.subLayerKey = own(kSublayer); l.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); l.weight = 0xFFFE; // darüber liegen nur die Ländersperren
+    FWPM_SUBLAYER0 l{}; l.subLayerKey = own(kSublayer); l.displayData.name = const_cast<wchar_t *>(L"NetMonitor"); l.weight = 0xFFFD; // darüber liegen nur die Ländersperren und der Bedrohungsschutz
     if (DWORD e = FwpmSubLayerAdd0(m_engine, &l, nullptr)) { close(); return fail(QT_TR_NOOP("Firewall lässt sich nicht einrichten"), e); }
     FWP_VALUE0 *v = nullptr; // Meldungen über Sperren sind normalerweise schon an
     if (!FwpmEngineGetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &v) && v) { if (!v->uint32) { FWP_VALUE0 on{}; on.type = FWP_UINT32; on.uint32 = 1; FwpmEngineSetOption0(m_engine, FWPM_ENGINE_COLLECT_NET_EVENTS, &on); } FwpmFreeMemory0(reinterpret_cast<void **>(&v)); }

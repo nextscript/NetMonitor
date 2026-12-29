@@ -50,8 +50,8 @@ void NetView::setFlows(const std::vector<FlowPtr> &flows, double down, double up
             const H &h = g.hosts[hs[size_t(i)].second]; const bool rest = i >= direct; const QString id = name + '|' + (rest ? QStringLiteral("\n") : hs[size_t(i)].second);
             NodePtr &q = m_hosts[id]; n->rate += h.rate; const bool firstRest = rest && !liveH.contains(id); liveH.insert(id);
             if (!q) { q = std::make_shared<Node>(); q->id = id; q->parent = n.get(); q->side = n->side; q->pos = n->pos; if (m_known && !rest) m_waves.push_back({q, 0, h.ext ? ui::Ext : ui::Down}); }
-            if (rest) { q->label = tr("%1 weitere").arg(hs.size() - size_t(direct)); q->rate = (firstRest ? 0 : q->rate) + h.rate; q->flow = 0; q->sub.clear(); q->ext = false; }
-            else { q->label = hs[size_t(i)].second; q->rate = h.rate; q->ext = h.ext; q->flow = h.first->id; q->sub = h.first->via.isEmpty() ? (h.first->host.isEmpty() && !h.first->geo.org.isEmpty() ? h.first->geo.org : h.first->place()) : tr("über %1").arg(h.first->via); }
+            if (rest) { q->label = tr("%1 weitere").arg(hs.size() - size_t(direct)); q->rate = (firstRest ? 0 : q->rate) + h.rate; if (firstRest) q->flows.clear(); q->flows.insert(q->flows.end(), h.ids.begin(), h.ids.end()); q->flow = 0; q->sub.clear(); q->ext = false; }
+            else { q->label = hs[size_t(i)].second; q->rate = h.rate; q->ext = h.ext; q->flow = h.first->id; q->flows = h.ids; q->sub = h.first->via.isEmpty() ? (h.first->host.isEmpty() && !h.first->geo.org.isEmpty() ? h.first->geo.org : h.first->place()) : tr("über %1").arg(h.first->via); }
             q->color = q->ext ? ui::Ext : n->color; for (quint64 k : h.ids) m_route[k] = q;
         }
     }
@@ -94,8 +94,8 @@ void NetView::mouseMoveEvent(QMouseEvent *e) { m_hover = hit(e->position()); set
 void NetView::mousePressEvent(QMouseEvent *e)
 {
     const Node *n = hit(e->position()); if (!n) return;
-    if (e->button() == Qt::RightButton) emit menuWanted(n->isProc ? n->label : n->parent->label, n->flow, e->globalPosition().toPoint());
-    else if (n->isProc) emit procPicked(QString(n->label)); else if (n->flow) emit flowPicked(n->flow);
+    if (e->button() == Qt::RightButton) emit menuWanted(n->isProc ? n->label : n->parent->label, n->flow, e->globalPosition().toPoint(), std::vector<quint64>(n->flows));
+    else if (n->isProc) emit procPicked(QString(n->label)); else if (n->flows.size() == 1) emit flowPicked(n->flows[0]); else if (!n->flows.empty()) emit groupPicked(std::vector<quint64>(n->flows));
 }
 QPointF NetView::along(const Node &h, double t) const
 {

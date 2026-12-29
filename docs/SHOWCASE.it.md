@@ -31,6 +31,7 @@ NetMonitor mostra quali programmi del tuo PC Windows stanno comunicando e con ch
 - Per ogni connessione: destinazione, servizio, luogo approssimativo, operatore e quantità di dati
 - Filtri per Internet, rete di casa, connessioni in entrata e attive, più una ricerca
 - Vista separata per i singoli pacchetti
+- Percorso della connessione con un clic: rotta di Windows e stazioni intermedie fino alla controparte, misurate con pochi pacchetti ICMP. Le destinazioni bloccate e quella dietro un proxy non vengono mai interrogate.
 - Con il clic destro nell'elenco o nel grafico: mettere in pausa (anche per 5, 15 o 60 minuti), bloccare, scollegare o reindirizzare
 
 I luoghi provengono da un database incluso. Non viene cercato nulla su Internet.
@@ -46,6 +47,7 @@ I luoghi provengono da un database incluso. Non viene cercato nulla su Internet.
 - *Blocca tutto* scollega subito il PC dalla rete
 - Bloccare interi paesi e operatori di rete, con eccezioni per programmi e indirizzi
 - Vista *Privacy*: quale programma parla con quale servizio e con che regolarità; i servizi noti di pubblicità e statistiche sono evidenziati
+- *Protezione dalle minacce*: registrare o bloccare le connessioni verso intervalli di indirizzi di elenchi di blocco pubblici, con eccezioni; disattivata all'inizio
 - Esportare e importare le regole o tornare a versioni precedenti
 
 Al primo avvio i programmi online nel primo minuto sono considerati consentiti. I servizi di base di Windows e le connessioni alla rete di casa escono senza chiedere.
@@ -176,7 +178,7 @@ NetMonitor si tiene aggiornato da solo: scarica le nuove versioni da GitHub, ne 
 - **Test DNS:** con il test esterno il servizio dnscheck.tools vede gli indirizzi dei tuoi resolver DNS e ipify.org vede il tuo IP pubblico. Parte solo premendo il pulsante.
 - **Dati salvati:** impostazioni e cronologia si trovano sul tuo PC in `%APPDATA%\NetMonitor`. Le misure del test di stabilità vengono cancellate dopo 30 giorni, i risultati del test DNS non vengono salvati affatto. Le password dei proxy sono salvate cifrate.
 - **Rete domestica:** Aprendo la vista dei dispositivi, NetMonitor interroga quelli della propria rete (ARP, Bonjour, UPnP, NetBIOS). L'accesso al FRITZ!Box è facoltativo e la password è salvata cifrata sul PC. Se il router non indica l'IP pubblico, NetMonitor chiede a Cloudflare solo con il tuo consenso.
-- **Aggiornamenti e contatti:** Una volta al giorno NetMonitor chiede a GitHub se c'è una nuova versione. L'elenco in *Privacy* resta sul tuo PC, viene eliminato dopo 90 giorni e si può disattivare.
+- **Aggiornamenti e contatti:** Una volta al giorno NetMonitor chiede a GitHub se c'è una nuova versione. L'elenco in *Privacy* resta sul tuo PC, viene eliminato dopo 90 giorni e si può disattivare. Con la *Protezione dalle minacce* attiva, NetMonitor scarica circa una volta al giorno due elenchi di blocco pubblici; il loro fornitore vede allora il tuo indirizzo IP.
 - **Antivirus:** il controllo della banda e il reindirizzamento dei programmi che ignorano il proxy di Windows usano il driver WinDivert. Alcuni programmi di protezione lo bloccano.
 
 ## Componenti usati

@@ -15,7 +15,8 @@ public:
 signals:
     void procPicked(const QString &label);
     void flowPicked(quint64 id);
-    void menuWanted(const QString &label, quint64 flowId, const QPoint &global);
+    void groupPicked(const std::vector<quint64> &ids);   // Knoten mit mehreren Verbindungen: erst wählen lassen
+    void menuWanted(const QString &label, quint64 flowId, const QPoint &global, const std::vector<quint64> &ids);
 protected:
     void paintEvent(QPaintEvent *) override;
     void resizeEvent(QResizeEvent *) override { layoutNodes(true); }
@@ -25,7 +26,7 @@ protected:
     void showEvent(QShowEvent *) override { schedule(); }
     void hideEvent(QHideEvent *) override { m_timer.stop(); }
 private:
-    struct Node { bool isProc = false; QString id, label, sub, path; Node *parent = nullptr; int side = 1, count = 0; QPointF pos, target; double alpha = 0, rate = 0; bool ext = false; quint64 flow = 0; QColor color; };
+    struct Node { bool isProc = false; QString id, label, sub, path; Node *parent = nullptr; int side = 1, count = 0; QPointF pos, target; double alpha = 0, rate = 0; bool ext = false; quint64 flow = 0; std::vector<quint64> flows; QColor color; }; // flow: für Regeln, 0 bei "weitere"; flows: alle enthaltenen Verbindungen
     using NodePtr = std::shared_ptr<Node>;
     struct Dot { std::weak_ptr<Node> host; bool out; double t, r; };
     struct Wave { std::weak_ptr<Node> node; double t; QColor c; };

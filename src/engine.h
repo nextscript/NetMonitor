@@ -11,6 +11,7 @@
 #include "redirect.h"
 #include "modes.h"
 #include "home.h"
+#include "connectionpath.h"
 #include "burst.h"
 #include "shortevents.h"
 #include <QTimer>
@@ -52,6 +53,7 @@ public:
     void setMonitor(bool on);
     const Quota &quota() const { return m_quota; } void setLimit(const QString &name, const DataLimit &l); void liftLimit(const QString &name);
     void setFence(const fence::Settings &s); const fence::Guard &fence() const { return m_fence; } QString dataDir() const { return m_dataDir; }
+    void setThreat(threat::Settings s); void scanThreats(qint64 now); Router::Decision decide(const ProcInfo &p, const QString &host, int port, const QString &ip); threat::Guard threats;    // Bedrohungsschutz: Listen gesperrter IP-Bereiche
     struct Blocked { qint64 at = 0; QString path, ip, host, country, org; bool inbound = false; int count = 1; }; const std::deque<Blocked> &blocked() const { return m_blocked; } // neueste zuerst
     burst::Detector bursts; brief::Log shorts; brief::Traffic traffic; FineProbe fine{shorts}; void collectBursts(qint64 now); QString otherTest() const; /* aktiver Test, neben dem keine Feinmessung laufen soll */ void applyBurstLimit(); double lineSpeed(bool up) const; // Byte/s aus dem letzten Speedtest, 0 unbekannt
     static QString backupDir(); void restoreRules(const QJsonObject &firewall, bool add);
@@ -63,6 +65,7 @@ public:
     History history;
     Stability stability{&history};
     home::Home home;
+    cpath::Meter paths; std::function<QJsonObject()> windowsProxy; cpath::Facts pathFacts(const cpath::Endpoint &e) const; // Verbindungspfad: Messungen und was über den Weg dieser Verbindung belegt ist
 
     bool shaping() const { return m_shaper.active(); }
     void setShaping(bool on);
@@ -92,7 +95,7 @@ signals:
     void outage(bool began, bool router, int seconds);
     void packets(const std::vector<PacketRow> &rows);
     void message(const QString &text, bool error);
-    void rulesChanged(); void fenceChanged();
+    void rulesChanged(); void fenceChanged(); void threatChanged();
     void routingChanged();
     void adaptersChanged();
     void newProgram(const ProcInfo &p);
@@ -101,6 +104,7 @@ signals:
 private:
     void applyRules(); std::vector<FwRule> activeRules() const { auto r = cfg.rules; r.insert(r.end(), m_quotaRules.begin(), m_quotaRules.end()); return r; } void checkLimits(qint64 now); bool limitRules(qint64 sec);
     fence::Guard m_fence; QString m_dataDir; mutable std::deque<Blocked> m_blocked; void noteBlocked(const QString &path, const QString &ip, const QString &host, bool inbound) const; QHash<QString, History::Contact> m_contacts;
+    void threatDrop(const Firewall::Drop &d); QSet<quint64> m_checked, m_reported; qint64 m_checkedAt = 0; // geprüfte und schon gemeldete Verbindungen
     Quota m_quota; std::vector<FwRule> m_quotaRules; QTimer m_backup; quint64 m_lost = 0;
     void wantPermission(Firewall::Drop d) const;
     bool mayConnect(const QString &path) const;
@@ -110,7 +114,6 @@ private:
     void tick();
     bool startShaper(); int shapeId(const QString &path); void feedShaper(const std::vector<ConnRow> &rows); void applyBands(); void startPings();
     void record(qint64 now);
-    Router::Decision decide(const ProcInfo &p, const QString &host, int port, const QString &ip) const;
     static QNetworkProxy toProxy(const ProxyDef &p);
     void startPing(int which, const QString &ip); void answered(int target, qint64 t, bool ok);
     void updateModes(const std::vector<ConnRow> &rows); void applyModes(); QMap<QString, shape::Band> effectiveBands() const; bool startCatch(QString *error); void stopCatch(); void catchRules(); void cutDirect(); static QString driverDir();

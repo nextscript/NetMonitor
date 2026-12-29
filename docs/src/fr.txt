@@ -18,6 +18,7 @@ Toutes les connexions par programme, en graphique animé et en tableau
 Pour chaque connexion : correspondant, service, lieu approximatif, opérateur et volume de données
 Filtres pour Internet, le réseau domestique, les connexions entrantes et actives, plus une recherche
 Une vue séparée pour les paquets individuels
+Chemin de connexion en un clic : route Windows et stations intermédiaires jusqu'au correspondant, mesurées avec quelques paquets ICMP. Les cibles bloquées et la cible derrière un proxy ne sont jamais interrogées.
 Clic droit dans la liste ou le graphique : suspendre (aussi pour 5, 15 ou 60 minutes), bloquer, couper ou rediriger
 Les lieux viennent d'une base de données fournie. Rien n'est demandé sur Internet pour cela.
 Pare-feu : les nouveaux programmes demandent d'abord
@@ -29,6 +30,7 @@ Blocage des connexions TCP entrantes en une case à cocher
 *Tout bloquer* coupe aussitôt le PC du réseau
 Bloquer des pays entiers et des opérateurs réseau, avec des exceptions pour programmes et adresses
 Vue *Vie privée* : quel programme parle à quel service et à quelle fréquence ; les services connus de publicité et de statistiques sont signalés
+*Protection contre les menaces* : journaliser ou bloquer les connexions vers les plages d'adresses de listes de blocage publiques, avec exceptions ; désactivée par défaut
 Exporter et importer les règles ou revenir à des versions précédentes
 Au premier démarrage, les programmes en ligne pendant la première minute sont considérés comme autorisés. Les services essentiels de Windows et les connexions au réseau domestique sortent sans question.
 Ligne : répartir la bande passante
@@ -143,7 +145,7 @@ Bon à savoir
 **Test DNS :** avec le test externe, le service dnscheck.tools voit les adresses de tes résolveurs DNS, et ipify.org voit ton IP publique. Il ne démarre que quand tu cliques.
 **Données enregistrées :** réglages et historique se trouvent sur ton PC dans `%APPDATA%\NetMonitor`. Les mesures du test de stabilité sont supprimées après 30 jours ; les résultats du test DNS ne sont pas enregistrés du tout. Les mots de passe des proxys sont enregistrés chiffrés.
 **Réseau domestique :** À l'ouverture de la vue des appareils, NetMonitor interroge ceux du réseau local (ARP, Bonjour, UPnP, NetBIOS). La connexion à la FRITZ!Box est facultative et le mot de passe est stocké chiffré sur le PC. Si le routeur n'indique pas l'IP publique, NetMonitor n'interroge Cloudflare qu'avec ton accord.
-**Mises à jour et contacts :** Une fois par jour, NetMonitor demande à GitHub s'il existe une nouvelle version. La liste sous *Vie privée* reste sur ton PC, est supprimée après 90 jours et peut être désactivée.
+**Mises à jour et contacts :** Une fois par jour, NetMonitor demande à GitHub s'il existe une nouvelle version. La liste sous *Vie privée* reste sur ton PC, est supprimée après 90 jours et peut être désactivée. Quand la *Protection contre les menaces* est active, NetMonitor télécharge environ une fois par jour deux listes de blocage publiques ; leur fournisseur voit alors ton adresse IP.
 **Antivirus :** le contrôle de la bande passante et la redirection des programmes qui ignorent le proxy de Windows utilisent le pilote WinDivert. Certains logiciels de protection le bloquent.
 Composants utilisés
 Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) et données AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).

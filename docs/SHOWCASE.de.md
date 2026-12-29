@@ -31,6 +31,7 @@ NetMonitor zeigt, welche Programme auf deinem Windows-PC gerade mit wem verbunde
 - Zu jeder Verbindung: Gegenstelle, Dienst, ungefährer Ort, Betreiber und Datenmenge
 - Filter für Internet, Heimnetz, eingehende und gerade aktive Verbindungen, dazu eine Suche
 - Eigene Ansicht für einzelne Pakete
+- Verbindungspfad auf Klick: Windows-Route und Zwischenstationen bis zur Gegenstelle, gemessen mit wenigen ICMP-Paketen. Gesperrte Ziele und das Ziel hinter einem Proxy werden nie angefragt.
 - Per Rechtsklick in Liste und Grafik: pausieren (auch für 5, 15 oder 60 Minuten), sperren, trennen oder umleiten
 
 Die Orte stammen aus einer mitgelieferten Datenbank. Dafür wird nichts im Internet abgefragt.
@@ -46,6 +47,7 @@ Die Orte stammen aus einer mitgelieferten Datenbank. Dafür wird nichts im Inter
 - *Alles sperren* trennt den PC sofort vom Netz
 - Ganze Länder und Netzbetreiber sperren, mit Ausnahmen für Programme und Adressen
 - Übersicht *Privatsphäre*: welches Programm wie regelmäßig mit welchem Dienst spricht, bekannte Werbe- und Statistikdienste sind markiert
+- *Bedrohungsschutz*: Verbindungen zu Adressbereichen aus öffentlichen Sperrlisten protokollieren oder blockieren, mit Ausnahmen; ab Werk ausgeschaltet
 - Regeln exportieren, importieren und auf frühere Stände zurücksetzen
 
 Beim ersten Start gelten Programme, die in der ersten Minute online sind, als erlaubt. Windows-Kerndienste und Verbindungen ins Heimnetz gehen ohne Rückfrage hinaus.
@@ -176,7 +178,7 @@ NetMonitor hält sich selbst aktuell: Es lädt neue Versionen von GitHub, prüft
 - **DNS-Test:** Mit externem Test sieht der Dienst dnscheck.tools die Adressen deiner DNS-Resolver, und ipify.org sieht deine öffentliche IP. Er startet nur auf Knopfdruck.
 - **Gespeicherte Daten:** Einstellungen und Verlauf liegen auf deinem PC unter `%APPDATA%\NetMonitor`. Messungen des Stabilitätstests werden nach 30 Tagen gelöscht, Ergebnisse des DNS-Tests gar nicht gespeichert. Proxy-Passwörter werden verschlüsselt gespeichert.
 - **Heimnetz:** Beim Öffnen der Geräteansicht fragt NetMonitor die Geräte im eigenen Netz ab (ARP, Bonjour, UPnP, NetBIOS). Die Anmeldung an der FRITZ!Box ist freiwillig, das Kennwort liegt verschlüsselt auf dem PC. Nennt der Router die öffentliche IP nicht, fragt NetMonitor nur mit deiner Zustimmung bei Cloudflare nach.
-- **Updates und Kontakte:** Einmal am Tag fragt NetMonitor bei GitHub nach einer neuen Version. Die Liste unter *Privatsphäre* bleibt auf deinem PC, wird nach 90 Tagen gelöscht und lässt sich abschalten.
+- **Updates und Kontakte:** Einmal am Tag fragt NetMonitor bei GitHub nach einer neuen Version. Die Liste unter *Privatsphäre* bleibt auf deinem PC, wird nach 90 Tagen gelöscht und lässt sich abschalten. Ist der *Bedrohungsschutz* eingeschaltet, lädt NetMonitor etwa einmal am Tag zwei öffentliche Sperrlisten; deren Anbieter sieht dabei deine IP-Adresse.
 - **Virenschutz:** Die Bandbreitensteuerung und die Umleitung von Programmen, die den Windows-Proxy ignorieren, nutzen den Treiber WinDivert. Manche Schutzprogramme blockieren ihn.
 
 ## Verwendete Komponenten

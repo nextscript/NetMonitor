@@ -31,6 +31,7 @@ NetMonitor, Windows bilgisayarındaki hangi programların şu anda kiminle bağl
 - Her bağlantı için: karşı taraf, hizmet, yaklaşık yer, işletmeci ve veri miktarı
 - İnternet, ev ağı, gelen ve şu anda etkin bağlantılar için filtreler, ayrıca arama
 - Tek tek paketler için ayrı görünüm
+- Tek tıkla bağlantı yolu: karşı uca kadar Windows rotası ve ara istasyonlar, birkaç ICMP paketiyle ölçülür. Engellenen hedefler ve proxy arkasındaki hedef asla sorgulanmaz.
 - Listede veya grafikte sağ tıkla: duraklat (5, 15 veya 60 dakika da olur), engelle, bağlantıyı kes veya yönlendir
 
 Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçbir şey sorgulanmaz.
@@ -46,6 +47,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - *Tümünü engelle* bilgisayarı ağdan hemen ayırır
 - Ülkeleri ve ağ işletmecilerini tümüyle engelleme, programlar ve adresler için istisnalarla
 - *Gizlilik* görünümü: hangi program hangi hizmetle ne kadar düzenli konuşuyor; bilinen reklam ve istatistik hizmetleri işaretlidir
+- *Tehdit koruması*: herkese açık engelleme listelerindeki adres aralıklarına bağlantıları kaydetme veya engelleme, istisnalarla; başlangıçta kapalı
 - Kuralları dışa ve içe aktarma, önceki sürümlere dönme
 
 İlk açılışta, ilk dakikada çevrimiçi olan programlar izinli sayılır. Windows çekirdek hizmetleri ve ev ağına giden bağlantılar sorulmadan çıkar.
@@ -176,7 +178,7 @@ NetMonitor kendini güncel tutar: yeni sürümleri GitHub'dan indirir, imzaları
 - **DNS testi:** Harici testte dnscheck.tools hizmeti DNS çözümleyicilerinin adreslerini, ipify.org ise genel IP'ni görür. Yalnızca düğmeye basınca başlar.
 - **Saklanan veriler:** Ayarlar ve geçmiş bilgisayarında `%APPDATA%\NetMonitor` altında durur. Kararlılık testi ölçümleri 30 gün sonra silinir, DNS testi sonuçları hiç saklanmaz. Proxy parolaları şifreli saklanır.
 - **Ev ağı:** Cihaz görünümü açılınca NetMonitor kendi ağındaki cihazları sorgular (ARP, Bonjour, UPnP, NetBIOS). FRITZ!Box'ta oturum açmak isteğe bağlıdır, parola bilgisayarda şifreli saklanır. Yönlendirici genel IP'yi söylemezse NetMonitor yalnızca onayınla Cloudflare'a sorar.
-- **Güncellemeler ve temaslar:** NetMonitor günde bir kez GitHub'a yeni sürüm sorar. *Gizlilik* altındaki liste bilgisayarında kalır, 90 gün sonra silinir ve kapatılabilir.
+- **Güncellemeler ve temaslar:** NetMonitor günde bir kez GitHub'a yeni sürüm sorar. *Gizlilik* altındaki liste bilgisayarında kalır, 90 gün sonra silinir ve kapatılabilir. *Tehdit koruması* açıkken NetMonitor günde yaklaşık bir kez herkese açık iki engelleme listesi indirir; sağlayıcı bu sırada IP adresini görür.
 - **Virüsten koruma:** Bant genişliği denetimi ve Windows proxy ayarını yok sayan programların yönlendirilmesi WinDivert sürücüsünü kullanır. Bazı koruma programları bunu engeller.
 
 ## Kullanılan bileşenler

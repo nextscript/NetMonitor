@@ -31,6 +31,7 @@ NetMonitor arată ce programe de pe PC-ul tău cu Windows comunică acum și cu 
 - Pentru fiecare conexiune: destinație, serviciu, loc aproximativ, operator și volum de date
 - Filtre pentru internet, rețeaua de acasă, conexiuni de intrare și active, plus o căutare
 - Vedere separată pentru pachete individuale
+- Calea conexiunii la un clic: ruta Windows și stațiile intermediare până la celălalt capăt, măsurate cu câteva pachete ICMP. Țintele blocate și ținta din spatele unui proxy nu sunt niciodată interogate.
 - Cu clic dreapta în listă sau în grafic: pauză (și pentru 5, 15 sau 60 de minute), blocare, deconectare sau redirecționare
 
 Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet pentru asta.
@@ -46,6 +47,7 @@ Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet p
 - *Blochează tot* deconectează imediat PC-ul de la rețea
 - Blocarea unor țări întregi și a operatorilor de rețea, cu excepții pentru programe și adrese
 - Vedere *Confidențialitate*: ce program vorbește cu ce serviciu și cât de regulat; serviciile cunoscute de publicitate și statistică sunt marcate
+- *Protecție împotriva amenințărilor*: înregistrează sau blochează conexiunile către intervale de adrese din liste publice de blocare, cu excepții; oprită din start
 - Export și import de reguli și revenire la versiuni anterioare
 
 La prima pornire, programele care sunt online în primul minut sunt considerate permise. Serviciile de bază Windows și conexiunile către rețeaua de acasă ies fără întrebare.
@@ -176,7 +178,7 @@ NetMonitor se ține singur la zi: descarcă versiunile noi de pe GitHub, le veri
 - **Test DNS:** la testul extern, serviciul dnscheck.tools vede adresele resolverelor tale DNS, iar ipify.org vede IP-ul tău public. Pornește doar la apăsarea butonului.
 - **Date salvate:** setările și istoricul se află pe PC-ul tău în `%APPDATA%\NetMonitor`. Măsurătorile testului de stabilitate se șterg după 30 de zile, iar rezultatele testului DNS nu se salvează deloc. Parolele de proxy se salvează criptat.
 - **Rețeaua de acasă:** La deschiderea vederii cu dispozitive, NetMonitor le interoghează pe cele din rețeaua proprie (ARP, Bonjour, UPnP, NetBIOS). Autentificarea la FRITZ!Box este opțională, iar parola este salvată criptat pe PC. Dacă routerul nu spune IP-ul public, NetMonitor întreabă Cloudflare doar cu acordul tău.
-- **Actualizări și contacte:** O dată pe zi NetMonitor întreabă GitHub de o versiune nouă. Lista din *Confidențialitate* rămâne pe PC-ul tău, se șterge după 90 de zile și se poate dezactiva.
+- **Actualizări și contacte:** O dată pe zi NetMonitor întreabă GitHub de o versiune nouă. Lista din *Confidențialitate* rămâne pe PC-ul tău, se șterge după 90 de zile și se poate dezactiva. Cu *Protecția împotriva amenințărilor* pornită, NetMonitor descarcă aproximativ o dată pe zi două liste publice de blocare; furnizorul lor vede atunci adresa ta IP.
 - **Antivirus:** controlul lățimii de bandă și redirecționarea programelor care ignoră proxy-ul Windows folosesc driverul WinDivert. Unele programe de protecție îl blochează.
 
 ## Componente folosite

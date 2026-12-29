@@ -21,7 +21,7 @@ QString Router::hostIn(const QByteArray &d, bool *more)
 }
 bool Router::listen(quint16 port) { return active() || m_server.listen(QHostAddress::LocalHost, port) || m_server.listen(QHostAddress::LocalHost, 0); }
 void Router::close() { m_server.close(); m_catch.close(); qDeleteAll(findChildren<Tunnel *>()); }
-void Router::recheck() { for (auto *t : findChildren<Tunnel *>()) t->recheck(); }
+void Router::recheck() { m_rechecking = true; for (auto *t : findChildren<Tunnel *>()) t->recheck(); m_rechecking = false; }
 int Router::tunnels() const { return int(findChildren<Tunnel *>().size()); }
 QByteArray Router::pac() const
 {

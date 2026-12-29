@@ -1,5 +1,6 @@
 #pragma once
 #include "geofence.h"
+#include "threatguard.h"
 #include "shaper.h"
 #include "quota.h"
 #include <QJsonObject>
@@ -43,7 +44,7 @@ private:
 struct Config {
     // Einstellungen
     QString language; // leer = wie Windows
-    bool closeToTray = true, startMinimized = true, notifyNew = true, updates = true, contacts = true; double burstLeast = 0; fence::Settings fence;
+    bool closeToTray = true, startMinimized = true, notifyNew = true, updates = true, contacts = true; double burstLeast = 0; fence::Settings fence; threat::Settings threat;
     QString adapter; QByteArray geometry;
     bool widget = true, widgetPlaced = false; int widgetX = 0, widgetY = 0;
     bool monitor = true, notifyOutage = true, notifyDevice = true, wanLookup = false; QString fritzUser, fritzPass, fritzHost, fritzTrust; QJsonObject tcpOriginal, stability, dnsTest, shortEvents; // Leitung überwachen; TCP-Werte vor der ersten Änderung

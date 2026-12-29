@@ -32,6 +32,7 @@
 - §
 - §
 - §
+- §
 
 §
 
@@ -39,6 +40,7 @@
 
 <img src="img/{L}/nachfrage.png" width="430" alt="§">
 
+- §
 - §
 - §
 - §
