@@ -1,0 +1,167 @@
+# NetMonitor
+
+[Deutsch](SHOWCASE.de.md) · [English](SHOWCASE.en.md) · [Español](SHOWCASE.es.md) · [Polski](SHOWCASE.pl.md) · [Ελληνικά](SHOWCASE.el.md) · [Français](SHOWCASE.fr.md) · [Italiano](SHOWCASE.it.md) · [Português](SHOWCASE.pt.md) · **Nederlands** · [Türkçe](SHOWCASE.tr.md) · [Čeština](SHOWCASE.cs.md) · [Română](SHOWCASE.ro.md) · [Русский](SHOWCASE.ru.md)
+
+NetMonitor laat zien welke programma's op je Windows-pc nu met wie verbonden zijn, en laat je ingrijpen: blokkeren, omleiden, afremmen, meten. Het is een echt bureaubladprogramma (C++ en Qt 6) voor Windows 10 en 11, versie 1.0. De interface is er in 13 talen.
+
+![Netwerkweergave: de pc in het midden, daaromheen de programma's en hun verbindingen](img/nl/netz.png)
+*De netwerkweergave. De bewegende stippen volgen het gemeten verkeer. Verbindingen en waarden in de afbeelding zijn voorbeelden.*
+
+## Voor wie is het geschikt?
+
+**Goed geschikt voor**
+
+- **Nieuwsgierige en voorzichtige mensen** die willen weten waar elk programma heen verbindt, en nieuwe programma's pas na navraag op internet willen laten.
+- **Gamers en veelbellers** bij wie een download de ping opjaagt.
+- **Iedereen met een wankele lijn** die wil weten of het aan de kabel, de router of de provider ligt.
+- **Technisch geïnteresseerden** die adapters, DNS, MTU en TCP-waarden op één plek willen instellen.
+
+**Minder geschikt voor**
+
+- **Bedrijven met veel pc's:** er is geen centraal beheer.
+- **Het regelen van het hele thuisnetwerk:** NetMonitor ziet en remt alleen de pc waarop het draait.
+- **Vervanging van een virusscanner:** het herkent geen schadelijke software.
+- **Pc's zonder beheerdersrechten:** het programma vraagt die bij het starten.
+
+## Wat het kan
+
+### Netwerk: zien wat er gebeurt
+
+- Alle verbindingen per programma, als bewegende grafiek en als tabel
+- Bij elke verbinding: tegenpartij, dienst, plaats bij benadering, aanbieder en hoeveelheid data
+- Filters voor internet, thuisnetwerk, inkomende en nu actieve verbindingen, plus een zoekveld
+- Eigen weergave voor losse pakketten
+- Met rechtsklik in lijst of grafiek: pauzeren (ook 5, 15 of 60 minuten), blokkeren, verbreken of omleiden
+
+De plaatsen komen uit een meegeleverde database. Daarvoor wordt niets op internet opgevraagd.
+
+### Firewall: nieuwe programma's vragen het eerst
+
+<img src="img/nl/nachfrage.png" width="430" alt="Vraag: curl.exe wil het internet op">
+
+- Onbekende programma's blijven geblokkeerd tot je antwoordt: *Toestaan*, *Alleen deze keer* of *Blokkeren*
+- Eigen regels voor programma's, adressen en poorten, desgewenst met einddatum
+- Poorten openen, desgewenst alleen voor het thuisnetwerk
+- Inkomende TCP-verbindingen blokkeren met één vinkje
+- *Alles blokkeren* haalt de pc meteen van het netwerk
+
+Bij de eerste start gelden programma's die in de eerste minuut online zijn als toegestaan. Windows-kerndiensten en verbindingen met het thuisnetwerk gaan zonder vraag naar buiten.
+
+### Lijn: bandbreedte verdelen
+
+![Bandbreedteregeling met download en upload](img/nl/bandbreite.png)
+*Bandbreedteregeling, hier met voorbeeldwaarden.*
+
+- Verdeelt de lijn eerlijk tussen programma's en houdt wachtrijen kort (volgens de methoden CAKE en FQ-CoDel)
+- Per programma: maximale snelheid, gegarandeerd minimum en prioriteit
+- Meet de capaciteit van de lijn met één knop
+- Verlaagt vanzelf de snelheid als de reactietijden onder belasting stijgen
+- Laat verkeer in het thuisnetwerk met rust
+
+### Lijn: bewaken en testen
+
+![Lijnbewaking met ping, jitter en pakketverlies](img/nl/leitung.png)
+*Doorlopende meting naar de router en het internet, hier met voorbeeldwaarden.*
+
+- Ping, jitter en pakketverlies elke seconde, apart voor router en internet
+- Bufferbloat-test met een cijfer van A+ tot F: hoe traag wordt de lijn bij volle belasting?
+- Geschiedenis tot 12 maanden, met de programma's die het meest verbruiken
+- Herkent spraak- en videogesprekken (RTP) en hun pakketverlies
+- Vindt de juiste pakketgrootte (MTU) en stelt TCP-waarden in. De oorspronkelijke TCP-waarden zijn terug te zetten.
+
+### Lijn: stabiliteitstest
+
+![Stabiliteitstest met de router en twee doelen op internet](img/nl/stabilitaet.png)
+*Reactietijden van router en internet vergeleken, hier met voorbeeldwaarden. Elke stip op de lijn is een echt verzoek.*
+
+- Meet meerdere doelen tegelijk, 1 tot 60 minuten of tot je stopt, elke 0,25 tot 5 seconden
+- Toont mediaan, P95, schommeling en time-outs, en herkent of een storing bij de router of daarachter zit
+- Belastingstest naar keuze: hoe sterk stijgen de reactietijden bij volle download en upload?
+- Kan ook de HTTPS-reactietijd van een eigen server meten. Een adres dat met status 204 antwoordt is genoeg.
+- Export als CSV en JSON, desgewenst geanonimiseerd
+
+### Diagnose: de fout vinden
+
+![Wifi-weergave met signaalsterkte en kanaalbelasting](img/nl/wlan.png)
+*Wifi-weergave, hier met voorbeeldwaarden.*
+
+| Hulpmiddel | Beantwoordt de vraag |
+|---|---|
+| Snelheidstest | Hoe snel is de lijn, en hoe was het eerder? |
+| DNS | Welke DNS-server antwoordt het snelst? |
+| DNS-test | Welke DNS-servers ziet het internet, en herkennen ze vervalste antwoorden? |
+| Route (traceroute, MTR) | Bij welk station gaan pakketten verloren? Export als CSV. |
+| Wifi | Hoe goed is de ontvangst, welk kanaal is vrij? |
+| Adapter controleren | Klopt er iets niet met verbinding, DNS, pakketgrootte of kabel? |
+| Uitval | Wanneer was de lijn weg, en lag het aan de router of de provider? |
+
+### Diagnose: DNS-test
+
+![DNS-test met waargenomen resolvers en DNSSEC-controle](img/nl/dnstest.png)
+*De DNS-test, hier met voorbeeldwaarden.*
+
+- Toont de ingestelde DNS-servers per adapter en de resolvers die een testserver op internet echt ziet
+- Vergelijkt ze desgewenst met de aanbieders die je verwacht. Zo valt op wanneer DNS buiten de VPN om loopt.
+- Controleert met geldige en opzettelijk foutieve antwoorden of DNSSEC werkt
+- De modus *Lokaal* leest alleen de instellingen en stuurt niets naar internet. Exports zijn te maskeren.
+
+### Omleiding: proxy's per programma of domein
+
+- Stuurt losse programma's of domeinen via SOCKS5- of HTTP-proxy's, bijvoorbeeld via een draaiende Tor-dienst
+- Werkt bij programma's die de Windows-proxy volgen, dus browsers en veel apps
+- **Geldt niet voor games en UDP-verkeer.** Die gaan nog steeds rechtstreeks het net op.
+- Zet bij het uitschakelen de vorige Windows-proxy terug
+
+### Adapters: instellingen met een weg terug
+
+- IP-adres, gateway, DNS, MTU, metriek, stuurprogramma-opties en protocollen op één plek
+- Toont vóór het toepassen wat er verandert
+- Vraagt daarna of de verbinding nog werkt. Zonder antwoord zet het na 30 seconden de oude waarden terug.
+
+### Verder nog
+
+<img src="img/nl/widget.png" width="264" alt="Bureaubladwidget met download en upload">
+
+Een kleine widget op het bureaublad toont download en upload. Daarnaast zijn er een pictogram naast de klok, automatisch starten en meldingen bij nieuwe programma's of uitval.
+
+### Talen
+
+- Duits, Engels, Spaans, Pools, Grieks, Frans, Italiaans, Portugees, Nederlands, Turks, Tsjechisch, Roemeens en Russisch
+- Te kiezen bij *Instellingen*, anders volgt NetMonitor Windows
+- Eigen taalpakketten: zet een bestand in de map `lang`, de uitleg staat daar in `README.txt`
+- Het installatieprogramma is Duits. Meldingen van Windows of stuurprogramma's worden niet vertaald.
+
+## Systeemeisen
+
+| | Minimum | Aanbevolen |
+|---|---|---|
+| **Besturingssysteem** | Windows 10 vanaf versie 1809, 64-bits | Windows 11 of een bijgewerkte Windows 10, 64-bits |
+| **Processor** | 2 kernen, x64 | 4 kernen of meer, vooral voor de bandbreedteregeling op snelle lijnen |
+| **Werkgeheugen** | 4 GB | 8 GB of meer |
+| **Vrije schijfruimte** | 300 MB | 500 MB |
+| **Beeldscherm** | 1280 × 720 (venster minstens ongeveer 1230 × 700) | 1920 × 1080 |
+| **Rechten** | Beheerder | Beheerder |
+| **Ook nodig** | [Npcap](https://npcap.com) | Npcap |
+
+**Waar de waarden vandaan komen:** Windows-versie, 64-bits, venstergrootte, beheerdersrechten en Npcap volgen uit het programma en uit Qt 6.10. Het geïnstalleerde programma neemt ongeveer 200 MB in. Processor en werkgeheugen zijn schattingen; op zwakke pc's is niet getest.
+
+**Ter vergelijking:** op een Ryzen 7 5800X3D met weinig verkeer gebruikte NetMonitor ongeveer 60 MB geheugen en minder dan 2 % van één processorthread. Met geopend venster was het ongeveer 230 MB.
+
+## Installatie
+
+1. Start `NetMonitor-Setup.exe`.
+2. Ontbreekt Npcap of is het verouderd, dan downloadt het installatieprogramma de huidige versie van npcap.com, controleert de handtekening en start de installatie van Npcap. Daar klik je zelf even doorheen; de gratis uitgave kan niet stil worden geïnstalleerd. Zonder Npcap ontbreken de opgevangen pakketten en dus de hoeveelheden data.
+3. Start NetMonitor en bevestig de vraag om beheerdersrechten.
+
+## Goed om te weten
+
+- **Blokkeren, omleiden en bandbreedteregeling werken alleen zolang NetMonitor draait.** De Windows-firewall blijft los daarvan actief.
+- **Dataverbruik:** snelheidstest, bufferbloat-test en kalibratie verbruiken afhankelijk van de snelheid tot 1 GB, de belastingstest in de stabiliteitstest op snelle lijnen meerdere GB. De tests worden verdeeld over servers van Hetzner, Cloudflare, FS IT-Systeme, Clouvider en CESNET.
+- **Lijnbewaking:** die stuurt elke seconde een klein testpakket naar je router en naar 1.1.1.1 (Cloudflare) en kan worden uitgezet.
+- **DNS-test:** bij de externe test ziet de dienst dnscheck.tools de adressen van je DNS-resolvers, en ipify.org ziet je openbare IP. Hij start alleen met een druk op de knop.
+- **Opgeslagen gegevens:** instellingen en geschiedenis staan op je pc in `%APPDATA%\NetMonitor`. Metingen van de stabiliteitstest worden na 30 dagen gewist, resultaten van de DNS-test worden helemaal niet opgeslagen. Proxywachtwoorden worden versleuteld opgeslagen.
+- **Virusscanner:** de bandbreedteregeling gebruikt het stuurprogramma WinDivert. Sommige beveiligingsprogramma's blokkeren het.
+
+## Gebruikte onderdelen
+
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 of GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) en AS-gegevens van [Route Views](https://www.routeviews.org) (CC BY 4.0).

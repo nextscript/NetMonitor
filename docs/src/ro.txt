@@ -1,0 +1,130 @@
+NetMonitor arată ce programe de pe PC-ul tău cu Windows comunică acum și cu cine, și te lasă să intervii: blochezi, redirecționezi, încetinești, măsori. Este un program nativ de desktop (C++ și Qt 6) pentru Windows 10 și 11, versiunea 1.0. Interfața este disponibilă în 13 limbi.
+Vederea rețelei: PC-ul în centru, în jur programele și destinațiile lor
+Vederea rețelei. Punctele în mișcare urmează traficul măsurat. Conexiunile și valorile din imagine sunt exemple.
+Pentru cine este?
+Potrivit pentru
+**Cei curioși și precauți**, care vor să știe unde se conectează fiecare program și ca cele noi să întrebe înainte de a ieși pe internet.
+**Jucători și cei care sună mult**, când o descărcare crește pingul.
+**Oricine are o linie instabilă** și vrea să afle dacă de vină e cablul, routerul sau furnizorul.
+**Cei pasionați de tehnică**, care vor să regleze adaptoare, DNS, MTU și valori TCP într-un singur loc.
+Mai puțin potrivit pentru
+**Firme cu multe PC-uri:** nu există administrare centrală.
+**Controlul întregii rețele de acasă:** NetMonitor vede și încetinește doar PC-ul pe care rulează.
+**Înlocuirea unui antivirus:** nu recunoaște programe dăunătoare.
+**PC-uri fără drepturi de administrator:** programul le cere la pornire.
+Ce poate face
+Rețea: vezi ce se întâmplă
+Toate conexiunile pe programe, ca grafic animat și ca tabel
+Pentru fiecare conexiune: destinație, serviciu, loc aproximativ, operator și volum de date
+Filtre pentru internet, rețeaua de acasă, conexiuni de intrare și active, plus o căutare
+Vedere separată pentru pachete individuale
+Cu clic dreapta în listă sau în grafic: pauză (și pentru 5, 15 sau 60 de minute), blocare, deconectare sau redirecționare
+Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet pentru asta.
+Firewall: programele noi întreabă întâi
+Întrebare: curl.exe vrea acces la internet
+Programele necunoscute rămân blocate până răspunzi: *Permite*, *Doar de data asta* sau *Blochează*
+Reguli proprii pentru programe, adrese și porturi, la dorință cu termen
+Deschiderea porturilor, la dorință doar pentru rețeaua de acasă
+Blocarea conexiunilor TCP de intrare cu o singură bifă
+*Blochează tot* deconectează imediat PC-ul de la rețea
+La prima pornire, programele care sunt online în primul minut sunt considerate permise. Serviciile de bază Windows și conexiunile către rețeaua de acasă ies fără întrebare.
+Linie: împărțirea lățimii de bandă
+Controlul lățimii de bandă cu descărcare și încărcare
+Controlul lățimii de bandă, aici cu valori de exemplu.
+Împarte linia corect între programe și ține cozile scurte (după metodele CAKE și FQ-CoDel)
+Pe program: viteză maximă, minim garantat și prioritate
+Măsoară capacitatea liniei cu un singur buton
+Scade singur viteza când timpii de răspuns cresc sub sarcină
+Nu atinge traficul din rețeaua de acasă
+Linie: monitorizare și teste
+Monitorizarea liniei cu ping, jitter și pierdere de pachete
+Măsurare continuă către router și internet, aici cu valori de exemplu.
+Ping, jitter și pierdere de pachete în fiecare secundă, separat pentru router și internet
+Test bufferbloat cu notă de la A+ la F: cât de greoaie devine linia la sarcină maximă?
+Istoric de până la 12 luni, cu programele care consumă cel mai mult
+Recunoaște apelurile vocale și video (RTP) și pierderea lor de pachete
+Găsește dimensiunea potrivită a pachetelor (MTU) și reglează valorile TCP. Valorile TCP inițiale pot fi restabilite.
+Linie: test de stabilitate
+Test de stabilitate cu routerul și două ținte pe internet
+Timpii de răspuns ai routerului și internetului comparați, aici cu valori de exemplu. Fiecare punct de pe linie este o cerere reală.
+Măsoară mai multe ținte simultan, timp de 1 până la 60 de minute sau până la oprire, la fiecare 0,25 până la 5 secunde
+Arată mediana, P95, variația și lipsa răspunsului și recunoaște dacă o întrerupere este la router sau dincolo de el
+Test de sarcină la alegere: cât cresc timpii de răspuns la descărcare și încărcare maximă?
+Poate măsura și timpul de răspuns HTTPS al unui server propriu. Ajunge o adresă care răspunde cu starea 204.
+Export în CSV și JSON, la dorință anonim
+Diagnostic: găsește defectul
+Vedere Wi-Fi cu puterea semnalului și încărcarea canalelor
+Vedere Wi-Fi, aici cu valori de exemplu.
+Instrument
+Răspunde la întrebarea
+Test de viteză
+Cât de rapidă este linia și cum era înainte?
+DNS
+Ce server DNS răspunde cel mai repede?
+Test DNS
+Ce servere DNS vede internetul și recunosc ele răspunsurile falsificate?
+Rută (traceroute, MTR)
+La ce stație se pierd pachete? Export în CSV.
+Wi-Fi
+Cât de bun este semnalul și ce canal este liber?
+Verifică adaptorul
+Este ceva în neregulă cu conexiunea, DNS, dimensiunea pachetelor sau cablul?
+Căderi
+Când a căzut linia și a fost routerul sau furnizorul?
+Diagnostic: test DNS
+Test DNS cu resolverele observate și verificarea DNSSEC
+Testul DNS, aici cu valori de exemplu.
+Arată serverele DNS setate pe fiecare adaptor și resolverele pe care un server de test de pe internet le vede cu adevărat
+La dorință le compară cu furnizorii pe care îi aștepți. Așa se observă când DNS ocolește VPN-ul.
+Verifică prin răspunsuri valide și intenționat greșite dacă DNSSEC funcționează
+Modul *Local* doar citește setările și nu trimite nimic pe internet. Exporturile pot fi mascate.
+Redirecționare: proxy pe program sau domeniu
+Trimite programe sau domenii prin proxy SOCKS5 sau HTTP, de exemplu printr-un serviciu Tor pornit
+Funcționează cu programele care respectă proxy-ul Windows, adică browsere și multe aplicații
+**Nu se aplică jocurilor și traficului UDP.** Acestea ies în continuare direct.
+La oprire restabilește proxy-ul Windows anterior
+Adaptoare: setări cu cale de întoarcere
+Adresă IP, gateway, DNS, MTU, metrică, opțiuni de driver și protocoale într-un singur loc
+Arată ce se va schimba înainte de aplicare
+Apoi întreabă dacă mai merge conexiunea. Fără răspuns, după 30 de secunde restabilește valorile vechi.
+În plus
+Widget de desktop cu descărcare și încărcare
+Un mic widget pe desktop arată descărcarea și încărcarea. Mai există o pictogramă lângă ceas, pornire automată și notificări pentru programe noi sau căderi.
+Limbi
+Germană, engleză, spaniolă, poloneză, greacă, franceză, italiană, portugheză, neerlandeză, turcă, cehă, română și rusă
+Se alege în *Setări*, altfel NetMonitor urmează Windows
+Pachete de limbă proprii: pune un fișier în dosarul `lang`, instrucțiunile sunt acolo în `README.txt`
+Programul de instalare este în germană. Mesajele venite de la Windows sau de la drivere nu sunt traduse.
+Cerințe de sistem
+Minim
+Recomandat
+Sistem de operare
+Windows 10 de la versiunea 1809, 64 de biți
+Windows 11 sau un Windows 10 actualizat, 64 de biți
+Procesor
+2 nuclee, x64
+4 nuclee sau mai multe, mai ales pentru controlul lățimii de bandă pe linii rapide
+Memorie
+8 GB sau mai mult
+Spațiu liber pe disc
+Ecran
+1280 × 720 (fereastră de cel puțin circa 1230 × 700)
+Drepturi
+Administrator
+Administrator
+Suplimentar
+**De unde vin valorile:** versiunea Windows, cei 64 de biți, dimensiunea ferestrei, drepturile de administrator și Npcap rezultă din program și din Qt 6.10. Programul instalat ocupă circa 200 MB. Procesorul și memoria sunt estimări; nu s-a testat pe PC-uri slabe.
+**Pentru orientare:** pe un Ryzen 7 5800X3D cu trafic redus, NetMonitor a folosit circa 60 MB de memorie și sub 2 % dintr-un fir de procesor. Cu fereastra deschisă au fost circa 230 MB.
+Instalare
+Pornește `NetMonitor-Setup.exe`.
+Dacă Npcap lipsește sau este vechi, programul de instalare descarcă versiunea curentă de pe npcap.com, îi verifică semnătura și pornește instalarea Npcap. Acolo dai tu câteva clicuri; ediția gratuită nu se poate instala silențios. Fără Npcap lipsesc pachetele capturate și deci volumele de date.
+Pornește NetMonitor și confirmă cererea de administrator.
+Bine de știut
+**Blocarea, redirecționarea și controlul lățimii de bandă acționează doar cât timp rulează NetMonitor.** Firewallul Windows rămâne activ independent.
+**Consum de date:** testul de viteză, testul bufferbloat și calibrarea consumă în funcție de viteză până la 1 GB, iar testul de sarcină din testul de stabilitate mai mulți GB pe linii rapide. Testele se împart pe servere Hetzner, Cloudflare, FS IT-Systeme, Clouvider și CESNET.
+**Monitorizarea liniei:** trimite în fiecare secundă un mic pachet de test către routerul tău și către 1.1.1.1 (Cloudflare) și poate fi oprită.
+**Test DNS:** la testul extern, serviciul dnscheck.tools vede adresele resolverelor tale DNS, iar ipify.org vede IP-ul tău public. Pornește doar la apăsarea butonului.
+**Date salvate:** setările și istoricul se află pe PC-ul tău în `%APPDATA%\NetMonitor`. Măsurătorile testului de stabilitate se șterg după 30 de zile, iar rezultatele testului DNS nu se salvează deloc. Parolele de proxy se salvează criptat.
+**Antivirus:** controlul lățimii de bandă folosește driverul WinDivert. Unele programe de protecție îl blochează.
+Componente folosite
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 sau GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) și date AS de la [Route Views](https://www.routeviews.org) (CC BY 4.0).

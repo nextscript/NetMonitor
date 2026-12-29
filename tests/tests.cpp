@@ -1,0 +1,437 @@
+#include "capture.h"
+#include "config.h"
+#include "firewall.h"
+#include "netcfg.h"
+#include "router.h"
+#include "lang.h"
+#include "line.h"
+#include "history.h"
+#include "stability.h"
+#include "diag.h"
+#include "dnstest.h"
+#include "shaper.h"
+#include "winsys.h"
+#include <QTemporaryDir>
+#include <QtTest>
+#define NOMINMAX
+#include <windows.h>
+
+static const Ip PC = Ip::parse("192.168.0.10"), WEB = Ip::parse("140.82.121.4");
+static QByteArray be(int v) { return QByteArray().append(char(v >> 8)).append(char(v)); }
+static QByteArray raw(const Ip &i) { return QByteArray(reinterpret_cast<const char *>(i.b.data()), i.v6 ? 16 : 4); }
+static Bytes view(const QByteArray &b) { return {reinterpret_cast<const quint8 *>(b.constData()), size_t(b.size())}; }
+static QByteArray frame(Ip s, Ip d, int sp, int dp, int proto = 6, int flags = ACK, const QByteArray &body = {})
+{
+    QByteArray e(12, 0); e += be(0x0800);
+    QByteArray h(20, 0); h[0] = 0x45; h[9] = char(proto); h.replace(12, 4, raw(s)); h.replace(16, 4, raw(d));
+    QByteArray l = be(sp) + be(dp) + QByteArray(proto == 6 ? 16 : 4, 0); if (proto == 6) { l[12] = 0x50; l[13] = char(flags); }
+    return e + h + l + body;
+}
+static QByteArray qname(const QByteArray &n) { QByteArray r; for (const auto &p : n.split('.')) r += char(p.size()) + p; return r + '\0'; }
+static QByteArray dns(const QByteArray &n, Ip a) { return QByteArray::fromHex("000181800001000100000000") + qname(n) + QByteArray::fromHex("00010001c00c000100010000003c0004") + raw(a); }
+static QByteArray hello(const QByteArray &n)
+{
+    const QByteArray ext = QByteArray::fromHex("00170000") + be(0) + be(int(n.size()) + 5) + be(int(n.size()) + 3) + '\0' + be(int(n.size())) + n;
+    const QByteArray body = QByteArray(34, 0) + QByteArray::fromHex("00000213010100") + be(int(ext.size())) + ext;
+    return QByteArray::fromHex("1603010000010000") + char(body.size()) + body;
+}
+static Packet pk(const QByteArray &f, int len, qint64 ts) { return *parsePacket(view(f), 1, quint32(len), ts); }
+
+/** Kleiner Gegenpart: antwortet mit fester Kennung und spiegelt danach alles. */
+struct Echo : QTcpServer {
+    QByteArray got;
+    Echo() { listen(QHostAddress::LocalHost); connect(this, &QTcpServer::newConnection, this, [this] { auto *s = nextPendingConnection(); connect(s, &QTcpSocket::readyRead, s, [this, s] { const auto d = s->readAll(); got += d; s->write(d); }); }); }
+};
+
+class Tests : public QObject {
+    Q_OBJECT
+    static QByteArray talk(QTcpSocket &s, const QByteArray &send, qsizetype atLeast)
+    {
+        s.write(send); QByteArray r; QElapsedTimer t; t.start();
+        while (r.size() < atLeast && t.elapsed() < 12000) { QCoreApplication::processEvents(QEventLoop::AllEvents, 20); r += s.readAll(); if (s.state() == QAbstractSocket::UnconnectedState && !s.bytesAvailable()) break; }
+        return r;
+    }
+private slots:
+    void ipText()
+    {
+        QCOMPARE(Ip::parse("2a00:1450:4001:80b::2003").str(), "2a00:1450:4001:80b::2003");
+        QCOMPARE(Ip::parse("::ffff:1.2.3.4").str(), "1.2.3.4");
+        for (auto [a, s] : {std::pair{"8.8.8.8", Scope::Internet}, {"172.32.0.1", Scope::Internet}, {"172.20.0.1", Scope::Lan}, {"239.1.1.1", Scope::Multicast}, {"fe80::1", Scope::Lan}, {"::1", Scope::Lan}, {"ff02::fb", Scope::Multicast}, {"2a00::1", Scope::Internet}})
+            QVERIFY2(scopeOf(Ip::parse(a)) == s, a);
+    }
+    void languages()
+    {
+        // Mitgelieferte Pakete: alle gleich vollständig, kein Text wegen falscher Platzhalter verworfen
+        const QString own = lang::folder(); lang::Texts en; QVERIFY(lang::read(own + "/en.json", nullptr, nullptr, &en)); QVERIFY(en.size() > 600);
+        for (const char *id : {"es", "pl", "el", "fr", "it", "pt", "nl", "tr", "cs", "ro", "ru"}) { lang::Texts t; QString n, l; QVERIFY2(lang::read(own + "/" + id + ".json", &n, &l, &t), id); QCOMPARE(t.size(), en.size()); QVERIFY2(n != id && QLocale(l).language() != QLocale::C, id); for (auto i = en.begin(); i != en.end(); ++i) QVERIFY2(t.contains(i.key()), qPrintable(i.key())); }
+        QCOMPARE(lang::packs(own).front().id, QString("de")); QVERIFY(lang::packs(own).size() >= 13);
+        QVERIFY(lang::fits("%1 von %L2", "%2 / %1")); QVERIFY(!lang::fits("%1 von %2", "%1")); QVERIFY(!lang::fits("Netz", " "));
+        // Eigene Pakete: BOM, unvollständig, kaputt
+        QTemporaryDir d; const auto put = [&](const char *n, const QByteArray &b) { QFile f(d.filePath(n)); QVERIFY(f.open(QIODevice::WriteOnly)); f.write(b); };
+        QCOMPARE(lang::choose("", d.path(), {"fr-FR"}), QString("de")); // ohne Pakete bleibt es deutsch
+        put("en.json", R"({"name":"English","texts":{"Netz":"Network","Leitung":"Line"}})"); put("sv.json", "\xEF\xBB\xBF" R"({"name":"Svenska","locale":"sv","texts":{"Netz":"Nät","%1 von %2":"%1"}})"); put("kaputt.json", "{\"texts\": {"); put("leer.json", "{}"); put("de.json", R"({"texts":{"Netz":"x"}})");
+        const auto l = lang::packs(d.path()); QCOMPARE(int(l.size()), 3); QCOMPARE(l[2].name, QString("Svenska"));
+        QCOMPARE(lang::choose("SV", d.path(), {"de-DE"}), QString("sv")); QCOMPARE(lang::choose("", d.path(), {"sv-FI", "de"}), QString("sv")); QCOMPARE(lang::choose("weg", d.path(), {"de-AT"}), QString("de")); QCOMPARE(lang::choose("", d.path(), {"ja-JP"}), QString("en"));
+        lang::install("sv", d.path()); const auto tr = [](const char *s) { return QCoreApplication::translate("Tests", s); }; const QString a = tr("Netz"), b = tr("Leitung"), c = tr("%1 von %2"); const QLocale loc;
+        for (auto *t : qApp->findChildren<QTranslator *>()) { qApp->removeTranslator(t); delete t; } QLocale::setDefault(QLocale::system());
+        QCOMPARE(a, QString::fromUtf8("Nät")); QCOMPARE(b, QString("Line")); QCOMPARE(c, QString("%1 von %2")); QCOMPARE(loc.language(), QLocale::Swedish);
+    }
+    void names()
+    {
+        const auto d = parseDns(view(dns("GitHub.com", WEB))); QVERIFY(d); QCOMPARE(d->name, "github.com"); QVERIFY(d->response); QVERIFY(d->ips.at(0) == WEB);
+        QCOMPARE(parseSni(view(hello("github.com"))), "github.com"); QCOMPARE(parseSni(view(hello("<b>x</b>"))), "");
+    }
+    void truncatedAndRandom()
+    {
+        QList<QByteArray> all{frame(PC, WEB, 1, 443, 6, ACK, hello("github.com")), frame(WEB, PC, 53, 9, 17, 0, dns("a.de", WEB))};
+        for (const auto &f : all) for (int i = 0; i < f.size(); ++i) { std::vector<quint8> v(f.begin(), f.begin() + i); parsePacket(v, 1, 0, 0); }
+        QRandomGenerator g(42);
+        for (int n = 0; n < 60000; ++n) { QByteArray f = all[n % 2]; for (int k = 0; k < 4; ++k) f[g.bounded(f.size())] = char(g.bounded(256)); std::vector<quint8> v(f.begin(), f.end()); parsePacket(v, 1, 0, 0); }
+    }
+    void flowsAndProcesses()
+    {
+        FlowTable t; t.local = {PC}; t.procInfo = [](quint32 p) { return ProcInfo{p, p == 77 ? "chrome.exe" : "svchost.exe", "C:\\x.exe", p == 900 ? "TermService" : ""}; };
+        const Ip evil = Ip::parse("9.9.9.9");
+        t.add(pk(frame(Ip::parse("192.168.0.1"), PC, 53, 6000, 17, 0, dns("github.com", WEB)), 90, 1));
+        t.add(pk(frame(PC, WEB, 5000, 443, 6, SYN), 60, 1000)); t.add(pk(frame(WEB, PC, 443, 5000, 6, SYN | ACK), 1500, 1010)); t.add(pk(frame(evil, PC, 777, 3389, 6, SYN), 60, 1020));
+        t.applyConnections({{6, {}, 3389, {}, 0, 900, true}, {6, PC, 5000, WEB, 443, 77, false}, {6, PC, 3389, evil, 777, 900, false}}, 1030); t.tick(1100);
+        const auto a = t.flows()[{6, PC, 5000, WEB, 443}], b = t.flows()[{6, PC, 3389, evil, 777}];
+        QCOMPARE(a->label(), "chrome"); QCOMPARE(a->host, "github.com"); QCOMPARE(a->up, 60u); QCOMPARE(a->down, 1500u); QVERIFY(a->origin == Origin::Out);
+        QCOMPARE(b->label(), "svchost · TermService"); QVERIFY(b->external());
+        t.setOwner(5001, {5, "firefox.exe", "C:\\f.exe", ""}, "example.org", "Tor");
+        t.applyConnections({{6, PC, 5001, WEB, 9050, 1, false}, {6, PC, 5000, WEB, 443, 77, false}}, 1200);
+        QCOMPARE(t.flows()[(FlowKey{6, PC, 5001, WEB, 9050})]->label(), "firefox"); QCOMPARE(t.flows()[(FlowKey{6, PC, 5001, WEB, 9050})]->via, "Tor");
+        t.applyConnections({{6, PC, 5000, WEB, 443, 77, false}}, 500000); t.tick(500000);
+        QCOMPARE(t.flows().size(), 1); // Ruhende bleibt, beendete verschwinden
+    }
+    void geo()
+    {
+        Geo g; QVERIFY(g.open(QFINDTESTDATA("../data")));
+        const auto a = g.find(WEB), b = g.find(Ip::parse("2a00:1450:4001:80b::200e"));
+        QCOMPARE(a.city, "Frankfurt am Main"); QCOMPARE(a.code, "DE"); QCOMPARE(a.org, "GitHub, Inc."); QCOMPARE(b.org, "Google LLC"); QCOMPARE(b.city, "Frankfurt am Main"); QVERIFY(g.find(PC).code.isEmpty());
+    }
+    void config()
+    {
+        QTemporaryDir d; const QString f = d.path() + "/a/config.json"; Config c;
+        c.rules.push_back({"C:\\A.exe", "1.2.3.4", "a.de", 443, 1, true, true, 5}); c.proxies.push_back({"P", "http", "h", "u", "geheim", 8080}); c.routes.push_back({"chrome.exe", "example.org", "P"}); c.closeToTray = false; c.allowedOut = {"c:\\a.exe"}; c.allowedIn = {"system"}; c.learned = true; c.widget = false; c.shape.on = true; c.shape.mode = shape::FqCodel; c.shape.down = 5e6; c.shape.jitter = false; c.bands["c:\\a.exe"].limit[1] = 1000; c.bands["c:\\a.exe"].prio = 2; c.widgetPlaced = true; c.widgetX = -1500; c.widgetY = 40;
+        QVERIFY(c.save(f)); QFile r(f); QVERIFY(r.open(QIODevice::ReadOnly)); QVERIFY(!r.readAll().contains("geheim"));
+        Config n; n.load(f); QCOMPARE(n.proxies.at(0).pass, "geheim"); QVERIFY(n.rules.at(0).same(c.rules.at(0))); QCOMPARE(n.rules.at(0).until, 5); QVERIFY(!n.closeToTray); QVERIFY(n.shape.on && n.shape.mode == shape::FqCodel && n.shape.down == 5e6 && !n.shape.jitter && n.shape.dynamic); QVERIFY(n.bands == c.bands); QVERIFY(!n.widget && n.widgetPlaced && n.widgetX == -1500 && n.widgetY == 40); QVERIFY(n.ask && n.learned && n.allowedOut == c.allowedOut && n.allowedIn == c.allowedIn);
+        QCOMPARE(n.routeFor("Chrome.exe", "www.example.org"), "P"); QCOMPARE(n.routeFor("chrome.exe", "badexample.org"), "direct"); QCOMPARE(n.routeFor("x.exe", "example.org"), "direct");
+        QVERIFY(n.rules.at(0).matches("c:/a.exe", "1.2.3.4", "", 443, true)); QVERIFY(!n.rules.at(0).matches("c:/a.exe", "1.2.3.4", "", 443, false)); QVERIFY(!n.rules.at(0).matches("c:/b.exe", "1.2.3.4", "", 443, true));
+    }
+    void portRules()
+    {
+        int a = 0, b = 0; QVERIFY(FwRule::parsePorts("27015", a, b)); QCOMPARE(a, 27015); QCOMPARE(b, 27015); QVERIFY(FwRule::parsePorts(" 27000 - 27050 ", a, b)); QCOMPARE(b, 27050);
+        for (const char *bad : {"", "0", "70000", "5-3", "1-2-3", "abc", "80-"}) QVERIFY2(!FwRule::parsePorts(bad, a, b), bad);
+        FwRule r; r.lport = 100; r.lportTo = 110; r.proto = 6; r.dir = 2; QVERIFY(r.usable()); QVERIFY(r.matches("", "1.2.3.4", "", 5, false, 105, 6)); QVERIFY(!r.matches("", "1.2.3.4", "", 5, false, 111, 6)); QVERIFY(!r.matches("", "1.2.3.4", "", 5, false, 105, 17)); QVERIFY(!r.matches("", "1.2.3.4", "", 105, true));
+        r.allow = true; r.lanOnly = true; r.until = 9; QVERIFY(!r.matches("", "1.2.3.4", "", 5, false, 105, 6)); // Freigabe sperrt nie
+        QTemporaryDir d; Config c; c.rules = {r}; QVERIFY(c.save(d.path() + "/c.json")); Config n; n.load(d.path() + "/c.json"); QVERIFY(n.rules.at(0).same(r)); QCOMPARE(n.rules.at(0).until, 9); FwRule empty; empty.allow = true; QVERIFY(!empty.usable());
+    }
+    void permissions()
+    {
+        Config c; const QString p = "C:\\X\\App.exe"; QCOMPARE(c.permission(p, false), Config::Ask);
+        c.setPermission(p, false, Config::Allowed); QCOMPARE(c.permission("c:/x/app.exe", false), Config::Allowed); QCOMPARE(c.permission(p, true), Config::Ask);
+        c.setPermission(p, false, Config::Blocked); QCOMPARE(c.permission(p, false), Config::Blocked); QVERIFY(c.allowedOut.isEmpty()); QCOMPARE(c.permission(p, true), Config::Ask);
+        c.setPermission(p, false, Config::Ask); QVERIFY(c.rules.empty());
+        FwRule both; both.path = p; FwRule one; one.path = p; one.ip = "1.2.3.4"; c.rules = {both, one}; QCOMPARE(c.permission(p, true), Config::Blocked);
+        c.setPermission(p, false, Config::Allowed); QCOMPARE(c.permission(p, false), Config::Allowed); QCOMPARE(c.permission(p, true), Config::Blocked); QCOMPARE(c.rules.size(), 2u); // Adressregel bleibt
+        c.setPermission("system", true, Config::Allowed); QCOMPARE(c.permission("System", true), Config::Allowed);
+    }
+    void adapterDiff()
+    {
+        QCOMPARE(netcfg::prefixOf("255.255.255.0"), 24); QCOMPARE(netcfg::prefixOf("20"), 20); QCOMPARE(netcfg::prefixOf("255.0.255.0"), -1); QCOMPARE(netcfg::prefixOf("33"), -1); QCOMPARE(netcfg::maskOf(20), "255.255.240.0");
+        const QJsonObject a = QJsonDocument::fromJson(R"({"index":7,"name":"LAN","admin":true,"v4":{"dhcp":true,"addresses":["192.168.0.5/24"],"gateway":"192.168.0.1","dnsAuto":true,"dns":[],"mtu":9000,"autoMetric":true,"metric":25},"v6":{"addresses":["fd00::1/64"],"gateway":"","dnsAuto":true,"dns":[],"mtu":1500,"autoMetric":true,"metric":25},
+            "adv":[{"key":"*JumboPacket","name":"Jumbo Packet","value":"9014","numeric":true,"min":1514,"max":9014,"step":1,"base":10,"choices":[]},{"key":"*LSO","name":"LSO","value":"0","choices":[{"v":"0","t":"Aus"},{"v":"1","t":"An"}]}],"bind":[{"id":"ms_tcpip6","name":"IPv6","on":false}]})").object();
+        QCOMPARE(netcfg::validate(a), ""); QVERIFY(netcfg::diff(a, a).isEmpty());
+        QJsonObject b = a, v4 = a["v4"].toObject(), v6 = a["v6"].toObject(); v4["dhcp"] = false; v4["addresses"] = QJsonArray{"192.168.0.50/20", "10.0.0.5/8"}; v4["dnsAuto"] = false; v4["dns"] = QJsonArray{"1.1.1.1", "9.9.9.9"}; v4["mtu"] = 1500; v4["autoMetric"] = false; v4["metric"] = 5; b["v4"] = v4; v6["addresses"] = QJsonArray{"fd00::2/64"}; b["v6"] = v6;
+        auto adv = a["adv"].toArray(); auto j = adv[0].toObject(); j["value"] = "1514"; adv[0] = j; b["adv"] = adv; auto bind = a["bind"].toArray(); auto p = bind[0].toObject(); p["on"] = true; bind[0] = p; b["bind"] = bind; b["name"] = "Büro & Co"; QCOMPARE(netcfg::validate(b), "");
+        const auto dry = [&](const QJsonArray &c) { QFile f(QFINDTESTDATA("../res/net_apply.ps1")); if (!f.open(QIODevice::ReadOnly)) return QStringList{"?"}; QTemporaryDir d; QFile in(d.filePath("d.json")); if (!in.open(QIODevice::WriteOnly)) return QStringList{"?"}; in.write(QJsonDocument(QJsonObject{{"index", 7}, {"name", "LAN"}, {"dry", true}, {"changes", c}}).toJson()); in.close();
+            QProcess ps; ps.start("powershell", {"-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '" + f.fileName() + "' (Get-Content -Raw -Encoding UTF8 '" + in.fileName() + "' | ConvertFrom-Json)"}); ps.waitForFinished(20000); const auto o = QJsonDocument::fromJson(ps.readAllStandardOutput()).object(); QStringList l; for (const auto &x : o["errors"].toArray()) l << "FEHLER " + x.toString(); for (const auto &x : o["log"].toArray()) l << x.toString(); return l; };
+        const QStringList f = dry(netcfg::diff(a, b)), r = dry(netcfg::diff(b, a));
+        QCOMPARE(f, (QStringList{"Enable-NetAdapterBinding ms_tcpip6", "Set-NetAdapterAdvancedProperty *JumboPacket=1514", "Restart-NetAdapter 'LAN'", "netsh interface ipv4 set address name=7 source=static address=192.168.0.50 mask=255.255.240.0 gateway=192.168.0.1", "netsh interface ipv4 add address name=7 address=10.0.0.5 mask=255.0.0.0", "netsh interface ipv4 set dnsservers name=7 source=static address=1.1.1.1 validate=no", "netsh interface ipv4 add dnsservers name=7 address=9.9.9.9 index=2 validate=no", "netsh interface ipv4 set subinterface interface=7 mtu=1500 store=persistent", "netsh interface ipv4 set interface interface=7 metric=5", "netsh interface ipv6 delete address interface=7 address=fd00::1", "netsh interface ipv6 add address interface=7 address=fd00::2/64", "Rename-NetAdapter 'LAN' -> 'Büro & Co'"}));
+        QVERIFY(r.contains("netsh interface ipv4 set address name=7 source=dhcp")); QVERIFY(r.contains("netsh interface ipv4 set dnsservers name=7 source=dhcp validate=no")); QVERIFY(r.contains("netsh interface ipv4 set subinterface interface=7 mtu=9000 store=persistent")); QVERIFY(r.contains("Disable-NetAdapterBinding ms_tcpip6")); QCOMPARE(r.filter("FEHLER"), QStringList());
+        const auto bad = [&](const char *k, const QJsonValue &v) { QJsonObject x = b, y = b["v4"].toObject(); y[k] = v; x["v4"] = y; return !netcfg::validate(x).isEmpty(); };
+        QVERIFY(bad("addresses", QJsonArray{"192.168.0.300/24"})); QVERIFY(bad("addresses", QJsonArray{"192.168.0.3/-1"})); QVERIFY(bad("addresses", QJsonArray{"fd00::1/64"})); QVERIFY(bad("gateway", "x & calc")); QVERIFY(bad("dns", QJsonArray())); QVERIFY(bad("mtu", 100)); QVERIFY(bad("metric", 0));
+    }
+    void adaptersReal() // liest nur
+    {
+        QObject o; QEventLoop l; QJsonArray all; QString err; netcfg::run(&o, "net_read.ps1", {}, [&](const QJsonDocument &d, const QString &e) { all = d.array(); err = e; l.quit(); }); l.exec();
+        QCOMPARE(err, ""); QVERIFY(!all.isEmpty());
+        for (const auto &x : all) { const auto a = x.toObject(); QVERIFY(netcfg::diff(a, a).isEmpty()); const QString v = netcfg::validate(a); qInfo().noquote() << "Adapter" << a["name"].toString() << a["adv"].toArray().size() << "Werte" << (v.isEmpty() ? "gueltig" : v); }
+    }
+    void rtpDetection()
+    {
+        const auto udp = [](QByteArray body, quint16 port) { QByteArray d = QByteArray::fromHex("4500000000000000401100000a0000010a000002"); d += char(port >> 8); d += char(port & 255); d += QByteArray::fromHex("c00000000000"); d += body; const auto p = parsePacket(Bytes(reinterpret_cast<const quint8 *>(d.constData()), size_t(d.size())), 12, quint32(d.size()), 1000); return p; };
+        const auto rtp = [](quint16 seq, quint32 ssrc) { QByteArray b = QByteArray::fromHex("906f"); b += char(seq >> 8); b += char(seq & 255); b += QByteArray(4, 1); for (int s : {24, 16, 8, 0}) b += char(ssrc >> s & 255); return b + QByteArray(80, 'x'); };
+        FlowTable t; t.local.insert(Ip::parse("10.0.0.2")); FlowPtr f; const auto feed = [&](const QByteArray &b, quint16 port) { const auto p = udp(b, port); QVERIFY(p); t.add(*p); };
+        for (int i = 0; i < 40; ++i) if (i % 10 != 5) { feed(rtp(quint16(65520 + i), 7), 5000); feed(rtp(quint16(100 + i), 9), 5000); } // zwei Ströme, Überlauf, 10 % Verlust
+        QRandomGenerator g(1); for (int i = 0; i < 400; ++i) { QByteArray b(60, 0); for (char &c : b) c = char(g.bounded(256)); b[0] = char(0x80 | (b[0] & 63)); feed(b, 6000); }
+        for (int i = 0; i < 40; ++i) feed(rtp(quint16(i), 7), 443); // QUIC-Port
+        int seen = 0; for (const auto &x : t.flows()) { if (x->key.rport == 5000) { ++seen; QVERIFY(x->realtime()); QVERIFY(std::abs(x->rtp[0].loss() - 10) < 1.5); QCOMPARE(x->service(), "Echtzeit (Sprache)"); } else { ++seen; QVERIFY(!x->realtime()); } } QCOMPARE(seen, 3);
+    }
+    void diagLogic()
+    {
+        using namespace diag; OutageDetector o; QCOMPARE(o.add(false, 0, false), OutageDetector::None); QCOMPARE(o.add(false, 1, false), OutageDetector::None); QCOMPARE(o.add(false, 2, false), OutageDetector::None); QVERIFY(!o.down()); // nie geantwortet
+        o.add(true, 3, true); o.add(false, 4, true); o.add(false, 5, false); QCOMPARE(o.add(false, 6, true), OutageDetector::None); o.add(false, 10, false); o.add(false, 11, false); QCOMPARE(o.add(false, 12, false), OutageDetector::Began); QCOMPARE(o.current.start, 10); QVERIFY(!o.current.router); QCOMPARE(o.add(false, 13, false), OutageDetector::None); QCOMPARE(o.add(false, 20, true), OutageDetector::Ended); QCOMPARE(o.current.end, 20);
+        for (int i = 0; i < 2; ++i) { o.add(true, 30 + i, false); o.add(false, 30 + i, false); } QCOMPARE(o.add(false, 33, false), OutageDetector::Began); QVERIFY(o.current.router);
+        Trace t; t.add({{"10.0.0.1", 1, false}, {}, {"9.9.9.9", 10, true}, {"9.9.9.9", 10, true}}); QVERIFY(t.reached); QCOMPARE(t.hops.size(), size_t(3)); t.add({{"10.0.0.1", 3, false}, {}, {"9.9.9.9", 14, true}}); QCOMPARE(t.hops[1].loss(), 100.); QCOMPARE(t.hops[2].average(), 12.); QCOMPARE(t.hops[2].worst, 14.); QCOMPARE(t.lossFrom(), -1); t.add({{"10.0.0.1", 1, false}, {}, {}}); QCOMPARE(t.hops.size(), size_t(3)); QCOMPARE(t.lossFrom(), 1);
+        const QByteArray q = dnsQuery(0x1234, "a.de"); QCOMPARE(q.toHex(), "12340100000100000000000001610264650000010001"); QByteArray a = q; a[2] = char(0x81); a[3] = char(0x80); a[7] = 1; QVERIFY(dnsAnswer(a, 0x1234)); QVERIFY(!dnsAnswer(a, 1)); a[3] = char(0x83); QVERIFY(!dnsAnswer(a, 0x1234)); QVERIFY(!dnsAnswer("x", 1));
+        int b = 0; QCOMPARE(channelOf(2437000, &b), 6); QCOMPARE(b, 2); QCOMPARE(channelOf(5180000, &b), 36); QCOMPARE(b, 5); QCOMPARE(channelOf(5955000, &b), 1); QCOMPARE(b, 6); QCOMPARE(channelOf(2484000, &b), 14);
+        const std::vector<Bss> l{{"x", "", -40, 90, 6, 2, false}, {"ich", "", -30, 99, 1, 2, true}}; QCOMPARE(congestion(l, 6, 2), 1.); QVERIFY(congestion(l, 1, 2) < 1e-9); QVERIFY(congestion(l, 8, 2) > .5); QCOMPARE(congestion(l, 6, 5), 0.);
+        const auto j = QJsonDocument::fromJson(R"({"admin":true,"status":"Up","desc":"X","speed":100000000,"virtual":false,"v4":{"addresses":["192.168.0.2/24"],"dns":["192.168.0.1"],"mtu":9000},"adv":[],"bind":[{"id":"cfosspeed","on":true}]})").object(); Probe p; p.router = 1; p.internet = 12; p.dns = 5; p.mtu = 1500; const auto f = check(j, p); QCOMPARE(std::count_if(f.begin(), f.end(), [](auto &x) { return x.level == 1; }), 4); QCOMPARE(std::count_if(f.begin(), f.end(), [](auto &x) { return x.level == 2; }), 0); p.router = p.internet = -1; QVERIFY(check(j, p)[1].level == 2);
+    }
+    void speedReal() // nur auf Wunsch, überträgt echte Daten
+    {
+        if (!qEnvironmentVariableIsSet("NM_SPEED")) QSKIP("NM_SPEED nicht gesetzt"); BloatTest t; t.secIdle = 1; t.secLoad = 3; QSignalSpy done(&t, &BloatTest::finished); t.start(); QVERIFY(done.wait(20000)); const auto &r = t.result(); qInfo() << "Leitung: Speedtest Mbit/s" << r.downRate * 8e-6 << r.upRate * 8e-6 << "Ping" << r.idle << r.down << r.up << "MB" << double(r.bytes) / 1e6 << done[0][0].toString(); QCOMPARE(done[0][0].toString(), "");
+    }
+    void diagReal()
+    {
+        diag::Trace t; for (int i = 0; i < 2; ++i) t.add(diag::probe("1.1.1.1", 30)); QStringList l; for (const auto &h : t.hops) l << (h.ip.isEmpty() ? "*" : QString::number(h.average(), 'f', 1)); qInfo().noquote() << "Leitung: Stationen" << l.join(' ') << "erreicht" << t.reached;
+        l.clear(); for (const auto &s : diag::dnsServers()) l << s.name + " " + QString::number(diag::askDns(s.ip, "example.com", 1000), 'f', 1); qInfo().noquote() << "Leitung: DNS" << l.join(", "); qInfo() << "Leitung: DNS abgefangen" << diag::dnsIntercepted(); const auto w = diag::wlan(); qInfo() << "Leitung: WLAN vorhanden" << w.present; const auto c = diag::counters(line::route().index); qInfo() << "Leitung: Fehlerzaehler" << c.inErrors << c.outErrors << c.inDiscards << c.outDiscards; QVERIFY(c.inPackets > 0);
+    }
+    void shaperQueues()
+    {
+        using namespace shape; const double R = 1.25e6; const auto mk = [](int app, uint64_t flow, uint32_t n = 1500, bool rt = false) { Pkt p; p.app = app; p.flow = flow; p.size = n; p.realtime = rt; return p; };
+        struct Src { int app; uint64_t flow; double rate; bool rt = false; double due = 0; }; // dt 1 ms, Quellen senden mit fester Rate
+        const auto run = [&](Queue &q, std::vector<Src> s, double secs, double from, QHash<int, double> *got, double *worst = nullptr, int watch = 99) { Pkt p; double w; for (double t = 0; t < secs; t += .001) { for (auto &x : s) { x.due += x.rate * .001; while (x.due >= 1500) { x.due -= 1500; q.push(mk(x.app, x.flow, 1500, x.rt), t); } } while (q.pop(t, p, w)) if (t >= from) { (*got)[p.app] += p.size / (secs - from); if (worst && p.app == watch) *worst = std::max(*worst, t - p.at); } } };
+        const auto near_ = [](double a, double b, double tol) { if (std::abs(a - b) <= b * tol) return true; qInfo() << "ist" << a << "soll" << b; return false; };
+        { Queue q; q.rate = R; QHash<int, double> g; run(q, {{1, 1, 3 * R}}, 6, 1, &g); QVERIFY(near_(g[1], R, .02)); QVERIFY(q.drops() > 0); }
+        std::vector<Src> many{{2, 99, R}}; for (int i = 0; i < 10; ++i) many.push_back({1, uint64_t(i), R / 5});
+        { Queue q; q.rate = R; QHash<int, double> g; run(q, many, 6, 1, &g); QVERIFY(near_(g[1], R / 2, .06)); QVERIFY(near_(g[2], R / 2, .06)); } // CAKE: je Programm gerecht
+        { Queue q; q.rate = R; q.mode = FqCodel; QHash<int, double> g; run(q, many, 6, 1, &g); QVERIFY(near_(g[2], R / 11, .15)); } // FQ-CoDel: je Verbindung gerecht
+        { Queue q; q.rate = R; Band b; b.limit[0] = R / 10; q.setBand(1, b); QHash<int, double> g; run(q, {{1, 1, R}, {2, 2, 2 * R}}, 6, 1, &g); QVERIFY(near_(g[1], R / 10, .03)); QVERIFY(near_(g[2], R * .9, .03)); }
+        { Queue q; Band b; b.limit[0] = R / 10; q.setBand(1, b); QHash<int, double> g; run(q, {{1, 1, R}, {2, 2, 2 * R}}, 6, 1, &g); QVERIFY(near_(g[1], R / 10, .03)); QVERIFY(near_(g[2], 2 * R, .03)); } // nur Limit, keine Gesamtgrenze
+        { Queue q; q.rate = R; Band b; b.least[0] = R * .7; q.setBand(1, b); QHash<int, double> g; run(q, {{1, 1, 2 * R}, {2, 2, 2 * R}, {3, 3, 2 * R}}, 6, 1, &g); QVERIFY(g[1] > R * .68); QVERIFY(g[2] > R * .05); }
+        { Queue q; q.rate = R; Band hi, lo; hi.prio = 2; lo.prio = 0; q.setBand(1, hi); q.setBand(2, lo); QHash<int, double> g; run(q, {{1, 1, 2 * R}, {2, 2, 2 * R}}, 6, 1, &g); QVERIFY(near_(g[1] / g[2], 16, .15)); }
+        for (Mode m : {Cake, FqCodel}) { Queue q; q.rate = R; q.mode = m; QHash<int, double> g; double worst = 0; run(q, {{1, 1, 3 * R}, {7, 7, 12500, true}}, 8, 1, &g, &worst, 7); QVERIFY(near_(g[7], 12500, .05)); QVERIFY2(worst < .006, qPrintable(QString::number(worst))); } // Anruf neben Vollast
+        { Queue q; q.rate = R; QHash<int, double> g; double win = 30, inq = 0, sum = 0; int n = 0; uint64_t last = 0; Pkt p; double w; std::deque<double> back; for (double t = 0; t < 20; t += .001) { while (!back.empty() && back.front() <= t) { back.pop_front(); --inq; win += 1 / win; } if (q.drops() != last) { inq -= double(q.drops() - last); last = q.drops(); win = std::max(2., win * .7); } while (inq < win) { q.push(mk(1, 1), t); ++inq; } while (q.pop(t, p, w)) { back.push_back(t + .02); if (t > 8) { sum += t - p.at; ++n; } } } QVERIFY2(sum / n < .015, qPrintable(QString::number(sum / n))); QVERIFY(n * 1500 / 12. > R * .9); } // TCP-artiger Sender: kurze Schlange, volle Rate
+        { Queue q; q.rate = 1; q.maxBytes = 15000; for (int i = 0; i < 100; ++i) q.push(mk(1, 1), 0); QVERIFY(q.bytes() <= 15000); Pkt p; int n = 0; while (q.popAny(p)) ++n; QCOMPARE(n, 10); QCOMPARE(q.bytes(), size_t(0)); }
+        RateControl r; r.base = 100; double t = 0; for (int i = 0; i < 20; ++i) r.ping(12, t += .2, .9); QVERIFY(r.rate() >= 100); for (int i = 0; i < 20; ++i) r.ping(60, t += .2, .9); const double low = r.rate(); QVERIFY(low < 60 && low >= 25); for (int i = 0; i < 400; ++i) r.ping(12, t += .2, .9); QVERIFY(r.rate() > 100 && r.rate() <= 108.1);
+        RateControl j; j.base = 100; t = 0; for (int i = 0; i < 100; ++i) j.ping(i % 2 ? 12 : 30, t += .2, .9); RateControl k; k.base = 100; k.dynamic = false; for (int i = 0; i < 50; ++i) k.ping(200, t += .2, 1); QCOMPARE(k.rate(), 100.); RateControl idle; idle.base = 100; for (int i = 0; i < 50; ++i) idle.ping(i < 5 ? 10 : 90, t += .2, .1); QCOMPARE(idle.rate(), 100.); // ohne eigene Last nicht drosseln
+    }
+    void shaperDynamic() // Regelung an einer nachgebildeten Leitung: Ping alle 200 ms, eigene Warteschlange, fremde Störungen
+    {
+        struct Line { shape::RateControl r; double t = 0, queue = 0, low = 9, sum = 0, late = 0; int n = 0; Line() { r.base = 1; }
+            void run(double secs, double demand, double capacity, const std::function<double(double)> &extra = {}) { low = 9; sum = late = 0; n = 0; const double from = t; while (t - from < secs - 1e-9) { t += .2; const double sent = std::min(demand, r.rate()); queue = std::clamp(queue + (sent - capacity) * .2, 0., capacity * .3); const double own = queue / capacity * 1000; r.ping(12 + own + (extra ? extra(t - from) : 0), t, sent / r.rate()); low = std::min(low, r.factor()); sum += r.factor(); late += own; ++n; } } };
+        const auto show = [](const char *n, const Line &l) { qInfo() << "Regelung:" << n << "jetzt" << l.r.factor() << "tiefster" << l.low << "Mittel" << l.sum / l.n << "eigene ms" << l.late / l.n; }; const auto spike = [](double t) { return t < .9 ? 40. : 0.; }; const auto high = [](double) { return 60.; };
+        Line a; a.run(5, 0, 1.2); for (int i = 0; i < 15; ++i) { a.run(3, 2, 1.2, spike); a.run(3, 0, 1.2); } show("kurze Downloads", a);
+        Line b; b.run(5, 0, 1.2); b.run(8, 2, 1.2, high); const double cut = b.r.factor(); b.run(30, .15, 1.2); show("mittlere Last danach", b);
+        Line c; c.run(5, 0, 1.2); c.run(8, 2, 1.2, high); c.run(30, 0, 1.2); show("Leerlauf danach", c);
+        Line d; d.run(5, 0, 1.2); d.run(60, 2, 1.2, [](double) { return 30.; }); show("Ping dauerhaft hoeher", d);
+        Line e; e.run(5, 0, 1.2); e.run(60, 2, 1.2, [](double t) { const int i = int(t * 5 + .5) % 3; return i == 1 ? 20. : i == 2 ? 6. : 0.; }); show("nur Schwankung", e);
+        Line f; f.run(5, 0, 1.2); f.run(20, 2, .5); f.run(60, 2, .5); show("Leitung wirklich halb so schnell", f);
+        // An der echten Leitung gemessen: unter Last schwankt der Ping, aber bei 750 und 250 Mbit/s gleich stark
+        const auto noise = [](double t) { static const double v[] = {14, 16, 14, 5, 14, 18, 14, 24, 2, 28, 17, 27, 28, 35, 42, 6, 20, 26, 0, 2, 5, 12, 15, 19}; return v[(int(t * 5 + .5) * 7 + int(t)) % 24]; }; const auto steady = [](double t) { static const double v[] = {14, 16, 14, 5, 14, 18, 14, 24, 2, 28, 17, 27, 28, 35, 42, 6, 20, 26, 0, 2, 5, 12, 15, 19}; return v[int(t * 2 + .5) % 24]; };
+        Line g; g.run(5, 0, 1.2); g.run(60, 2, 1.2, noise); show("Unruhe unabhaengig vom Tempo", g); Line g2; g2.run(5, 0, 1.2); g2.run(60, 2, 1.2, steady); show("Messreihe", g2);
+        Line h; h.run(5, 0, 1.2); h.run(20, 2, .85); h.run(60, 2, .85); show("Leitung etwas zu langsam", h); Line k; k.run(5, 0, 1.2); k.run(60, 2, 1.2, steady); k.run(20, 2, .5); k.run(60, 2, .5); show("nach Unruhe halbe Leitung", k);
+        QVERIFY(g.sum / g.n > .8); QVERIFY(g2.sum / g2.n > .8); QVERIFY(h.sum / h.n > .7 && h.sum / h.n < .9 && h.late / h.n < 20); QVERIFY(k.sum / k.n > .4 && k.sum / k.n < .56 && k.late / k.n < 60);
+        QVERIFY(cut < .5); QVERIFY(a.r.factor() > .85); QVERIFY(b.r.factor() > .95); QVERIFY(c.r.factor() > .95); QVERIFY(d.r.factor() > .9); QVERIFY(e.low >= .69 && e.low < .75); QVERIFY(f.sum / f.n > .4 && f.sum / f.n < .56 && f.late / f.n < 20);
+    }
+    void shaperFilter()
+    {
+        const QString dir = QFINDTESTDATA("../third_party/windivert"); QString e; QVERIFY2(shape::Driver::filterValid(dir, &e), qPrintable(e));
+        const auto ip4 = [](const char *s, const char *d, int proto = 6) { std::vector<uint8_t> p(60, 0); p[0] = 0x45; p[3] = 60; p[8] = 64; p[9] = uint8_t(proto); const Ip a = Ip::parse(s), b = Ip::parse(d); for (int i = 0; i < 4; ++i) { p[size_t(12 + i)] = a.b[size_t(i)]; p[size_t(16 + i)] = b.b[size_t(i)]; } p[20] = 200; p[21] = 10; p[22] = 1; p[23] = 187; p[32] = 0x50; return p; };
+        const auto hit = [&](const char *s, const char *d, bool out) { return shape::Driver::filterMatches(dir, ip4(s, d), out); };
+        QVERIFY(hit("192.168.0.200", "1.1.1.1", true)); QVERIFY(hit("1.1.1.1", "192.168.0.200", false)); for (const char *x : {"192.168.0.1", "10.1.2.3", "172.20.0.1", "169.254.1.1", "239.255.255.250", "255.255.255.255"}) { QVERIFY2(!hit("192.168.0.200", x, true), x); } QVERIFY(hit("192.168.0.200", "172.32.0.1", true)); QVERIFY(!hit("192.168.0.7", "192.168.0.200", false));
+        shape::Pkt p, q; quint32 port; const auto o = ip4("192.168.0.200", "1.1.1.1"); QVERIFY(shape::Driver::parse(o.data(), o.size(), true, p, port)); QCOMPARE(port, quint32(6 << 16 | (200 << 8 | 10))); QVERIFY(shape::Driver::parse(o.data(), o.size(), false, q, port)); QCOMPARE(port, quint32(6 << 16 | 443)); QCOMPARE(p.flow, q.flow); QVERIFY(!shape::Driver::parse(o.data(), 10, true, p, port));
+    }
+    void driverReal() // braucht Adminrechte und NM_DRIVER; drosselt kurz den ganzen Internetverkehr
+    {
+        if (!qEnvironmentVariableIsSet("NM_DRIVER")) QSKIP("NM_DRIVER nicht gesetzt"); using namespace shape; Driver d; QString e; Settings s; s.on = true; s.down = 12.5e6; s.up = 1.25e6; s.dynamic = false; QVERIFY2(d.start(QFINDTESTDATA("../third_party/windivert"), s, &e), qPrintable(e));
+        const auto load = [&](const char *n, double secs) { BloatTest t; t.secIdle = 1; t.secLoad = int(secs); t.streams = 4; QSignalSpy done(&t, &BloatTest::finished); t.start(); done.wait(30000); const auto &r = t.result(); qInfo() << n << "Mbit/s" << r.downRate * 8e-6 << r.upRate * 8e-6 << "Ping" << r.idle << r.down << r.up << "Verlust" << r.loss << (done.isEmpty() ? "keine Antwort" : done[0][0].toString()); return r; };
+        const auto a = load("gesamt 100/10", 4); const auto st = d.state(); qInfo() << "Pakete" << st.packets << "verworfen" << st.drops[0] << st.drops[1] << "Wartezeit ms" << st.delay[0] * 1000 << st.delay[1] * 1000;
+        Band b; b.limit[0] = 2.5e6; b.limit[1] = 6.25e5; d.setBands({{5, b}}); QTimer m; connect(&m, &QTimer::timeout, this, [&] { QHash<quint32, int> p; for (const auto &c : winsys::connections()) if (c.pid == quint32(QCoreApplication::applicationPid())) p[quint32(c.proto) << 16 | c.lport] = 5; d.setPorts(p, {}); }); m.start(100); const auto c = load("Programm 20/5", 4); m.stop();
+        QElapsedTimer t; t.start(); d.stop(); qInfo() << "Stopp ms" << t.elapsed() << "danach Ping" << Pinger::once("1.1.1.1");
+        QVERIFY(a.downRate * 8e-6 > 70 && a.downRate * 8e-6 < 100); QVERIFY(a.upRate * 8e-6 > 6 && a.upRate * 8e-6 < 11); QVERIFY(c.downRate * 8e-6 > 12 && c.downRate * 8e-6 < 22); QVERIFY(Pinger::once("1.1.1.1") >= 0);
+    }
+    void driverFull() // Vergleich ohne und mit Steuerung bei fast voller Leitung, samt CPU-Zeit
+    {
+        if (!qEnvironmentVariableIsSet("NM_DRIVER")) QSKIP("NM_DRIVER nicht gesetzt"); const auto cpu = [] { FILETIME a, b, k, u; GetProcessTimes(GetCurrentProcess(), &a, &b, &k, &u); const auto v = [](FILETIME f) { return double(quint64(f.dwHighDateTime) << 32 | f.dwLowDateTime) / 1e7; }; return v(k) + v(u); };
+        const auto load = [&](const char *n) { BloatTest t; t.secIdle = 1; t.secLoad = 3; QSignalSpy done(&t, &BloatTest::finished); QElapsedTimer c; c.start(); const double p = cpu(); t.start(); done.wait(30000); const auto &r = t.result(); qInfo() << n << "Mbit/s" << r.downRate * 8e-6 << r.upRate * 8e-6 << "Ping" << r.idle << r.down << r.up << "CPU-Kerne" << (cpu() - p) * 1000 / double(c.elapsed()) << (done.isEmpty() ? "keine Antwort" : done[0][0].toString()); return r; };
+        const auto a = load("ohne"); shape::Driver d; QString e; shape::Settings s; s.on = true; s.down = a.downRate; s.up = a.upRate; QVERIFY2(d.start(QFINDTESTDATA("../third_party/windivert"), s, &e), qPrintable(e)); Pinger p("1.1.1.1"); p.interval = 200; connect(&p, &Pinger::sample, this, [&](double ms) { d.ping(ms); }); p.start(); const auto b = load("mit"); const auto st = d.state(); qInfo() << "Faktor" << st.factor[0] << st.factor[1] << "verworfen" << st.drops[0] << st.drops[1]; p.stop(); d.stop(); QVERIFY(b.downRate > a.downRate * .4 && b.upRate > a.upRate * .4);
+    }
+    void lineMath()
+    {
+        LineStats s; for (int i = 0; i < 10; ++i) s.add(i * 1000, i == 3 ? -1 : i % 2 ? 12 : 10); QCOMPARE(s.loss(), 10.); QVERIFY(std::abs(s.jitter() - 14. / 8) < 1e-9); QVERIFY(std::abs(s.average() - 98. / 9) < 1e-9); s.add(65000, 5); QCOMPARE(s.v.front().t, 5000);
+        LineStats none; none.add(0, -1); QCOMPARE(none.average(), -1.); QCOMPARE(none.loss(), 100.); QCOMPARE(LineStats::median({3, 1, 2}), 2.); QCOMPARE(LineStats::median({}), -1.);
+        for (int real : {576, 1280, 1420, 1492, 1500, 8999, 9000}) { int n = 0; QCOMPARE(line::searchMtu(576, 9000, [&](int m) { ++n; return m <= real; }), real); QVERIFY(n < 18); } QCOMPARE(line::searchMtu(576, 9000, [](int) { return false; }), 0);
+        QCOMPARE(line::grade(0).letter, "A+"); QCOMPARE(line::grade(29).letter, "A"); QCOMPARE(line::grade(199).letter, "C"); QCOMPARE(line::grade(900).letter, "F");
+    }
+    void historyStore()
+    {
+        QTemporaryDir d; const QString f = d.filePath("h.db"); const qint64 t = 1800000000 / 3600 * 3600;
+        { History h; QVERIFY2(h.open(f), qPrintable(h.error())); QVERIFY(h.addMinute({t, 100, 10, 12, 1, 0})); QVERIFY(h.addMinute({t + 20, 50, 5, -1, -1, 100})); QVERIFY(h.addMinute({t + 3600, 7, 3, -1, -1, -1})); QVERIFY(h.addUsage(t, {{"a.exe", 10, 1}, {"b's.exe", 100, 2}})); QVERIFY(h.addUsage(t, {{"a.exe", 500, 1}})); }
+        History h; QVERIFY(h.open(f)); const auto p = h.points(t, t + 7200, 2); QCOMPARE(p.size(), size_t(2)); QCOMPARE(p[0].down, 150.); QCOMPARE(p[0].ping, 12.); QCOMPARE(p[0].loss, 100.); QCOMPARE(p[1].up, 3.); QCOMPARE(p[1].ping, -1.);
+        const auto u = h.programs(t, t, 5); QCOMPARE(u.size(), size_t(2)); QCOMPARE(u[0].name, "a.exe"); QCOMPARE(u[0].down, 510.); h.prune(t + 401LL * 86400); QCOMPARE(h.points(t, t + 7200, 1)[0].down, 0.); QVERIFY(h.programs(t, t, 5).empty());
+    }
+    void bloatLocal() // Ablauf gegen einen eigenen Server auf diesem PC
+    {
+        QTcpServer srv; QVERIFY(srv.listen(QHostAddress::LocalHost)); connect(&srv, &QTcpServer::newConnection, this, [&] { while (auto *c = srv.nextPendingConnection()) { auto need = std::make_shared<qint64>(-1); auto buf = std::make_shared<QByteArray>(); auto full = std::make_shared<bool>(false); connect(c, &QTcpSocket::disconnected, c, &QObject::deleteLater);
+            connect(c, &QTcpSocket::readyRead, c, [=] { if (*need < 0) { *buf += c->readAll(); const auto e = buf->indexOf("\r\n\r\n"); if (e < 0) return; const auto path = buf->split(' ').value(1); if (path == "/stumm") return; *full = path == "/voll"; if (*full && buf->startsWith("GET")) { buf->clear(); c->write("HTTP/1.1 429 Too Many Requests\r\nContent-Length: 1\r\n\r\nx"); return; } if (buf->startsWith("GET")) { buf->clear(); c->write("HTTP/1.1 200 OK\r\nContent-Length: 3000000\r\n\r\n" + QByteArray(3000000, 'x')); return; } *need = 25000000 - (buf->size() - e - 4); buf->clear(); } else *need -= c->readAll().size(); if (*need <= 0) { *need = -1; c->write(*full ? "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"); } }); } });
+        const QString base = QString("http://127.0.0.1:%1").arg(srv.serverPort()); BloatTest t; t.downServers = t.upServers = {base + "/"}; t.target = "127.0.0.1"; t.secIdle = 1; t.secLoad = 2; t.streams = 1; QSignalSpy done(&t, &BloatTest::finished), ph(&t, &BloatTest::phaseChanged); t.start(); QVERIFY(done.wait(12000)); QCOMPARE(done[0][0].toString(), ""); QVERIFY(t.result().downRate > 1e6 && t.result().upRate > 1e6); QVERIFY(t.result().idle >= 0 && t.result().down >= 0 && t.result().up >= 0); QCOMPARE(ph.size(), 5);
+        BloatTest alt; alt.downServers = {base + "/voll", base + "/stumm", base + "/"}; alt.upServers = {base + "/voll", "http://127.0.0.1:1", base + "/"}; alt.target = "127.0.0.1"; alt.secIdle = 1; alt.secLoad = 3; alt.streams = 2; alt.stallMs = 500; QSignalSpy ok(&alt, &BloatTest::finished), steps(&alt, &BloatTest::phaseChanged); alt.start(); QVERIFY(ok.wait(25000)); QCOMPARE(ok[0][0].toString(), ""); QVERIFY(alt.result().downRate > 1e6 && alt.result().upRate > 1e6); QCOMPARE(steps.size(), 5); // gesperrt (429), stumm, nicht da: der nächste Server übernimmt
+        BloatTest bad; bad.downServers = bad.upServers = {"http://127.0.0.1:1"}; bad.target = "127.0.0.1"; bad.secIdle = bad.secLoad = 1; QSignalSpy e(&bad, &BloatTest::finished); bad.start(); QVERIFY(e.wait(8000)); QVERIFY(!e[0][0].toString().isEmpty());
+    }
+    static stab::Session series(const std::vector<std::vector<double>> &v, stab::Settings s = {}) // -1 Timeout; ein Messwert je Sekunde
+    {
+        stab::Session x("sitzung", s, 1'000'000); size_t n = 0; for (const auto &t : v) n = std::max(n, t.size());
+        for (size_t k = 0; k < n; ++k) for (size_t i = 0; i < v.size(); ++i) if (k < v[i].size()) { stab::Probe p; p.t = 1'000'000 + qint64(k) * s.interval; p.seq = quint32(k + 1); x.sent(int(i), p); x.result(int(i), p.seq, v[i][k] < 0 ? stab::Timeout : stab::Ok, v[i][k]); } return x;
+    }
+    void stabilityMath()
+    {
+        auto x = series({{}, {10, 12, -1, 18, 20}}); auto m = x.metrics(1); QCOMPARE(m.ok, 4u); QCOMPARE(m.timeouts, 1u); QCOMPARE(m.quota, 20.); QCOMPARE(m.mean, 15.); QCOMPARE(m.median, 15.); QCOMPARE(m.p95, 20.); QCOMPARE(m.jitter, 2.); QCOMPARE(m.min, 10.); QCOMPARE(m.max, 20.); QCOMPARE(m.open(), 0u);
+        QCOMPARE(stab::median({3, 1, 2}), 2.); QCOMPARE(stab::percentile95({7}), 7.); std::vector<double> h; for (int i = 1; i <= 100; ++i) h.push_back(i); QCOMPARE(stab::percentile95(h), 95.);
+        const auto none = series({{}, {-1, -1, -1, -1}}).metrics(1); for (double v : {none.min, none.mean, none.max, none.median, none.p95, none.jitter}) QCOMPARE(v, -1.); QCOMPARE(none.quota, 100.); QCOMPARE(series({{}, {}}).metrics(1).quota, -1.);
+        // vertauschte, verspätete und doppelte Antworten
+        stab::Session y("a", {}, 0); for (quint32 q = 1; q <= 3; ++q) { stab::Probe p; p.seq = q; p.t = q * 1000; y.sent(1, p); } QVERIFY(y.result(1, 3, stab::Ok, 30)); QVERIFY(y.result(1, 1, stab::Ok, 10)); QCOMPARE(y.metrics(1).jitter, -1.); QCOMPARE(y.metrics(1).open(), 1u); QVERIFY(y.result(1, 2, stab::Ok, 25)); QCOMPARE(y.metrics(1).jitter, 10.); QVERIFY(!y.result(1, 2, stab::Ok, 1)); QVERIFY(!y.result(1, 9, stab::Ok, 1)); QVERIFY(!y.result(5, 1, stab::Ok, 1)); QCOMPARE(y.metrics(1).ok, 3u);
+        stab::Probe p; p.seq = 4; p.t = 4000; y.sent(1, p); y.finish(5000); QCOMPARE(y.metrics(1).aborted, 1u); QCOMPARE(y.metrics(1).quota, 0.); QVERIFY(!y.result(1, 4, stab::Timeout, -1)); // Abbruch zählt nicht als Ausfall
+        // eine sehr lange Sitzung bleibt begrenzt, Spitzen und Kennzahlen bleiben erhalten
+        stab::Session z("b", {}, 0); for (quint32 q = 1; q <= 60000; ++q) { stab::Probe a; a.seq = q; a.t = qint64(q) * 250; z.sent(1, a); z.result(1, q, q == 500 ? stab::Timeout : stab::Ok, q == 400 ? 900 : 10 + q % 2); } QCOMPARE(z.data(1).v.size(), stab::Session::Keep); QVERIFY(z.data(1).old.size() <= 4000); QCOMPARE(z.metrics(1).max, 900.); QCOMPARE(z.metrics(1).ok, 59999u); QVERIFY(!z.complete()); quint32 bad = 0; float top = 0; for (const auto &b : z.data(1).old) { bad += b.bad; top = std::max(top, b.max); } QCOMPARE(bad, 1u); QCOMPARE(top, 900.f);
+        // Lasttest: Leerlauf 14, Upload 49
+        stab::Session l("c", {}, 0); l.loadTest = true; l.loadOk[1] = true; quint32 q = 0; for (auto [ph, ms] : {std::pair{stab::Idle, 14.}, {stab::Down, 20.}, {stab::Up, 49.}}) for (int i = 0; i < 20; ++i) { stab::Probe a; a.seq = ++q; a.t = q * 1000; a.phase = ph; l.sent(1, a); l.result(1, q, stab::Ok, ms); } QCOMPARE(l.added(1, stab::Up), 35.); QVERIFY(std::isnan(l.added(1, stab::Down))); QVERIFY(std::isnan(l.added(0, stab::Up)));
+        QVERIFY(l.summary().join(' ').contains("+35 ms")); QVERIFY(l.summary().join(' ').contains("Nicht auswertbar"));
+        // Hinweis auf Bufferbloat nur mit Lastdaten
+        for (bool rates : {true, false}) { stab::Session b("d", {}, 0); for (quint32 i = 1; i <= 60; ++i) { stab::Probe a; a.seq = i; a.t = i * 1000; if (rates) { a.down = i > 30 ? 1e7 : 1000; a.up = i > 30 ? 3e5 : 2e4; } b.sent(1, a); b.result(1, i, stab::Ok, i > 30 ? 80 : 12); } QCOMPARE(b.bloat().size(), rates ? size_t(1) : size_t(0)); if (rates) { QVERIFY(b.bloat()[0].down); QCOMPARE(b.bloat()[0].load - b.bloat()[0].idle, 68.); } }
+    }
+    void stabilityEvents()
+    {
+        const auto count = [](const stab::Session &s, stab::Event::Type t) { return std::count_if(s.events.begin(), s.events.end(), [&](const auto &e) { return e.type == t; }); }; using E = stab::Event;
+        auto a = series({{}, {10, -1, -1, -1, 11}}); QCOMPARE(a.events.size(), size_t(1)); QCOMPARE(a.events[0].type, E::Outage); QCOMPARE(a.events[0].end - a.events[0].t, 3000); QCOMPARE(a.events[0].t, 1'001'000); QVERIFY(!a.events[0].open);
+        auto b = series({{}, {10, -1, 11, -1, -1, 12}}); QCOMPARE(b.events.size(), size_t(2)); QCOMPARE(count(b, E::Single), 2); QCOMPARE(b.events[1].count, 2);
+        auto c = series({{}, {10, -1, -1, -1}}); c.finish(1'004'000); QVERIFY(c.events[0].open); QCOMPARE(c.events[0].end - c.events[0].t, 3000);
+        stab::Settings s; s.icmp.push_back({"9.9.9.9"}); auto d = series({{1, 1, 1, 1, 1, 1}, {10, -1, -1, -1, -1, 9}, {10, -1, -1, -1, -1, 9}}, s); QCOMPARE(count(d, E::Several), 1); QVERIFY(!d.events.back().open); QVERIFY(d.summary().join(' ').contains("während der Router antwortete"));
+        auto e = series({{1, 1, 1, 1, 1, 1}, {10, -1, -1, -1, -1, 9}, {10, 9, 9, 9, 9, 9}}, s); QCOMPARE(count(e, E::Several), 0); QCOMPARE(count(e, E::Outage), 1); auto f = series({{1, -1, -1, -1, -1, 1}, {10, -1, -1, -1, -1, 9}, {10, -1, -1, -1, -1, 9}}, s); QCOMPARE(count(f, E::Several), 0);
+        QCOMPARE(count(series({{1, 1, 1, 1}, {-1, -1, -1, -1}}), E::Several), 0); // nur ein externes Ziel: keine Aussage über alle
+        // zwei Timeouts vor und zwei nach der Pause sind kein Aussetzer, die Schwankung überbrückt die Pause nicht
+        stab::Session p("p", {}, 0); quint32 q = 0; const auto put = [&](qint64 t, double ms, bool gap = false) { stab::Probe x; x.seq = ++q; x.t = t; x.gap = gap; p.sent(1, x); p.result(1, q, ms < 0 ? stab::Timeout : stab::Ok, ms); };
+        put(0, 10); put(1000, -1); put(2000, -1); p.gapBegin(2500, stab::Pause); p.gapEnd(62500); put(62500, -1, true); put(63500, -1); put(64500, 90); QCOMPARE(count(p, E::Outage), 0); QCOMPARE(p.metrics(1).jitter, -1.); QCOMPARE(p.active(65500), 5500); p.gapBegin(65000, stab::Standby); p.gapEnd(99000); QCOMPARE(count(p, E::Change), 1); p.finish(99000); QCOMPARE(p.active(200000), 5000);
+        // HTTP-Fehler ist eine Antwort des Servers, kein Aussetzer
+        stab::Settings w; w.method = stab::Https; w.https = {{"https://eigener.server/ping", false, true}}; stab::Session h("h", w, 0); for (quint32 i = 1; i <= 4; ++i) { stab::Probe x; x.seq = i; x.t = i * 1000; h.sent(0, x); h.result(0, i, i < 4 ? stab::Http : stab::Ok, 20, i < 4 ? 503 : 200); } QCOMPARE(h.events.size(), size_t(0)); QCOMPARE(h.metrics(0).quota, 75.); QCOMPARE(h.metrics(0).timeouts, 0u); QCOMPARE(stab::statusText(stab::Http, 503), "HTTP-Fehler 503");
+        stab::Settings bad; bad.interval = 250; QVERIFY(!bad.problem().isEmpty()); bad.icmp[1].own = true; QVERIFY(bad.problem().isEmpty()); bad.method = stab::Https; QVERIFY(!bad.problem().isEmpty()); bad.https = {{"http://a.de/", false, true}}; QVERIFY(!bad.problem().isEmpty()); bad.https = {{"https://a.de/", false, false}}; QVERIFY(!bad.problem().isEmpty()); bad.https[0].own = true; QVERIFY(bad.problem().isEmpty()); QCOMPARE(stab::Settings::from(bad.json()).json(), bad.json()); QCOMPARE(stab::Settings::from({{"interval", 3}, {"timeout", 99999}}).timeout, 10000);
+    }
+    void stabilityExport()
+    {
+        auto x = series({{1, 2, 1, 1, 2}, {10, 12, -1, 18, 20}}); x.finish(1'005'000); const auto r = x.rows(); QCOMPARE(r.size(), size_t(10)); const auto lines = QString::fromUtf8(x.csv(r, false)).split("\r\n", Qt::SkipEmptyParts); QCOMPARE(lines.size(), 11); const auto head = lines[0].split(';'), cell = lines[6].split(';'); QCOMPARE(head.size(), cell.size()); QCOMPARE(cell[3], "1.1.1.1"); QCOMPARE(cell[6], "timeout"); QCOMPARE(cell[7], ""); QCOMPARE(cell[9], ""); QVERIFY(cell[0].contains(QRegularExpression("(Z|[+-]\\d\\d:\\d\\d)$")));
+        const auto j = x.json(r, false); const auto m = j["targets"].toArray()[1].toObject()["metrics"].toObject(); QCOMPARE(m["median_ms"].toDouble(), x.metrics(1).median); QCOMPARE(m["timeout_percent"].toDouble(), 20.); QCOMPARE(m["variation_ms"].toDouble(), 2.); QCOMPARE(j["probes"].toArray().size(), 10); QCOMPARE(j["events"].toArray().size(), 1); QVERIFY(j["probes"].toArray()[5].toObject()["ms"].isNull());
+        x.segment(1, {{"192.168.7.1", "IPv4", "Ethernet"}, {"1.1.1.1", "IPv4", "Ethernet"}}); const QByteArray hidden = QJsonDocument(x.json(r, true)).toJson() + x.csv(r, true), open = QJsonDocument(x.json(r, false)).toJson(); for (const char *s : {"1.1.1.1", "192.168.7.1", "Ethernet"}) { QVERIFY(!hidden.contains(s)); QVERIFY(open.contains(s)); }
+        QTemporaryDir dir; History h; QVERIFY(h.open(dir.path() + "/h.db")); QVERIFY(h.addSession(x.start, x.id, x.s.json())); QVERIFY(h.addProbes(x.start, x.unsaved)); const auto back = h.probes(x.start); QCOMPARE(back.size(), r.size()); QCOMPARE(x.csv(back, false), x.csv(r, false)); h.prune(1000 + 31 * 86400); QVERIFY(h.probes(x.start).empty());
+    }
+    void stabilityLive() // echte Echo-Anfragen an diesen PC, dazu ein eigener kleiner Webserver
+    {
+        QTemporaryDir dir; History h; QVERIFY(h.open(dir.path() + "/h.db")); Stability st(&h); auto net = std::make_shared<std::atomic<int>>(0); auto sleep = std::make_shared<std::atomic<qint64>>(0); st.prepare = [=](stab::Prober *p) { p->network = [=] { return QString::number(net->load()); }; p->slept = [=] { return sleep->load(); }; };
+        stab::Settings s; s.interval = 250; s.timeout = 1000; s.minutes = 0; s.icmp = {{"127.0.0.1", false, true}, {"::1", false, true}, {"localhost", false, true}}; QCOMPARE(st.state(), Stability::Off); QVERIFY(st.start(s)); QVERIFY(!st.start(s)); const QString id = st.session()->id; QTest::qWait(1600); // zweiter Klick: keine zweite Sitzung
+        for (int i = 0; i < 3; ++i) { const auto m = st.session()->metrics(i); QVERIFY2(m.ok >= 4, qPrintable(QString("Ziel %1: %2 von %3").arg(i).arg(m.ok).arg(m.sent))); QVERIFY(m.max < 200); QCOMPARE(m.timeouts, 0u); } QCOMPARE(st.session()->data(1).addresses[0].family, "IPv6"); QCOMPARE(st.session()->data(0).addresses[0].ip, "127.0.0.1");
+        st.pause(); QTest::qWait(300); const auto n = st.session()->metrics(0).sent; QTest::qWait(700); QCOMPARE(st.session()->metrics(0).sent, n); st.resume(); QTest::qWait(600); QVERIFY(st.session()->metrics(0).sent > n); QCOMPARE(st.session()->gaps.size(), size_t(1)); QVERIFY(st.session()->gaps[0].to - st.session()->gaps[0].from > 800);
+        *net = 1; QTest::qWait(1300); QCOMPARE(st.session()->segments, 2); *sleep = 5000; QTest::qWait(600); QCOMPARE(st.session()->segments, 3); QCOMPARE(st.session()->events.size(), size_t(2)); QCOMPARE(st.session()->metrics(0).timeouts, 0u);
+        st.stop(); QTRY_COMPARE_WITH_TIMEOUT(st.state(), Stability::Done, 4000); QVERIFY(st.findChildren<QThread *>().isEmpty()); const auto all = st.session()->metrics(0).sent; QTest::qWait(500); QCOMPARE(st.session()->metrics(0).sent, all); QCOMPARE(st.session()->metrics(0).open(), 0u); bool whole = false; QCOMPARE(h.probes(st.session()->start).size(), st.rows(&whole).size()); QVERIFY(whole); st.reset(); QVERIFY(!st.session());
+        // Zeitlimit: Adresse ohne Gegenstelle auf der Loopback-Schnittstelle gibt es nicht, deshalb antwortet hier ein stummer Webserver
+        QTcpServer srv; QVERIFY(srv.listen(QHostAddress::LocalHost)); connect(&srv, &QTcpServer::newConnection, this, [&] { while (auto *c = srv.nextPendingConnection()) connect(c, &QTcpSocket::readyRead, c, [c] { const auto q = c->readAll(); if (q.contains("/stumm")) return; c->write(q.contains("/fehler") ? "HTTP/1.1 503 Weg\r\nContent-Length: 0\r\n\r\n" : q.contains("/weiter") ? "HTTP/1.1 302 Weiter\r\nLocation: /ok\r\nContent-Length: 0\r\n\r\n" : "HTTP/1.1 204 Gut\r\n\r\n"); }); });
+        const QString base = QString("http://127.0.0.1:%1/").arg(srv.serverPort()); const auto web = [&](QStringList paths, int wait) { stab::Settings w; w.method = stab::Https; w.plainHttp = true; w.interval = 500; w.timeout = 1000; w.minutes = 0; for (const auto &p : paths) w.https.push_back({p.startsWith("http") ? p : base + p, false, true}); if (!st.start(w)) return; QTest::qWait(wait); st.stop(); (void)QTest::qWaitFor([&] { return st.state() == Stability::Done; }, 4000); };
+        web({"ok", "fehler", "weiter"}, 1300); QCOMPARE(st.state(), Stability::Done); QVERIFY(st.session()->id != id); QVERIFY(st.session()->metrics(0).ok >= 2); QCOMPARE(st.session()->metrics(0).quota, 0.); QVERIFY(st.session()->data(0).v.front().first); QVERIFY(!st.session()->data(0).v.back().first); QCOMPARE(st.session()->latest(1)->status, stab::Http); QCOMPARE(st.session()->latest(1)->code, 503); QCOMPARE(st.session()->latest(2)->status, stab::Redirect); QCOMPARE(st.session()->metrics(1).median, -1.);
+        web({"stumm", "http://127.0.0.1:1/", "http://gibt-es-nicht.invalid/"}, 1700); QVERIFY(st.session()->metrics(0).timeouts >= 3); QCOMPARE(st.session()->events[0].target >= 0, true); QCOMPARE(st.session()->latest(2)->status, stab::Dns); QVERIFY(stab::fails(st.session()->latest(1)->status));
+        QVERIFY(st.start(s)); QTest::qWait(300); st.shutdown(); QCOMPARE(st.state(), Stability::Done); QCOMPARE(st.session()->metrics(0).open(), 0u); // Programmende mitten im Test
+    }
+    void stabilityLoad() // Lasttest gegen einen eigenen Server auf diesem PC
+    {
+        QTcpServer srv; QVERIFY(srv.listen(QHostAddress::LocalHost)); int asked = 0; connect(&srv, &QTcpServer::newConnection, this, [&] { while (auto *c = srv.nextPendingConnection()) { ++asked; auto need = std::make_shared<qint64>(-1); connect(c, &QTcpSocket::readyRead, c, [=] { QByteArray d = c->readAll(); if (*need < 0) { if (d.startsWith("GET")) { c->write("HTTP/1.1 200 OK\r\nContent-Length: 3000000\r\n\r\n"); c->write(QByteArray(3000000, 'x')); return; } *need = 25000000; d = d.mid(d.indexOf("\r\n\r\n") + 4); } if ((*need -= d.size()) <= 0) { *need = -1; c->write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"); } }); } });
+        Stability st(nullptr); stab::Settings s; s.interval = 250; s.timeout = 1000; s.icmp = {{"127.0.0.1", false, true}}; QVERIFY(st.start(s)); QTest::qWait(700); st.stop(); QTRY_COMPARE_WITH_TIMEOUT(st.state(), Stability::Done, 3000); QCOMPARE(asked, 0); QVERIFY(!st.storageError().isEmpty()); // ohne Lasttest keine Übertragung
+        st.prepareLoad = [&](BloatTest *b) { b->downServers = b->upServers = {QString("http://127.0.0.1:%1/").arg(srv.serverPort())}; b->secIdle = b->secLoad = 2; b->secRest = 1; b->streams = 1; }; QVERIFY(st.start(s, true)); QTRY_COMPARE_WITH_TIMEOUT(st.state(), Stability::Done, 14000); QVERIFY(asked > 0); const auto *x = st.session(); QCOMPARE(x->loadError, ""); QVERIFY(x->loadOk[0] && x->loadOk[1]); QVERIFY(!std::isnan(x->added(0, stab::Down)) && !std::isnan(x->added(0, stab::Up)));
+        QSet<int> ph; for (const auto &p : x->data(0).v) ph.insert(p.phase); QVERIFY(ph.contains(stab::Idle) && ph.contains(stab::Down) && ph.contains(stab::Rest) && ph.contains(stab::Up));
+    }
+    void dnsTestLogic()
+    {
+        using namespace dnst; const QStringList real{"ID: 24060", "EDNS: version: 0; flags: do; udp: 1232", "FROM: 2001:db8:3:669::#55146 (UDP) - Firma - mit \"Strich\" - DE"}; auto o = parse(real); QVERIFY(o); QCOMPARE(o->ip, "2001:db8:3:669::"); QCOMPARE(o->org, "Firma - mit \"Strich\""); QCOMPARE(o->region, "DE");
+        o = parse({"FROM: 192.0.2.7#53 (TCP)"}); QVERIFY(o); QVERIFY(o->org.isEmpty() && o->region.isEmpty()); o = parse({"FROM: 192.0.2.7#53 (UDP) - Berlin, DE"}); QCOMPARE(o->region, "Berlin, DE"); o = parse({"FROM: 192.0.2.7#53 (UDP) - Cloudflare, Inc."}); QCOMPARE(o->org, "Cloudflare, Inc."); for (const QStringList &bad : {QStringList{}, {"hallo"}, {"FROM: abc#1 (UDP)"}, {"FROM: 192.0.2.7"}, {"FROM: 192.0.2.7#1 (UDP)", "FROM: 192.0.2.8#1 (UDP)"}}) QVERIFY(!parse(bad));
+        Result r; for (const char *ip : {"192.0.2.1", "192.0.2.2", "192.0.2.1"}) r.observe({ip, "Anbieter A", "DE"}); QCOMPARE(r.resolvers.size(), size_t(2)); QCOMPARE(r.resolvers[0].count, 2); QCOMPARE(r.resolvers[1].count, 1);
+        QCOMPARE(leak({}, {"a"}), NoData); QCOMPARE(leak(r.resolvers, {}), NoProfile); QCOMPARE(leak(r.resolvers, {" "}), NoProfile); QCOMPARE(leak(r.resolvers, {"anbieter a"}), Expected); QCOMPARE(leak(r.resolvers, {"192.0.2.1", "192.0.2.2"}), Expected); QCOMPARE(leak(r.resolvers, {"Anbieter B"}), Unexpected); auto x = r.resolvers; x[0].org.clear(); QCOMPARE(leak(x, {"Anbieter A"}), Unassigned); r.observe({"192.0.2.1", "Anbieter C", {}}); QCOMPARE(leak(r.resolvers, {"Anbieter A"}), Unassigned);
+        const auto cases = [](Check a, Check b, Check c, Check d) { return std::vector<Case>{{"", a}, {"badsig", b}, {"expiredsig", c}, {"nosig", d}}; }; QCOMPARE(dnssec(cases(Accepted, Rejected, Rejected, Rejected), true), Validated); QCOMPARE(dnssec(cases(Accepted, Generic, Rejected, Generic), true), Hint); QCOMPARE(dnssec(cases(Accepted, Accepted, Generic, NoAnswer), true), AcceptedBad); QVERIFY(dnssecText(AcceptedBad, cases(Accepted, Accepted, Generic, Generic)).contains("Ungültige Signatur")); QCOMPARE(dnssec(cases(Accepted, NoAnswer, Generic, Generic), true), Unclear); QCOMPARE(dnssec(cases(Accepted, Unknown, Generic, Generic), true), Unclear); QCOMPARE(dnssec(cases(Generic, Generic, Generic, Generic), true), Unclear); QCOMPARE(dnssec(cases(NoAnswer, Accepted, Generic, Generic), true), Unclear); QCOMPARE(dnssec(cases(Accepted, Generic, Generic, Generic), false), Unclear); QCOMPARE(dnssec({}, true), Unclear);
+        QCOMPARE(judge({0, false, real, 5}), Accepted); QCOMPARE(judge({0, false, {"Werbung"}, 5}), Unknown); QCOMPARE(judge({9002, false, {}, 5}), Generic); QCOMPARE(judge({9016, false, {}, 5}), Rejected); QCOMPARE(judge({9003, false, {}, 5}), Unknown); QCOMPARE(judge({0, true, {}, -1}), NoAnswer);
+    }
+    void dnsTestRun() // Ablauf mit gestellten Antworten, ohne Netz
+    {
+        using namespace dnst; DnsTest t; int asked = 0, fetched = 0; QStringList names; QString mode = "gut"; std::vector<AdapterDns> here{{"LAN", true, false, false, {"192.168.0.1"}, {"fd00::1"}}}; t.limit = 150; t.local = [&] { return here; }; std::vector<std::function<void()>> late;
+        const auto from = [](const QString &ip, const QString &org) { return QStringList{"ID: 1", "FROM: " + ip + "#5 (UDP) - " + org + " - DE"}; };
+        t.ask = [&](const QString &n, bool ptr, std::function<void(const Answer &)> done) { ++asked; if (!ptr) { names << n; } const int k = asked; Answer a; a.ms = 7; if (mode == "stumm") { late.push_back([=] { done({0, false, from("203.0.113.9", "Spät"), 900}); }); return; } if (ptr) a.text = {n.startsWith("1.2.0.192") ? "dns1.beispiel.test" : "dns2.beispiel.test"}; else if (mode == "offline") a.status = 10051; else if (mode == "fremd") a.text = {"v=spf1 -all"}; else if (n.contains("-") && mode != "offen") a.status = 9002; else a.text = from(k % 2 ? "192.0.2.1" : "2001:db8::2", "Anbieter A"); QTimer::singleShot(1, this, [=] { done(a); }); };
+        t.fetch = [&](int f, std::function<void(const QString &, const QString &)> done) { ++fetched; if (mode == "stumm") return; if (f == 0 && mode != "ipweg") done("198.51.100.4", {}); else done({}, "Host 198.51.100.4 und fe80::1%eth0 (dns1.beispiel.test) nicht erreichbar"); }; QSignalSpy fin(&t, &DnsTest::finished);
+        QVERIFY(!t.has()); QCOMPARE(asked, 0); QVERIFY(t.start(false, true, {})); QCOMPARE(asked + fetched, 0); QVERIFY(!t.busy()); QCOMPARE(t.result().dnssecState(), NotChecked); QCOMPARE(t.result().leakState(), LeakNotChecked); QCOMPARE(t.result().local.size(), size_t(1)); // lokal: keine einzige Anfrage
+        QVERIFY(t.start(true, true, {})); QVERIFY(!t.start(true, true, {})); QTRY_VERIFY(!t.busy()); const auto r = t.result(); QCOMPARE(names.size(), 7); QCOMPARE(QSet<QString>(names.begin(), names.end()).size(), 7); QVERIFY(QRegularExpression("^[0-9a-f]{8}\\.test\\.dnscheck\\.tools$").match(names[0]).hasMatch()); QCOMPARE(names.filter("-badsig.").size(), 1); QCOMPARE(r.resolvers.size(), size_t(2)); QCOMPARE(r.resolvers[0].count + r.resolvers[1].count, 3); QVERIFY(!r.resolvers[0].host.isEmpty()); QCOMPARE(r.dnssecState(), Hint); QCOMPARE(r.leakState(), NoProfile); QCOMPARE(r.ip[0], "198.51.100.4"); QCOMPARE(r.ip[1], ""); // der Router als DNS-Server ist kein Leak
+        const QString all = QJsonDocument(r.json(true)).toJson() + QString::fromUtf8(r.csv(true)) + r.text(true); for (const char *s : {"192.0.2.1", "2001:db8::2", "198.51.100.4", "192.168.0.1", "fd00::1", "fe80::1", "beispiel.test"}) { QVERIFY2(!all.contains(s), s); } QVERIFY(QString::fromUtf8(r.csv(false)).contains("192.0.2.1")); const auto j = r.json(false); QCOMPARE(j["resolvers"].toArray().size(), 2); QCOMPARE(j["dnssec_cases"].toArray().size(), 4); QCOMPARE(j["dnssec_text"].toString(), dnssecText(r.dnssecState(), r.cases)); QVERIFY(QString::fromUtf8(r.csv(false)).contains(checkText(r.cases[1]))); for (const auto &q : r.queries) QCOMPARE(q.ms, 7.);
+        const auto run = [&](const QString &m) { mode = m; asked = 0; (void)t.start(true, false, {"Anbieter A"}); (void)QTest::qWaitFor([&] { return !t.busy(); }, 3000); return t.result(); }; auto x = run("offen"); QCOMPARE(x.dnssecState(), AcceptedBad); QCOMPARE(x.leakState(), Expected); QCOMPARE(asked, 7); // ohne Zusatzabfragen kein PTR
+        x = run("ipweg"); QCOMPARE(x.resolvers.size(), size_t(2)); QCOMPARE(x.dnssecState(), Hint); QVERIFY(!x.ipError[0].isEmpty()); x = run("fremd"); QCOMPARE(x.unsupported, 3); QVERIFY(x.resolvers.empty()); QCOMPARE(x.leakState(), NoData); QCOMPARE(x.dnssecState(), Unclear); QVERIFY(checkText(x.cases[0]).contains("Antwortformat")); x = run("offline"); QCOMPARE(x.dnssecState(), Unclear); QCOMPARE(x.leakState(), NoData);
+        t.total = 700; x = run("stumm"); QCOMPARE(asked, 14); QCOMPARE(x.dnssecState(), Unclear); QVERIFY(x.resolvers.empty()); for (const auto &c : x.cases) QCOMPARE(c.result, NoAnswer); mode = "gut"; QVERIFY(t.start(true, false, {})); for (auto &f : late) f(); QTRY_VERIFY(!t.busy()); for (const auto &q : t.result().resolvers) QVERIFY(q.org != "Spät"); // verspätete Antworten ändern den neuen Test nicht
+        t.total = 30000; mode = "stumm"; asked = 0; QVERIFY(t.start(true, false, {})); t.cancel(); QVERIFY(!t.busy()); QVERIFY(t.result().cancelled); QTest::qWait(250); QCOMPARE(asked, 7); QCOMPARE(t.result().dnssecState(), Unclear); t.limit = 5000; QVERIFY(t.start(true, false, {})); here.push_back({"Firmen-VPN", true, true, false, {"10.8.0.1"}, {}}); QTRY_VERIFY_WITH_TIMEOUT(!t.busy(), 2500); QVERIFY(t.result().changed); QCOMPARE(t.result().dnssecState(), Unclear); t.reset(); QVERIFY(!t.has());
+        { DnsTest six; six.local = [] { return std::vector<AdapterDns>{{"LAN", true, false, false, {}, {"2001:db8::53"}}}; }; six.ask = [&](const QString &n, bool, std::function<void(const Answer &)> done) { done(n.contains("-") ? Answer{9016, false, {}, 3} : Answer{0, false, from("2001:db8::9", "Anbieter A"), 3}); }; six.fetch = [](int f, std::function<void(const QString &, const QString &)> done) { if (f) done("2001:db8::aa", {}); else done({}, "Host nicht gefunden"); }; QVERIFY(six.start(true, false, {})); QTRY_VERIFY(!six.busy()); const auto &s = six.result(); QCOMPARE(s.dnssecState(), Validated); QCOMPARE(s.resolvers.size(), size_t(1)); QVERIFY(s.resolvers[0].v6); QCOMPARE(s.resolvers[0].count, 3); QVERIFY(s.ip[0].isEmpty()); QCOMPARE(s.ip[1], "2001:db8::aa"); } // nur IPv6, Antworten kommen sofort
+        QVERIFY(!dnst::adapters().empty());
+    }
+    void dnsTestReal() // nur auf ausdrücklichen Wunsch: NM_DNSTEST=1 fragt den echten Testdienst
+    {
+        if (!qEnvironmentVariableIsSet("NM_DNSTEST")) QSKIP("Fragt einen fremden Dienst, nur mit NM_DNSTEST"); DnsTest t; QVERIFY(t.start(true, true, {})); QTRY_VERIFY_WITH_TIMEOUT(!t.busy(), 32000); qInfo().noquote() << "DNS-Test\n" + t.result().text(true); QVERIFY(!t.result().resolvers.empty());
+    }
+    void lineReal() // liest nur, schickt einige Pings
+    {
+        const auto r = line::route(); const double gw = Pinger::once(r.gateway), net = Pinger::once("1.1.1.1"); const int mtu = line::findMtu("1.1.1.1", 1500); qInfo() << "Leitung: Router" << gw << "ms, Internet" << net << "ms, MTU eingestellt" << r.mtu << "passend" << mtu; QVERIFY(r.index > 0);
+        QObject o; QEventLoop l; QJsonObject j; QString err; netcfg::run(&o, "tcp.ps1", {{"dry", true}, {"set", QJsonArray{QJsonObject{{"key", "autotuning"}, {"value", "normal"}}, QJsonObject{{"key", "congestion"}, {"value", "cubic"}}}}}, [&](const QJsonDocument &d, const QString &e) { j = d.object(); err = e; l.quit(); }); l.exec();
+        QCOMPARE(err, ""); QVERIFY(j["errors"].toArray().isEmpty()); QCOMPARE(j["log"].toArray()[1].toString(), "netsh int tcp set supplemental template=internet congestionprovider=cubic"); qInfo().noquote() << "TCP" << QJsonDocument(j["values"].toObject()).toJson(QJsonDocument::Compact);
+    }
+    void windowsApi()
+    {
+        QVERIFY(!winsys::connections().empty()); QCOMPARE(winsys::process(quint32(QCoreApplication::applicationPid())).exe.toLower(), "tests.exe");
+        const auto a = adapters(); QVERIFY(std::any_of(a.begin(), a.end(), [](auto &x) { return x.isDefault; })); QVERIFY(winsys::systemProxy().contains("flags"));
+        const QString x = winsys::taskXml("PC\\A&B", "C:/x/NetMonitor.exe"); QVERIFY(x.contains("A&amp;B")); QVERIFY(x.contains("C:\\x\\NetMonitor.exe"));
+        if (!winsys::isAdmin()) { QString e; QVERIFY(!winsys::setAutostart(true, &e)); qInfo().noquote() << "Autostart ohne Admin:" << e; }
+        qInfo() << "DNS-Cache:" << winsys::dnsCache().size() << "Einträge";
+    }
+    void routerDirectAndSocks()
+    {
+        Echo e; Router r; quint16 asked = 0; r.whoIs = [&](quint16 c, quint16) { asked = c; return ProcInfo{1, "a.exe", "", ""}; }; QVERIFY(r.listen(0));
+        QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost("127.0.0.1", r.port()); QVERIFY(s.waitForConnected());
+        QVERIFY(talk(s, "CONNECT 127.0.0.1:" + QByteArray::number(e.serverPort()) + " HTTP/1.1\r\n\r\n", 30).startsWith("HTTP/1.1 200")); QCOMPARE(asked, s.localPort());
+        const QByteArray big(3000000, 'x'); QCOMPARE(talk(s, big, big.size()).size(), big.size());
+        QTcpSocket k; k.setProxy(QNetworkProxy(QNetworkProxy::Socks5Proxy, "127.0.0.1", r.port())); k.connectToHost("127.0.0.1", e.serverPort());
+        QTRY_COMPARE(k.state(), QAbstractSocket::ConnectedState); QCOMPARE(talk(k, "hallo", 5), "hallo");
+    }
+    void routerPlainHttpAndPac()
+    {
+        Echo e; Router r; QVERIFY(r.listen(0)); QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost("127.0.0.1", r.port()); QVERIFY(s.waitForConnected());
+        talk(s, "GET http://127.0.0.1:" + QByteArray::number(e.serverPort()) + "/a?b=1 HTTP/1.1\r\nHost: x\r\nProxy-Authorization: geheim\r\nConnection: keep-alive\r\n\r\n", 40);
+        QVERIFY(e.got.startsWith("GET /a?b=1 HTTP/1.1\r\n")); QVERIFY(!e.got.contains("geheim")); QVERIFY(e.got.contains("Connection: close"));
+        QTcpSocket p; p.setProxy(QNetworkProxy::NoProxy); p.connectToHost("127.0.0.1", r.port()); QVERIFY(p.waitForConnected()); QVERIFY(talk(p, "GET /proxy.pac HTTP/1.1\r\n\r\n", 300).contains("FindProxyForURL"));
+    }
+    void routerBlocksAndNeverLeaks()
+    {
+        Echo e; Router r, upstream; QVERIFY(upstream.listen(0)); QVERIFY(r.listen(0)); int mode = 0;
+        r.decide = [&](const ProcInfo &, const QString &, int, const QString &) -> Router::Decision {
+            if (mode == 0) return {Router::Decision::Block, {}, {}};
+            if (mode == 1) return {Router::Decision::Proxy, QNetworkProxy(QNetworkProxy::Socks5Proxy, "127.0.0.1", 1), "tot"};
+            return {Router::Decision::Proxy, QNetworkProxy(QNetworkProxy::Socks5Proxy, "127.0.0.1", upstream.port()), "ok"}; };
+        const QByteArray req = "CONNECT 127.0.0.1:" + QByteArray::number(e.serverPort()) + " HTTP/1.1\r\n\r\n";
+        for (int m : {0, 1}) { mode = m; QElapsedTimer took; took.start(); QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost("127.0.0.1", r.port()); QVERIFY(s.waitForConnected()); QVERIFY(talk(s, req, 20).startsWith(m ? "HTTP/1.1 502" : "HTTP/1.1 403")); qInfo() << "Modus" << m << took.elapsed() << "ms"; }
+        QVERIFY(e.got.isEmpty()); // toter Proxy darf nie zu direkter Verbindung führen
+        mode = 2; QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy); s.connectToHost("127.0.0.1", r.port()); QVERIFY(s.waitForConnected()); QVERIFY(talk(s, req, 30).startsWith("HTTP/1.1 200")); QCOMPARE(talk(s, "ping", 4), "ping"); QCOMPARE(upstream.tunnels(), 1);
+        mode = 0; r.recheck(); QTRY_COMPARE(s.state(), QAbstractSocket::UnconnectedState); QTRY_COMPARE(r.tunnels(), 0);
+    }
+    void firewall()
+    {
+        // Nur Loopback-Ziele: beeinflusst keine echten Verbindungen. Braucht Adminrechte.
+        Firewall f; if (!winsys::isAdmin()) { QVERIFY(!f.open() || !f.apply({}, false, false)); QVERIFY(!f.error().isEmpty()); QSKIP("Ohne Adminrechte nur die Fehlermeldung geprüft"); }
+        QVERIFY2(f.open(), qPrintable(f.error()));
+        const QString me = QDir::toNativeSeparators(QCoreApplication::applicationFilePath()); QTcpSocket s; s.setProxy(QNetworkProxy::NoProxy);
+        const auto reach = [&] { s.abort(); s.connectToHost("1.1.1.1", 443); return s.waitForConnected(4000); };
+        QVERIFY(reach()); QVERIFY2(f.apply({{me, "", ""}}, false, false), qPrintable(f.error())); QVERIFY(!reach());
+        QVERIFY(f.apply({{me, "9.9.9.9", ""}}, false, false)); QVERIFY(reach());
+        QVERIFY(f.apply({{me, "1.1.1.1", "", 443, 1}}, false, false)); QVERIFY(!reach());
+        QVERIFY(f.apply({{"C:\\gibtsnicht.exe", "", ""}, {me, "", ""}}, false, false)); QVERIFY(!f.error().isEmpty()); QVERIFY(!reach());
+        FwRule open; open.allow = open.lanOnly = true; open.dir = 2; open.lport = 27015; open.lportTo = 27020; FwRule shut; shut.lport = 1; shut.proto = 17; shut.dir = 2;
+        QVERIFY2(f.apply({open, shut}, true, false), qPrintable(f.error())); QVERIFY(reach()); // 4 Loopback, 2 Eingang, 2 + 2 Regeln
+        QCOMPARE(f.filterCount(), 10);
+        QVERIFY(f.apply({}, false, false)); QVERIFY(reach());
+        // Nachfrage: gilt hier nur für dieses Testprogramm, andere bleiben unberührt
+        QMutex mx; QList<Firewall::Drop> drops; f.onDrop = [&](const Firewall::Drop &d) { QMutexLocker l(&mx); drops << d; };
+        Firewall::State st; st.ask = true; st.onlyFor = me; QVERIFY2(f.apply(st), qPrintable(f.error())); QVERIFY(!reach());
+        QTRY_VERIFY([&] { QMutexLocker l(&mx); return !drops.isEmpty(); }()); QCOMPARE(drops[0].path.toLower(), me.toLower()); QCOMPARE(drops[0].ip, "1.1.1.1"); QCOMPARE(drops[0].port, 443); QVERIFY(!drops[0].inbound);
+        st.out = QStringList{me.toLower()}; QVERIFY(f.apply(st)); QVERIFY(reach());
+        QVERIFY(f.apply({{me, "", ""}}, false, false)); f.close(); QVERIFY(reach());
+    }
+};
+QTEST_GUILESS_MAIN(Tests)
+#include "tests.moc"

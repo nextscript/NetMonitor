@@ -1,0 +1,167 @@
+# NetMonitor
+
+**Deutsch** · [English](SHOWCASE.en.md) · [Español](SHOWCASE.es.md) · [Polski](SHOWCASE.pl.md) · [Ελληνικά](SHOWCASE.el.md) · [Français](SHOWCASE.fr.md) · [Italiano](SHOWCASE.it.md) · [Português](SHOWCASE.pt.md) · [Nederlands](SHOWCASE.nl.md) · [Türkçe](SHOWCASE.tr.md) · [Čeština](SHOWCASE.cs.md) · [Română](SHOWCASE.ro.md) · [Русский](SHOWCASE.ru.md)
+
+NetMonitor zeigt, welche Programme auf deinem Windows-PC gerade mit wem verbunden sind, und lässt dich eingreifen: sperren, umleiten, bremsen, messen. Ein natives Desktop-Programm (C++ und Qt 6) für Windows 10 und 11, Version 1.0. Die Oberfläche gibt es in 13 Sprachen.
+
+![Netzansicht: der PC in der Mitte, darum die Programme und ihre Gegenstellen](img/de/netz.png)
+*Die Netzansicht. Die bewegten Punkte folgen dem gemessenen Verkehr. Verbindungen und Werte im Bild sind Beispiele.*
+
+## Für wen ist es geeignet?
+
+**Gut geeignet für**
+
+- **Neugierige und Vorsichtige**, die wissen wollen, welches Programm wohin funkt, und neue Programme erst nach Rückfrage ins Internet lassen möchten.
+- **Spieler und Vieltelefonierer**, bei denen ein Download den Ping hochtreibt.
+- **Alle mit einer wackeligen Leitung**, die herausfinden wollen, ob es am Kabel, am Router oder am Anbieter liegt.
+- **Technisch Interessierte**, die Adapter, DNS, MTU und TCP-Werte an einer Stelle einstellen wollen.
+
+**Weniger geeignet für**
+
+- **Firmen mit vielen PCs:** Es gibt keine zentrale Verwaltung.
+- **Die Steuerung des ganzen Heimnetzes:** NetMonitor sieht und bremst nur den PC, auf dem es läuft.
+- **Ersatz für einen Virenschutz:** Es erkennt keine Schadsoftware.
+- **PCs ohne Adminrechte:** Das Programm verlangt sie beim Start.
+
+## Was es kann
+
+### Netz: sehen, was läuft
+
+- Alle Verbindungen nach Programm, als bewegte Grafik und als Tabelle
+- Zu jeder Verbindung: Gegenstelle, Dienst, ungefährer Ort, Betreiber und Datenmenge
+- Filter für Internet, Heimnetz, eingehende und gerade aktive Verbindungen, dazu eine Suche
+- Eigene Ansicht für einzelne Pakete
+- Per Rechtsklick in Liste und Grafik: pausieren (auch für 5, 15 oder 60 Minuten), sperren, trennen oder umleiten
+
+Die Orte stammen aus einer mitgelieferten Datenbank. Dafür wird nichts im Internet abgefragt.
+
+### Firewall: neue Programme fragen erst
+
+<img src="img/de/nachfrage.png" width="430" alt="Nachfrage: curl.exe möchte ins Internet">
+
+- Unbekannte Programme bleiben gesperrt, bis du antwortest: *Erlauben*, *Nur dieses Mal* oder *Sperren*
+- Eigene Regeln für Programme, Adressen und Ports, auf Wunsch mit Ablaufzeit
+- Ports freigeben, auf Wunsch nur für das Heimnetz
+- Eingehende TCP-Verbindungen mit einem Haken sperren
+- *Alles sperren* trennt den PC sofort vom Netz
+
+Beim ersten Start gelten Programme, die in der ersten Minute online sind, als erlaubt. Windows-Kerndienste und Verbindungen ins Heimnetz gehen ohne Rückfrage hinaus.
+
+### Leitung: Bandbreite verteilen
+
+![Bandbreitensteuerung mit Download und Upload](img/de/bandbreite.png)
+*Bandbreitensteuerung, hier mit Beispielwerten.*
+
+- Verteilt die Leitung gerecht zwischen Programmen und hält Warteschlangen kurz (nach den Verfahren CAKE und FQ-CoDel)
+- Je Programm: Höchsttempo, Mindestbandbreite und Priorität
+- Misst die Kapazität der Leitung auf Knopfdruck
+- Senkt das Tempo von selbst, wenn die Antwortzeiten unter Last steigen
+- Lässt Verkehr im Heimnetz unberührt
+
+### Leitung: überwachen und testen
+
+![Leitungsüberwachung mit Ping, Jitter und Paketverlust](img/de/leitung.png)
+*Laufende Messung zum Router und ins Internet, hier mit Beispielwerten.*
+
+- Ping, Jitter und Paketverlust im Sekundentakt, getrennt für Router und Internet
+- Bufferbloat-Test mit Note von A+ bis F: Wie träge wird die Leitung unter Volllast?
+- Verlauf über bis zu 12 Monate, mit den Programmen, die am meisten verbrauchen
+- Erkennt Sprach- und Videoanrufe (RTP) und deren Paketverlust
+- Findet die passende Paketgröße (MTU) und stellt TCP-Werte ein. Die ursprünglichen TCP-Werte lassen sich wiederherstellen.
+
+### Leitung: Stabilitätstest
+
+![Stabilitätstest mit Router und zwei Zielen im Internet](img/de/stabilitaet.png)
+*Antwortzeiten von Router und Internet im Vergleich, hier mit Beispielwerten. Jeder Punkt auf der Linie ist eine echte Anfrage.*
+
+- Misst mehrere Ziele gleichzeitig, über 1 bis 60 Minuten oder bis zum Stopp, alle 0,25 bis 5 Sekunden
+- Zeigt Median, P95, Schwankung und Timeouts und erkennt, ob ein Ausfall am Router oder dahinter liegt
+- Lasttest auf Wunsch: Wie stark steigen die Antwortzeiten bei vollem Download und Upload?
+- Kann auch die HTTPS-Antwortzeit eines eigenen Servers messen. Dafür genügt eine Adresse, die mit Status 204 antwortet.
+- Export als CSV und JSON, auf Wunsch anonymisiert
+
+### Diagnose: den Fehler finden
+
+![WLAN-Ansicht mit Signalstärke und Kanalbelastung](img/de/wlan.png)
+*WLAN-Ansicht, hier mit Beispielwerten.*
+
+| Werkzeug | Beantwortet die Frage |
+|---|---|
+| Speedtest | Wie schnell ist die Leitung, und wie war es früher? |
+| DNS | Welcher DNS-Server antwortet am schnellsten? |
+| DNS-Test | Welche DNS-Server sieht das Internet, und erkennen sie gefälschte Antworten? |
+| Route (Traceroute, MTR) | Auf welcher Station gehen Pakete verloren? Export als CSV. |
+| WLAN | Wie gut ist der Empfang, welcher Kanal ist frei? |
+| Adapter prüfen | Stimmt etwas mit Verbindung, DNS, Paketgröße oder Kabel nicht? |
+| Abbrüche | Wann war die Leitung weg, und lag es am Router oder am Anbieter? |
+
+### Diagnose: DNS-Test
+
+![DNS-Test mit beobachteten Resolvern und DNSSEC-Prüfung](img/de/dnstest.png)
+*Der DNS-Test, hier mit Beispielwerten.*
+
+- Zeigt die eingerichteten DNS-Server je Adapter und die Resolver, die ein Testserver im Internet wirklich sieht
+- Vergleicht sie auf Wunsch mit den Anbietern, die du erwartest. So fällt auf, wenn DNS am VPN vorbeiläuft.
+- Prüft mit gültigen und absichtlich fehlerhaften Antworten, ob DNSSEC wirkt
+- Der Modus *Lokal* liest nur die Einstellungen und schickt nichts ins Internet. Exporte lassen sich maskieren.
+
+### Umleitung: Proxys je Programm oder Domain
+
+- Schickt einzelne Programme oder Domains über SOCKS5- oder HTTP-Proxys, zum Beispiel über einen laufenden Tor-Dienst
+- Wirkt bei Programmen, die den Windows-Proxy beachten, also bei Browsern und vielen Apps
+- **Gilt nicht für Spiele und UDP-Verkehr.** Diese gehen weiter direkt ins Netz.
+- Stellt den vorherigen Windows-Proxy beim Ausschalten wieder her
+
+### Adapter: Einstellungen mit Rückweg
+
+- IP-Adresse, Gateway, DNS, MTU, Metrik, Treiberoptionen und Protokolle an einer Stelle
+- Zeigt vor dem Übernehmen, was sich ändert
+- Fragt danach, ob die Verbindung noch geht. Ohne Antwort stellt es nach 30 Sekunden die alten Werte wieder her.
+
+### Nebenbei
+
+<img src="img/de/widget.png" width="264" alt="Desktop-Widget mit Download und Upload">
+
+Ein kleines Widget auf dem Desktop zeigt Download und Upload. Dazu kommen ein Symbol neben der Uhr, Autostart und Meldungen bei neuen Programmen oder Abbrüchen.
+
+### Sprachen
+
+- Deutsch, Englisch, Spanisch, Polnisch, Griechisch, Französisch, Italienisch, Portugiesisch, Niederländisch, Türkisch, Tschechisch, Rumänisch und Russisch
+- Wählbar unter *Einstellungen*, sonst richtet sich NetMonitor nach Windows
+- Eigene Sprachpakete: eine Datei in den Ordner `lang` legen, die Anleitung steht dort in `README.txt`
+- Der Installer ist deutsch. Meldungen, die von Windows oder Treibern kommen, werden nicht übersetzt.
+
+## Systemvoraussetzungen
+
+| | Minimum | Empfohlen |
+|---|---|---|
+| **Betriebssystem** | Windows 10 ab Version 1809, 64 Bit | Windows 11 oder aktuelles Windows 10, 64 Bit |
+| **Prozessor** | 2 Kerne, x64 | 4 Kerne oder mehr, vor allem für die Bandbreitensteuerung auf schnellen Leitungen |
+| **Arbeitsspeicher** | 4 GB | 8 GB oder mehr |
+| **Freier Speicherplatz** | 300 MB | 500 MB |
+| **Bildschirm** | 1280 × 720 (Fenster mindestens etwa 1230 × 700) | 1920 × 1080 |
+| **Rechte** | Administrator | Administrator |
+| **Zusätzlich** | [Npcap](https://npcap.com) | Npcap |
+
+**Woher die Werte kommen:** Windows-Version, 64 Bit, Fenstergröße, Adminrechte und Npcap ergeben sich aus dem Programm und aus Qt 6.10. Das installierte Programm belegt rund 200 MB. Prozessor und Arbeitsspeicher sind Schätzungen, auf schwachen PCs wurde nicht getestet.
+
+**Zur Einordnung:** Auf einem Ryzen 7 5800X3D brauchte NetMonitor bei wenig Verkehr etwa 60 MB Arbeitsspeicher und unter 2 % eines Prozessor-Threads. Mit geöffnetem Fenster waren es rund 230 MB.
+
+## Installation
+
+1. `NetMonitor-Setup.exe` starten.
+2. Fehlt Npcap oder ist es veraltet, lädt das Setup die aktuelle Version von npcap.com, prüft ihre Signatur und startet den Installer von Npcap. Dort klickst du dich kurz durch; still installieren lässt sich die kostenlose Ausgabe nicht. Ohne Npcap fehlen die mitgelesenen Pakete und damit die Datenmengen.
+3. NetMonitor starten und die Adminabfrage bestätigen.
+
+## Gut zu wissen
+
+- **Sperren, Umleitung und Bandbreitensteuerung wirken nur, solange NetMonitor läuft.** Die Windows-Firewall bleibt unabhängig davon aktiv.
+- **Datenverbrauch:** Speedtest, Bufferbloat-Test und Kalibrierung verbrauchen je nach Tempo bis zu 1 GB, der Lasttest im Stabilitätstest auf schnellen Leitungen mehrere GB. Die Tests verteilen sich auf Server von Hetzner, Cloudflare, FS IT-Systeme, Clouvider und CESNET.
+- **Leitungsüberwachung:** Sie schickt jede Sekunde ein kleines Testpaket an deinen Router und an 1.1.1.1 (Cloudflare) und lässt sich abschalten.
+- **DNS-Test:** Mit externem Test sieht der Dienst dnscheck.tools die Adressen deiner DNS-Resolver, und ipify.org sieht deine öffentliche IP. Er startet nur auf Knopfdruck.
+- **Gespeicherte Daten:** Einstellungen und Verlauf liegen auf deinem PC unter `%APPDATA%\NetMonitor`. Messungen des Stabilitätstests werden nach 30 Tagen gelöscht, Ergebnisse des DNS-Tests gar nicht gespeichert. Proxy-Passwörter werden verschlüsselt gespeichert.
+- **Virenschutz:** Die Bandbreitensteuerung nutzt den Treiber WinDivert. Manche Schutzprogramme blockieren ihn.
+
+## Verwendete Komponenten
+
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 oder GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) und AS-Daten von [Route Views](https://www.routeviews.org) (CC BY 4.0).

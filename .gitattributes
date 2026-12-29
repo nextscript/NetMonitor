@@ -1,0 +1,3 @@
+# Dateien unverändert lassen (gemischte Zeilenenden, BOM in PowerShell-Skripten)
+* -text
+*.nsi linguist-language=NSIS

@@ -1,0 +1,167 @@
+# NetMonitor
+
+[Deutsch](SHOWCASE.de.md) · [English](SHOWCASE.en.md) · [Español](SHOWCASE.es.md) · [Polski](SHOWCASE.pl.md) · [Ελληνικά](SHOWCASE.el.md) · [Français](SHOWCASE.fr.md) · [Italiano](SHOWCASE.it.md) · [Português](SHOWCASE.pt.md) · [Nederlands](SHOWCASE.nl.md) · [Türkçe](SHOWCASE.tr.md) · **Čeština** · [Română](SHOWCASE.ro.md) · [Русский](SHOWCASE.ru.md)
+
+NetMonitor ukazuje, které programy na vašem počítači s Windows právě s kým komunikují, a umožní vám zasáhnout: blokovat, přesměrovat, zpomalit, měřit. Je to nativní program pro plochu (C++ a Qt 6) pro Windows 10 a 11, verze 1.0. Rozhraní je k dispozici ve 13 jazycích.
+
+![Zobrazení sítě: uprostřed počítač, kolem programy a jejich protějšky](img/cs/netz.png)
+*Zobrazení sítě. Pohyblivé body sledují naměřený provoz. Připojení a hodnoty na obrázku jsou příklady.*
+
+## Pro koho se hodí?
+
+**Dobře se hodí pro**
+
+- **Zvědavé a opatrné**, kteří chtějí vědět, kam se který program připojuje, a nové programy pouštět na internet až po dotazu.
+- **Hráče a lidi, kteří hodně volají**, když jim stahování zvedá ping.
+- **Každého s nestabilní linkou**, kdo chce zjistit, zda je chyba v kabelu, routeru nebo u poskytovatele.
+- **Technicky zaměřené**, kteří chtějí nastavit adaptéry, DNS, MTU a hodnoty TCP na jednom místě.
+
+**Méně se hodí pro**
+
+- **Firmy s mnoha počítači:** chybí centrální správa.
+- **Řízení celé domácí sítě:** NetMonitor vidí a zpomaluje jen počítač, na kterém běží.
+- **Náhradu antiviru:** nerozpozná škodlivý software.
+- **Počítače bez práv správce:** program je při spuštění vyžaduje.
+
+## Co umí
+
+### Síť: vidět, co se děje
+
+- Všechna připojení podle programů, jako pohyblivá grafika i jako tabulka
+- U každého připojení: protějšek, služba, přibližné místo, provozovatel a množství dat
+- Filtry pro internet, domácí síť, příchozí a právě aktivní připojení a k tomu hledání
+- Vlastní zobrazení jednotlivých paketů
+- Pravým tlačítkem v seznamu nebo grafice: pozastavit (i na 5, 15 nebo 60 minut), blokovat, odpojit nebo přesměrovat
+
+Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na internetu.
+
+### Firewall: nové programy se nejdřív zeptají
+
+<img src="img/cs/nachfrage.png" width="430" alt="Dotaz: curl.exe chce na internet">
+
+- Neznámé programy zůstávají blokované, dokud neodpovíte: *Povolit*, *Jen tentokrát* nebo *Blokovat*
+- Vlastní pravidla pro programy, adresy a porty, na přání s časovým omezením
+- Otevření portů, na přání jen pro domácí síť
+- Blokování příchozích připojení TCP jedním zaškrtnutím
+- *Blokovat vše* okamžitě odpojí počítač od sítě
+
+Při prvním spuštění se programy, které jsou online v první minutě, považují za povolené. Základní služby Windows a připojení do domácí sítě odcházejí bez dotazu.
+
+### Linka: rozdělení šířky pásma
+
+![Řízení šířky pásma se stahováním a odesíláním](img/cs/bandbreite.png)
+*Řízení šířky pásma, zde s ukázkovými hodnotami.*
+
+- Dělí linku spravedlivě mezi programy a drží krátké fronty (podle metod CAKE a FQ-CoDel)
+- Pro každý program: nejvyšší rychlost, zaručené minimum a priorita
+- Změří kapacitu linky jedním tlačítkem
+- Sám sníží rychlost, když při zátěži rostou doby odezvy
+- Provozu v domácí síti se nedotýká
+
+### Linka: sledování a testy
+
+![Sledování linky s pingem, jitterem a ztrátou paketů](img/cs/leitung.png)
+*Průběžné měření k routeru a do internetu, zde s ukázkovými hodnotami.*
+
+- Ping, jitter a ztráta paketů každou sekundu, zvlášť pro router a internet
+- Test bufferbloatu se známkou od A+ do F: jak moc linka zpomalí při plné zátěži?
+- Historie až 12 měsíců s programy, které spotřebují nejvíc
+- Rozpozná hlasové a video hovory (RTP) a jejich ztrátu paketů
+- Najde vhodnou velikost paketů (MTU) a nastaví hodnoty TCP. Původní hodnoty TCP lze obnovit.
+
+### Linka: test stability
+
+![Test stability s routerem a dvěma cíli na internetu](img/cs/stabilitaet.png)
+*Porovnání dob odezvy routeru a internetu, zde s ukázkovými hodnotami. Každý bod na lince je skutečný požadavek.*
+
+- Měří více cílů najednou, 1 až 60 minut nebo do zastavení, každých 0,25 až 5 sekund
+- Ukazuje medián, P95, kolísání a vypršení času a pozná, zda je výpadek u routeru, nebo až za ním
+- Volitelný test zátěže: o kolik vzrostou doby odezvy při plném stahování a odesílání?
+- Umí měřit i dobu odezvy HTTPS vlastního serveru. Stačí adresa, která odpoví stavem 204.
+- Export do CSV a JSON, na přání anonymně
+
+### Diagnostika: najít chybu
+
+![Zobrazení Wi-Fi se silou signálu a vytížením kanálů](img/cs/wlan.png)
+*Zobrazení Wi-Fi, zde s ukázkovými hodnotami.*
+
+| Nástroj | Odpovídá na otázku |
+|---|---|
+| Test rychlosti | Jak rychlá je linka a jaká byla dřív? |
+| DNS | Který server DNS odpovídá nejrychleji? |
+| Test DNS | Které servery DNS vidí internet a poznají podvržené odpovědi? |
+| Trasa (traceroute, MTR) | Na které zastávce se ztrácejí pakety? Export do CSV. |
+| Wi-Fi | Jak dobrý je příjem a který kanál je volný? |
+| Kontrola adaptéru | Je něco v nepořádku s připojením, DNS, velikostí paketů nebo kabelem? |
+| Výpadky | Kdy linka vypadla a mohl za to router, nebo poskytovatel? |
+
+### Diagnostika: test DNS
+
+![Test DNS s pozorovanými resolvery a kontrolou DNSSEC](img/cs/dnstest.png)
+*Test DNS, zde s ukázkovými hodnotami.*
+
+- Ukazuje servery DNS nastavené na každém adaptéru a resolvery, které testovací server na internetu skutečně vidí
+- Na přání je porovná s poskytovateli, které očekáváte. Tak se pozná, když DNS obchází VPN.
+- Platnými a záměrně vadnými odpověďmi ověří, zda funguje DNSSEC
+- Režim *Místní* jen čte nastavení a nic neposílá do internetu. Exporty lze maskovat.
+
+### Přesměrování: proxy podle programu nebo domény
+
+- Posílá jednotlivé programy nebo domény přes proxy SOCKS5 nebo HTTP, například přes běžící službu Tor
+- Funguje u programů, které respektují proxy Windows, tedy u prohlížečů a mnoha aplikací
+- **Neplatí pro hry a provoz UDP.** Ty jdou dál přímo do sítě.
+- Při vypnutí obnoví předchozí proxy Windows
+
+### Adaptéry: nastavení s cestou zpět
+
+- Adresa IP, brána, DNS, MTU, metrika, volby ovladače a protokoly na jednom místě
+- Před použitím ukáže, co se změní
+- Potom se zeptá, zda připojení ještě funguje. Bez odpovědi po 30 sekundách vrátí staré hodnoty.
+
+### A navíc
+
+<img src="img/cs/widget.png" width="264" alt="Widget na ploše se stahováním a odesíláním">
+
+Malý widget na ploše ukazuje stahování a odesílání. K tomu ikona vedle hodin, automatické spouštění a upozornění na nové programy nebo výpadky.
+
+### Jazyky
+
+- Němčina, angličtina, španělština, polština, řečtina, francouzština, italština, portugalština, nizozemština, turečtina, čeština, rumunština a ruština
+- Volí se v části *Nastavení*, jinak se NetMonitor řídí podle Windows
+- Vlastní jazykové balíčky: vložte soubor do složky `lang`, návod je tam v `README.txt`
+- Instalátor je v němčině. Hlášení z Windows nebo ovladačů se nepřekládají.
+
+## Systémové požadavky
+
+| | Minimum | Doporučeno |
+|---|---|---|
+| **Operační systém** | Windows 10 od verze 1809, 64 bitů | Windows 11 nebo aktuální Windows 10, 64 bitů |
+| **Procesor** | 2 jádra, x64 | 4 jádra nebo více, hlavně pro řízení šířky pásma na rychlých linkách |
+| **Paměť** | 4 GB | 8 GB nebo více |
+| **Volné místo na disku** | 300 MB | 500 MB |
+| **Obrazovka** | 1280 × 720 (okno alespoň asi 1230 × 700) | 1920 × 1080 |
+| **Oprávnění** | Správce | Správce |
+| **Navíc** | [Npcap](https://npcap.com) | Npcap |
+
+**Odkud hodnoty pocházejí:** verze Windows, 64 bitů, velikost okna, práva správce a Npcap vyplývají z programu a z Qt 6.10. Nainstalovaný program zabírá asi 200 MB. Procesor a paměť jsou odhady, na slabých počítačích se netestovalo.
+
+**Pro představu:** na Ryzen 7 5800X3D při malém provozu potřeboval NetMonitor asi 60 MB paměti a méně než 2 % jednoho vlákna procesoru. S otevřeným oknem to bylo asi 230 MB.
+
+## Instalace
+
+1. Spusťte `NetMonitor-Setup.exe`.
+2. Pokud Npcap chybí nebo je zastaralý, instalátor stáhne aktuální verzi z npcap.com, ověří její podpis a spustí instalátor Npcap. Tím krátce proklikáte sami; bezplatné vydání nelze instalovat potichu. Bez Npcap chybí zachycené pakety, a tedy i množství dat.
+3. Spusťte NetMonitor a potvrďte dotaz na práva správce.
+
+## Dobré vědět
+
+- **Blokování, přesměrování a řízení šířky pásma působí jen tehdy, když NetMonitor běží.** Firewall Windows zůstává nezávisle aktivní.
+- **Spotřeba dat:** test rychlosti, test bufferbloatu a kalibrace spotřebují podle rychlosti až 1 GB, test zátěže v testu stability na rychlých linkách několik GB. Testy se rozdělují na servery Hetzner, Cloudflare, FS IT-Systeme, Clouvider a CESNET.
+- **Sledování linky:** každou sekundu posílá malý testovací paket na váš router a na 1.1.1.1 (Cloudflare) a lze je vypnout.
+- **Test DNS:** při externím testu vidí služba dnscheck.tools adresy vašich resolverů DNS a ipify.org vaši veřejnou IP. Spustí se jen stiskem tlačítka.
+- **Uložená data:** nastavení a historie jsou ve vašem počítači v `%APPDATA%\NetMonitor`. Měření testu stability se po 30 dnech mažou, výsledky testu DNS se vůbec neukládají. Hesla k proxy se ukládají šifrovaně.
+- **Antivirus:** řízení šířky pásma používá ovladač WinDivert. Některé ochranné programy ho blokují.
+
+## Použité součásti
+
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 nebo GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) a data AS z [Route Views](https://www.routeviews.org) (CC BY 4.0).

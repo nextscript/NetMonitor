@@ -1,0 +1,130 @@
+O NetMonitor mostra que programas do teu PC com Windows estão a comunicar e com quem, e deixa-te intervir: bloquear, desviar, travar, medir. É um programa de secretária nativo (C++ e Qt 6) para Windows 10 e 11, versão 1.0. A interface existe em 13 línguas.
+Vista de rede: o PC no centro, à volta os programas e os seus destinos
+A vista de rede. Os pontos em movimento seguem o tráfego medido. As ligações e os valores na imagem são exemplos.
+Para quem é?
+Adequado para
+**Curiosos e cautelosos** que querem saber para onde cada programa comunica e que os novos perguntem antes de ir à Internet.
+**Jogadores e quem faz muitas chamadas**, quando uma transferência faz subir o ping.
+**Quem tem uma linha instável** e quer descobrir se a culpa é do cabo, do router ou do operador.
+**Interessados em tecnologia** que querem ajustar adaptadores, DNS, MTU e valores TCP num só sítio.
+Menos adequado para
+**Empresas com muitos PC:** não há gestão central.
+**Controlar toda a rede doméstica:** o NetMonitor só vê e trava o PC em que está a correr.
+**Substituir um antivírus:** não deteta software malicioso.
+**PC sem direitos de administrador:** o programa pede-os ao arrancar.
+O que faz
+Rede: ver o que se passa
+Todas as ligações por programa, em gráfico animado e em tabela
+De cada ligação: destino, serviço, local aproximado, operador e volume de dados
+Filtros para Internet, rede doméstica, ligações de entrada e ativas, mais uma pesquisa
+Vista própria para pacotes individuais
+Com o botão direito na lista ou no gráfico: pausar (também por 5, 15 ou 60 minutos), bloquear, desligar ou desviar
+Os locais vêm de uma base de dados incluída. Nada é consultado na Internet para isso.
+Firewall: os programas novos perguntam primeiro
+Pergunta: curl.exe quer aceder à Internet
+Os programas desconhecidos ficam bloqueados até responderes: *Permitir*, *Só desta vez* ou *Bloquear*
+Regras próprias para programas, endereços e portas, com prazo se quiseres
+Abrir portas, se quiseres só para a rede doméstica
+Bloquear ligações TCP de entrada com uma caixa de seleção
+*Bloquear tudo* desliga logo o PC da rede
+No primeiro arranque, os programas que estiverem em linha no primeiro minuto contam como permitidos. Os serviços essenciais do Windows e as ligações à rede doméstica saem sem perguntar.
+Linha: repartir a largura de banda
+Controlo da largura de banda com transferência e envio
+Controlo da largura de banda, aqui com valores de exemplo.
+Reparte a linha de forma justa entre os programas e mantém as filas curtas (segundo os métodos CAKE e FQ-CoDel)
+Por programa: velocidade máxima, mínimo garantido e prioridade
+Mede a capacidade da linha com um botão
+Baixa a velocidade sozinho quando os tempos de resposta sobem sob carga
+Não mexe no tráfego da rede doméstica
+Linha: monitorizar e testar
+Monitorização da linha com ping, jitter e perda de pacotes
+Medição contínua até ao router e à Internet, aqui com valores de exemplo.
+Ping, jitter e perda de pacotes a cada segundo, em separado para router e Internet
+Teste de bufferbloat com nota de A+ a F: quão lenta fica a linha em plena carga?
+Histórico até 12 meses, com os programas que mais gastam
+Reconhece chamadas de voz e vídeo (RTP) e a sua perda de pacotes
+Encontra o tamanho certo dos pacotes (MTU) e ajusta valores TCP. Os valores TCP originais podem ser repostos.
+Linha: teste de estabilidade
+Teste de estabilidade com o router e dois destinos na Internet
+Tempos de resposta do router e da Internet comparados, aqui com valores de exemplo. Cada ponto na linha é um pedido real.
+Mede vários destinos ao mesmo tempo, durante 1 a 60 minutos ou até parares, a cada 0,25 a 5 segundos
+Mostra mediana, P95, variação e pedidos sem resposta, e reconhece se uma falha está no router ou depois dele
+Teste de carga opcional: quanto sobem os tempos de resposta com transferência e envio no máximo?
+Também mede o tempo de resposta HTTPS de um servidor teu. Basta um endereço que responda com o estado 204.
+Exportação em CSV e JSON, anónima se quiseres
+Diagnóstico: encontrar a falha
+Vista Wi-Fi com intensidade do sinal e ocupação dos canais
+Vista Wi-Fi, aqui com valores de exemplo.
+Ferramenta
+Responde à pergunta
+Teste de velocidade
+Quão rápida é a linha, e como era antes?
+DNS
+Que servidor DNS responde mais depressa?
+Teste de DNS
+Que servidores DNS vê a Internet, e detetam respostas falsificadas?
+Rota (traceroute, MTR)
+Em que etapa se perdem pacotes? Exportação em CSV.
+Wi-Fi
+Como está o sinal e que canal está livre?
+Verificar adaptador
+Há algo errado com a ligação, o DNS, o tamanho dos pacotes ou o cabo?
+Quebras
+Quando caiu a linha, e foi o router ou o operador?
+Diagnóstico: teste de DNS
+Teste de DNS com os resolvedores observados e a verificação DNSSEC
+O teste de DNS, aqui com valores de exemplo.
+Mostra os servidores DNS definidos em cada adaptador e os resolvedores que um servidor de teste na Internet vê de facto
+Se quiseres, compara-os com os fornecedores que esperas. Assim nota-se quando o DNS contorna a VPN.
+Verifica com respostas válidas e propositadamente incorretas se o DNSSEC funciona
+O modo *Local* só lê as definições e não envia nada para a Internet. As exportações podem ser mascaradas.
+Desvio: proxies por programa ou domínio
+Envia programas ou domínios por proxies SOCKS5 ou HTTP, por exemplo por um serviço Tor em execução
+Funciona com programas que respeitam o proxy do Windows, ou seja, navegadores e muitas aplicações
+**Não se aplica a jogos nem a tráfego UDP.** Estes continuam a sair diretamente.
+Ao desligar, repõe o proxy anterior do Windows
+Adaptadores: definições com caminho de volta
+Endereço IP, gateway, DNS, MTU, métrica, opções do controlador e protocolos num só sítio
+Mostra o que vai mudar antes de aplicar
+Depois pergunta se a ligação ainda funciona. Sem resposta, repõe os valores antigos ao fim de 30 segundos.
+E ainda
+Widget de secretária com transferência e envio
+Um pequeno widget na secretária mostra transferência e envio. Há também um ícone junto ao relógio, arranque automático e avisos de programas novos ou quebras.
+Línguas
+Alemão, inglês, espanhol, polaco, grego, francês, italiano, português, neerlandês, turco, checo, romeno e russo
+Escolhe-se em *Definições*; caso contrário, o NetMonitor segue o Windows
+Pacotes de língua próprios: põe um ficheiro na pasta `lang`; as instruções estão lá, em `README.txt`
+O instalador está em alemão. As mensagens do Windows ou dos controladores não são traduzidas.
+Requisitos do sistema
+Mínimo
+Recomendado
+Sistema operativo
+Windows 10 a partir da versão 1809, 64 bits
+Windows 11 ou Windows 10 atualizado, 64 bits
+Processador
+2 núcleos, x64
+4 núcleos ou mais, sobretudo para o controlo da largura de banda em linhas rápidas
+Memória
+8 GB ou mais
+Espaço livre em disco
+Ecrã
+1280 × 720 (janela de pelo menos cerca de 1230 × 700)
+Direitos
+Administrador
+Administrador
+Também necessário
+**De onde vêm os valores:** a versão do Windows, os 64 bits, o tamanho da janela, os direitos de administrador e o Npcap resultam do programa e do Qt 6.10. O programa instalado ocupa cerca de 200 MB. Processador e memória são estimativas; não foi testado em PC fracos.
+**Para referência:** num Ryzen 7 5800X3D com pouco tráfego, o NetMonitor usou cerca de 60 MB de memória e menos de 2 % de uma thread do processador. Com a janela aberta foram cerca de 230 MB.
+Instalação
+Executa `NetMonitor-Setup.exe`.
+Se o Npcap faltar ou estiver desatualizado, o instalador descarrega a versão atual de npcap.com, verifica a assinatura e inicia o instalador do Npcap. Aí bastam alguns cliques; a edição gratuita não permite instalação silenciosa. Sem o Npcap faltam os pacotes capturados e, por isso, os volumes de dados.
+Inicia o NetMonitor e confirma o pedido de administrador.
+Bom saber
+**Bloqueio, desvio e controlo da largura de banda só atuam enquanto o NetMonitor está a correr.** A firewall do Windows continua ativa por si.
+**Consumo de dados:** o teste de velocidade, o teste de bufferbloat e a calibração gastam até 1 GB conforme a velocidade, e o teste de carga do teste de estabilidade vários GB em linhas rápidas. Os testes repartem-se por servidores da Hetzner, Cloudflare, FS IT-Systeme, Clouvider e CESNET.
+**Monitorização da linha:** envia a cada segundo um pequeno pacote de teste ao teu router e a 1.1.1.1 (Cloudflare) e pode ser desligada.
+**Teste de DNS:** com o teste externo, o serviço dnscheck.tools vê os endereços dos teus resolvedores DNS e o ipify.org vê o teu IP público. Só começa quando carregas no botão.
+**Dados guardados:** definições e histórico ficam no teu PC em `%APPDATA%\NetMonitor`. As medições do teste de estabilidade são apagadas ao fim de 30 dias; os resultados do teste de DNS não são guardados. As palavras-passe dos proxies são guardadas cifradas.
+**Antivírus:** o controlo da largura de banda usa o controlador WinDivert. Alguns programas de proteção bloqueiam-no.
+Componentes usados
+Qt 6, [Npcap](https://npcap.com), WinDivert (LGPL v3 ou GPL v2), [IP Geolocation by DB-IP](https://db-ip.com) (CC BY 4.0) e dados AS de [Route Views](https://www.routeviews.org) (CC BY 4.0).

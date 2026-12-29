@@ -1,0 +1,180 @@
+﻿; NetMonitor-Setup für alle Benutzer dieses PCs. Bauen mit setup.bat
+Unicode true
+SetCompressor /SOLID lzma
+!include MUI2.nsh
+!include LogicLib.nsh
+!include x64.nsh
+!include WinVer.nsh
+!include FileFunc.nsh
+!define VERSION "1.0.0"
+!ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
+  !define ROOT HKCU
+  !define KEY "Software\NetMonitorSetupTest"
+  !define CONTEXT current
+  !define LINK "NetMonitor Setup-Test"
+  RequestExecutionLevel user
+  OutFile "${OUT}"
+!else
+  !define ROOT HKLM
+  !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NetMonitor"
+  !define CONTEXT all
+  !define LINK "NetMonitor"
+  RequestExecutionLevel admin
+  OutFile "..\dist\NetMonitor-Setup.exe"
+!endif
+Name "NetMonitor"
+BrandingText "NetMonitor ${VERSION}"
+InstallDir "$PROGRAMFILES64\NetMonitor"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey ProductName "NetMonitor"
+VIAddVersionKey FileDescription "NetMonitor Setup"
+VIAddVersionKey FileVersion "${VERSION}"
+VIAddVersionKey LegalCopyright ""
+!define MUI_ICON "..\res\icon.ico"
+!define MUI_UNICON "..\res\icon.ico"
+!define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TEXT "NetMonitor wird für alle Benutzer dieses PCs installiert.$\r$\n$\r$\nFalls NetMonitor gerade läuft, beende es bitte vorher: Rechtsklick auf das Symbol neben der Uhr, dann Beenden."
+!define MUI_COMPONENTSPAGE_NODESC
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_TEXT "NetMonitor starten"
+!define MUI_FINISHPAGE_RUN_FUNCTION Launch
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE German
+
+!macro WAITCLOSED ; eine laufende EXE lässt sich nicht zum Schreiben öffnen
+  ${If} ${FileExists} "$INSTDIR\NetMonitor.exe"
+    ${Do}
+      ClearErrors
+      FileOpen $0 "$INSTDIR\NetMonitor.exe" a
+      ${IfNot} ${Errors}
+        FileClose $0
+        ${Break}
+      ${EndIf}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "NetMonitor läuft noch. Bitte beenden: Rechtsklick auf das Symbol neben der Uhr, dann Beenden." /SD IDCANCEL IDRETRY +3
+      SetErrorLevel 2
+      Abort "NetMonitor läuft noch."
+    ${Loop}
+  ${EndIf}
+!macroend
+
+Function .onInit
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_ICONSTOP "NetMonitor braucht Windows 10 oder 11 mit 64 Bit." /SD IDOK
+    Abort
+  ${EndIf}
+  SetRegView 64
+  ReadRegStr $0 ${ROOT} "${KEY}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIf} $INSTDIR == "$PROGRAMFILES64\NetMonitor"
+    StrCpy $INSTDIR $0
+  ${EndIf}
+FunctionEnd
+Function .onVerifyInstDir ; immer ein eigener Ordner
+  ${GetFileName} "$INSTDIR" $0
+  ${If} $0 != "NetMonitor"
+    StrCpy $INSTDIR "$INSTDIR\NetMonitor"
+  ${EndIf}
+FunctionEnd
+Function Launch
+  Exec '"$INSTDIR\NetMonitor.exe"'
+FunctionEnd
+
+Function Npcap ; aktuelle Version von npcap.com holen, falls sie fehlt oder veraltet ist
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\npcap.ps1" "npcap.ps1"
+  !define PS '"$WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\npcap.ps1"'
+  DetailPrint "Npcap wird geprüft …"
+  nsExec::ExecToStack '${PS} -Look'
+  Pop $0
+  Pop $1
+  StrCpy $2 $1 5
+  ${If} $2 == "aktue"
+    DetailPrint "Npcap ist aktuell."
+    Return
+  ${EndIf}
+  StrCpy $2 $1 3
+  ${If} $2 == "alt"
+    MessageBox MB_YESNO|MB_ICONQUESTION "Auf diesem PC ist eine ältere Version des Treibers Npcap installiert. Jetzt aktualisieren?" IDYES get
+    Return
+  ${ElseIf} $0 != 0
+  ${AndIf} ${FileExists} "$WINDIR\System32\Npcap\wpcap.dll" ; ohne Internet genügt die vorhandene Version
+    Return
+  ${EndIf}
+  get:
+  DetailPrint "Npcap wird geladen. Danach öffnet sich der Installer von Npcap …"
+  !ifdef TEST
+    nsExec::ExecToStack '${PS} -Dry'
+  !else
+    nsExec::ExecToStack '${PS}'
+  !endif
+  Pop $0
+  Pop $1
+  DetailPrint "Npcap: $1"
+  ${If} $0 != 0
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "Npcap ließ sich nicht automatisch laden. NetMonitor braucht diesen kostenlosen Treiber zum Anzeigen der Verbindungen. Seite npcap.com jetzt öffnen?" IDNO +2
+    ExecShell open "https://npcap.com/#download"
+  ${EndIf}
+FunctionEnd
+
+Section "NetMonitor" Main
+  SectionIn RO
+  SetShellVarContext ${CONTEXT}
+  SetRegView 64
+  !insertmacro WAITCLOSED
+  SetOutPath "$INSTDIR"
+  File /r /x windivert "..\dist\NetMonitor\*"
+  SetOutPath "$INSTDIR\windivert" ; der Treiber kann noch geladen sein, gleiche Dateien bleiben unberührt
+  SetOverwrite ifdiff
+  File "..\dist\NetMonitor\windivert\*"
+  SetOverwrite on
+  SetOutPath "$INSTDIR"
+  WriteUninstaller "$INSTDIR\Deinstallieren.exe"
+  CreateShortcut "$SMPROGRAMS\${LINK}.lnk" "$INSTDIR\NetMonitor.exe"
+  WriteRegStr ${ROOT} "${KEY}" "DisplayName" "NetMonitor"
+  WriteRegStr ${ROOT} "${KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr ${ROOT} "${KEY}" "DisplayIcon" "$INSTDIR\NetMonitor.exe"
+  WriteRegStr ${ROOT} "${KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr ${ROOT} "${KEY}" "UninstallString" '"$INSTDIR\Deinstallieren.exe"'
+  WriteRegStr ${ROOT} "${KEY}" "QuietUninstallString" '"$INSTDIR\Deinstallieren.exe" /S'
+  WriteRegDWORD ${ROOT} "${KEY}" "NoModify" 1
+  WriteRegDWORD ${ROOT} "${KEY}" "NoRepair" 1
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  WriteRegDWORD ${ROOT} "${KEY}" "EstimatedSize" $0
+  ${IfNot} ${Silent} ; der freie Npcap-Installer lässt sich nur sichtbar ausführen
+    Call Npcap
+  ${EndIf}
+SectionEnd
+Section /o "Symbol auf dem Desktop" Desk
+  SetShellVarContext ${CONTEXT}
+  CreateShortcut "$DESKTOP\${LINK}.lnk" "$INSTDIR\NetMonitor.exe"
+SectionEnd
+
+Section Uninstall
+  SetShellVarContext ${CONTEXT}
+  SetRegView 64
+  !insertmacro WAITCLOSED
+  !ifndef TEST
+    nsExec::Exec '"$WINDIR\System32\schtasks.exe" /delete /f /tn "${TASK}"'
+    Pop $0
+    ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\WinDivert" "ImagePath"
+    ${If} $1 == "\??\$INSTDIR\windivert\WinDivert64.sys" ; nur den eigenen Treiber entladen, andere Programme nutzen ihn vielleicht auch
+      nsExec::Exec '"$WINDIR\System32\sc.exe" stop WinDivert'
+      Pop $0
+      nsExec::Exec '"$WINDIR\System32\sc.exe" delete WinDivert'
+      Pop $0
+    ${EndIf}
+  !endif
+  !include "${LIST}"
+  Delete "$INSTDIR\Deinstallieren.exe"
+  RMDir "$INSTDIR"
+  Delete "$SMPROGRAMS\${LINK}.lnk"
+  Delete "$DESKTOP\${LINK}.lnk"
+  DeleteRegKey ${ROOT} "${KEY}"
+SectionEnd
