@@ -888,7 +888,7 @@
   "Neu verbinden": "Riconnetti",
   "Alten DNS-Server zurückholen": "Ripristina vecchio server DNS",
   "Dienst entfernen": "Rimuovi servizio",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "Rimuovere il servizio DNS? Windows riavrà il vecchio server DNS. Regole, liste e cronologia vengono eliminate.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "Rimuovere il servizio DNS? Windows riavrà il vecchio server DNS. Le impostazioni e le liste restano salvate.",
   "Der DNS-Dienst ist entfernt.": "Il servizio DNS è stato rimosso.",
   "Anfragen an die Resolver": "Richieste ai resolver",
   "Upstream-Timeout (Sekunden)": "Timeout upstream (secondi)",

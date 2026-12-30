@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include WinVer.nsh
 !include FileFunc.nsh
-!define VERSION "1.1.6"
+!define VERSION "1.1.7"
 !ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
   !define ROOT HKCU
   !define KEY "Software\NetMonitorSetupTest"
@@ -209,7 +209,7 @@ Section Uninstall
   !ifndef TEST
     ${If} ${FileExists} "$INSTDIR\netmonitor-dns.exe"
       DetailPrint "DNS-Dienst wird entfernt, der alte DNS-Server kommt zurück …"
-      nsExec::Exec '"$INSTDIR\netmonitor-dns.exe" uninstall'
+      nsExec::Exec '"$INSTDIR\netmonitor-dns.exe" purge'
       Pop $0
       ${If} $0 != 0 ; ohne den alten DNS-Server gäbe es danach kein Internet
         MessageBox MB_ICONSTOP "Der alte DNS-Server ließ sich nicht zurückholen. NetMonitor bleibt deshalb installiert. Stelle DNS am Netzwerkadapter auf automatisch und versuche es dann noch einmal." /SD IDOK

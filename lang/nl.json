@@ -888,7 +888,7 @@
   "Neu verbinden": "Opnieuw verbinden",
   "Alten DNS-Server zurückholen": "Oude DNS-server terughalen",
   "Dienst entfernen": "Dienst verwijderen",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "De DNS-dienst verwijderen? Windows krijgt de oude DNS-server terug. Regels, lijsten en geschiedenis worden gewist.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "De DNS-dienst verwijderen? Windows krijgt de oude DNS-server terug. Instellingen en lijsten blijven opgeslagen.",
   "Der DNS-Dienst ist entfernt.": "De DNS-dienst is verwijderd.",
   "Anfragen an die Resolver": "Aanvragen aan de resolvers",
   "Upstream-Timeout (Sekunden)": "Upstream-time-out (seconden)",

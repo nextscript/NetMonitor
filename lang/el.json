@@ -888,7 +888,7 @@
   "Neu verbinden": "Επανασύνδεση",
   "Alten DNS-Server zurückholen": "Επαναφορά παλιού διακομιστή DNS",
   "Dienst entfernen": "Κατάργηση υπηρεσίας",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "Κατάργηση της υπηρεσίας DNS; Τα Windows παίρνουν πίσω τον παλιό διακομιστή DNS. Κανόνες, λίστες και ιστορικό διαγράφονται.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "Κατάργηση της υπηρεσίας DNS; Τα Windows επαναφέρουν τον προηγούμενο διακομιστή DNS. Οι ρυθμίσεις και οι λίστες παραμένουν αποθηκευμένες.",
   "Der DNS-Dienst ist entfernt.": "Η υπηρεσία DNS καταργήθηκε.",
   "Anfragen an die Resolver": "Ερωτήματα προς τους διακομιστές",
   "Upstream-Timeout (Sekunden)": "Χρονικό όριο διακομιστή (δευτ.)",

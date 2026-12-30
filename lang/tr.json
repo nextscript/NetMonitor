@@ -888,7 +888,7 @@
   "Neu verbinden": "Yeniden bağlan",
   "Alten DNS-Server zurückholen": "Eski DNS sunucusunu geri getir",
   "Dienst entfernen": "Hizmeti kaldır",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "DNS hizmeti kaldırılsın mı? Windows eski DNS sunucusunu geri alır. Kurallar, listeler ve geçmiş silinir.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "DNS hizmeti kaldırılsın mı? Windows eski DNS sunucusunu geri alır. Ayarlar ve listeler kayıtlı kalır.",
   "Der DNS-Dienst ist entfernt.": "DNS hizmeti kaldırıldı.",
   "Anfragen an die Resolver": "Sunuculara giden sorgular",
   "Upstream-Timeout (Sekunden)": "Sunucu zaman aşımı (saniye)",

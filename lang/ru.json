@@ -888,7 +888,7 @@
   "Neu verbinden": "Подключиться заново",
   "Alten DNS-Server zurückholen": "Вернуть старый DNS-сервер",
   "Dienst entfernen": "Удалить службу",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "Удалить службу DNS? Windows получит обратно старый DNS-сервер. Правила, списки и история будут удалены.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "Удалить службу DNS? Windows вернётся к прежнему DNS-серверу. Настройки и списки сохранятся.",
   "Der DNS-Dienst ist entfernt.": "Служба DNS удалена.",
   "Anfragen an die Resolver": "Запросы к серверам",
   "Upstream-Timeout (Sekunden)": "Тайм-аут сервера (секунды)",

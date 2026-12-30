@@ -247,7 +247,7 @@ func main() {
 		}
 	case "restore":
 		err = newSwitcher(dataDir()).restore()
-	case "uninstall":
+	case "uninstall", "purge":
 		_, err = halt()
 		if e := newSwitcher(dataDir()).restore(); e != nil {
 			err = errors.Join(err, e)
@@ -260,7 +260,7 @@ func main() {
 			s.Close()
 			_ = m.Disconnect()
 		}
-		if err == nil {
+		if err == nil && cmd == "purge" {
 			err = errors.Join(os.RemoveAll(dataDir()), os.RemoveAll(archiveDir(dataDir())))
 		}
 	case "console": // zum Entwickeln: eigener Port, eigene Pipe, keine Änderung an Windows
@@ -291,7 +291,7 @@ func main() {
 		l.Close()
 		a.close()
 	default:
-		err = errors.New("usage: run | install | uninstall | halt | resume | restore")
+		err = errors.New("usage: run | install | uninstall | purge | halt | resume | restore")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

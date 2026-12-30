@@ -170,4 +170,10 @@ jobs:
           The LAN management API stays on loopback until HTTPS is available. Additional DNSSEC, rebinding, and large-scale performance work remains open; see `docs/RELEASE_1.1.6.md` in the repository.
           NOTES
           fi
+          if [ "$TAG" = "v1.1.7" ]; then
+            cat >> notes.md <<'NOTES'
+
+          Version 1.1.7 fixes activation after upgrading existing filter lists: activating DNS protection rebuilds the filter and restores its integrity record through a local, validated list refresh. DNS probe errors now show the DNS response code instead of `<nil>`. Removing only the DNS service keeps settings, custom selections, lists, and history for a later reinstall; uninstalling the whole program still removes its DNS data. LAN DNS on port 53 works without a TLS certificate or client CA.
+          NOTES
+          fi
           gh release create "$TAG" release/* --verify-tag --title "NetMonitor ${TAG#v}" --notes-file notes.md --generate-notes

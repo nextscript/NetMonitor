@@ -2,7 +2,7 @@
 
 [Deutsch](docs/SHOWCASE.de.md) · **English** · [Español](docs/SHOWCASE.es.md) · [Polski](docs/SHOWCASE.pl.md) · [Ελληνικά](docs/SHOWCASE.el.md) · [Français](docs/SHOWCASE.fr.md) · [Italiano](docs/SHOWCASE.it.md) · [Português](docs/SHOWCASE.pt.md) · [Nederlands](docs/SHOWCASE.nl.md) · [Türkçe](docs/SHOWCASE.tr.md) · [Čeština](docs/SHOWCASE.cs.md) · [Română](docs/SHOWCASE.ro.md) · [Русский](docs/SHOWCASE.ru.md)
 
-NetMonitor shows which programs on your Windows PC are talking to whom, and lets you step in: block, reroute, throttle, measure. It is a native desktop app (C++ and Qt 6) for Windows 10 and 11, version 1.1.6. The user interface is available in 13 languages.
+NetMonitor shows which programs on your Windows PC are talking to whom, and lets you step in: block, reroute, throttle, measure. It is a native desktop app (C++ and Qt 6) for Windows 10 and 11, version 1.1.7. The user interface is available in 13 languages.
 
 ![Network view: the PC in the center, surrounded by programs and their remote hosts](docs/img/en/netz.png)
 *The network view. The moving dots follow measured traffic. The connections and values in the picture are examples.*

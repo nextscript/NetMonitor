@@ -888,7 +888,7 @@
   "Neu verbinden": "Znovu připojit",
   "Alten DNS-Server zurückholen": "Vrátit starý DNS server",
   "Dienst entfernen": "Odebrat službu",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "Odebrat službu DNS? Windows dostanou zpět starý DNS server. Pravidla, seznamy a historie se smažou.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "Odebrat službu DNS? Windows dostanou zpět původní DNS server. Nastavení a seznamy zůstanou uložené.",
   "Der DNS-Dienst ist entfernt.": "Služba DNS je odebrána.",
   "Anfragen an die Resolver": "Dotazy na servery DNS",
   "Upstream-Timeout (Sekunden)": "Časový limit serveru (sekundy)",

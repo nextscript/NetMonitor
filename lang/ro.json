@@ -888,7 +888,7 @@
   "Neu verbinden": "Reconectează",
   "Alten DNS-Server zurückholen": "Readu vechiul server DNS",
   "Dienst entfernen": "Elimină serviciul",
-  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Regeln, Listen und Verlauf werden gelöscht.": "Elimini serviciul DNS? Windows își recapătă vechiul server DNS. Regulile, listele și istoricul se șterg.",
+  "Den DNS-Dienst entfernen? Windows bekommt seinen alten DNS-Server zurück. Einstellungen und Listen bleiben gespeichert.": "Elimini serviciul DNS? Windows își recapătă vechiul server DNS. Setările și listele rămân salvate.",
   "Der DNS-Dienst ist entfernt.": "Serviciul DNS a fost eliminat.",
   "Anfragen an die Resolver": "Cereri către servere",
   "Upstream-Timeout (Sekunden)": "Timp limită pentru server (secunde)",

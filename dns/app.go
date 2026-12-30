@@ -565,6 +565,45 @@ func (a *App) watchApps(c *Config) {
 	}
 }
 
+// prepareFilter completes a locally requested activation before Windows can
+// point at this listener. On upgrade, recover establishes a fresh DPAPI seal.
+func (a *App) prepareFilter(c *Config) error {
+	if !c.Filter {
+		return nil
+	}
+	a.lists.rebuild()
+	if a.lists.ready.Load() {
+		return nil
+	}
+	filterCtx, cancel := context.WithTimeout(a.ctx, 5*time.Minute)
+	defer cancel()
+	if !a.lists.trusted.Load() {
+		if err := a.lists.recover(filterCtx); err != nil {
+			return fail("filter", err)
+		}
+	} else {
+		a.lists.update(filterCtx, nil, true)
+		a.lists.rebuild()
+	}
+	if !a.lists.ready.Load() {
+		return fail("filter", a.lists.failure.Load())
+	}
+	return nil
+}
+
+func selfTestResponse(m *dns.Msg, err error) error {
+	if err != nil {
+		return fail("selftest", err)
+	}
+	if m == nil {
+		return fail("selftest", "empty response")
+	}
+	if m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
+		return fail("selftest", dns.RcodeToString[m.Rcode])
+	}
+	return nil
+}
+
 // activate: erst prüfen, dann Windows umstellen. Jeder Fehler führt zum vorherigen Zustand zurück.
 func (a *App) activate() error {
 	a.mu.Lock()
@@ -584,6 +623,9 @@ func (a *App) activate() error {
 		if n == 0 {
 			return fail("no-resolver", "")
 		}
+	}
+	if err := a.prepareFilter(c); err != nil {
+		return err
 	}
 	ctx, stop := context.WithTimeout(a.ctx, 15*time.Second)
 	defer stop()
@@ -617,8 +659,8 @@ func (a *App) activate() error {
 	}
 	q := question("example.com.", dns.TypeA)
 	q.IsEdns0().SetDo()
-	if m, _, err := cl.ExchangeContext(ctx, q, net.JoinHostPort(a.v4, port)); err != nil || m.Rcode != dns.RcodeSuccess {
-		return back(fail("selftest", err))
+	if m, _, err := cl.ExchangeContext(ctx, q, net.JoinHostPort(a.v4, port)); err != nil || m == nil || m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
+		return back(selfTestResponse(m, err))
 	}
 	if !a.dry {
 		if len(wanted(a.net.Load().list, c.Adapters)) == 0 {
