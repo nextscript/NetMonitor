@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automaticky: nejrychlejší spolehlivý",
   "Parallel: alle fragen, die erste Antwort zählt": "Paralelně: ptát se všech, platí první odpověď",
   "Verteilen: abwechselnd auf alle": "Rozdělovat: střídavě na všechny",
+  "Adaptiv – Niedrige Latenz": "Adaptivně – nízká latence",
   "Auch zu Resolvern mit anderem Filter wechseln": "Přepínat i na servery s jiným filtrem",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Jinak zaskočí jen server se stejným druhem filtru, aby se blokování neobešlo.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Když už nic neodpovídá: zeptat se routeru nešifrovaně",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Bez zaškrtnutí DNS raději nefunguje, než aby se tajně ptalo nešifrovaně.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor dává přednost rychlým a stabilním DNS serverům. Při zpoždění může stejný dotaz vidět druhý povolený DNS server. Testy na pozadí používají pevné testovací názvy.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor dává přednost rychlým a stabilním DNS serverům. Přepnutí vypnuto – žádný souběžný druhý dotaz. Samostatně zapnutý záložní dotaz na router zůstává možný.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Nejprve zapněte ochranu DNS v přehledu.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Na názvy z domácí sítě, jako fritz.box, dál odpovídá váš router: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Dotazy jdou nešifrovaně na %1. Blokování reklam přesto funguje.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Časový limit serveru (sekundy)",
   "automatisch": "automaticky",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Tak dlouho smí server nejvýše odpovídat. Automaticky je to 2,5 sekundy.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Tak dlouho smí DNS serveru nejvýše trvat odpověď. Automaticky NetMonitor přizpůsobí limit každému DNS serveru: 0,3 až 2,5 sekundy.",
   "Bootstrap-DNS-Server": "Bootstrap servery DNS",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Vyhledávají názvy tvých serverů DoH a DoT. Prázdné: NetMonitor použije servery DNS tvé sítě.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automaticky: všechny s přístupem k internetu, bez VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Skrýt widget",
   "&Yes": "&Ano",
   "Cancel": "Zrušit",
-  "Discard": "Zahodit"
+  "Discard": "Zahodit",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adaptivně plus – nestálá připojení",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "Navíc se připojení přizpůsobují druhé dotazy, testy na pozadí a časové limity. Při poruchách mohou stejný dotaz vidět až tři povolené DNS servery.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "Připojení právě kolísá: NetMonitor dočasně vybírá jako při volbě „Automaticky“. Tvé nastavení zůstává.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Tak dlouho smí DNS serveru nejvýše trvat odpověď. Automaticky NetMonitor přizpůsobí limit každému DNS serveru: 0,3 až 2,5 sekundy, při poruchách i o něco déle."
  }
 }

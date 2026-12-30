@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automatique : le plus rapide parmi les fiables",
   "Parallel: alle fragen, die erste Antwort zählt": "Parallèle : interroger tous, la première réponse compte",
   "Verteilen: abwechselnd auf alle": "Répartir : tous à tour de rôle",
+  "Adaptiv – Niedrige Latenz": "Adaptatif – faible latence",
   "Auch zu Resolvern mit anderem Filter wechseln": "Passer aussi à des résolveurs avec un autre filtre",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Sinon, seul un résolveur avec le même type de filtre prend le relais, pour qu'un blocage ne soit pas contourné.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Si plus rien ne répond : interroger le routeur sans chiffrement",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Si la case est vide, le DNS reste plutôt en panne que d'interroger secrètement en clair.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor privilégie les résolveurs rapides et stables. En cas de retard, un deuxième résolveur autorisé peut voir la même requête. Les tests en arrière-plan utilisent des noms de test fixes.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor privilégie les résolveurs rapides et stables. Basculement désactivé – pas de deuxième requête en parallèle. Un recours au routeur activé séparément reste possible.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Active d'abord la protection DNS dans le tableau de bord.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Ton routeur continue de répondre aux noms du réseau domestique comme fritz.box : %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Les requêtes vont sans chiffrement à %1. Le bloqueur fonctionne quand même.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Délai d’attente en amont (secondes)",
   "automatisch": "automatique",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Temps maximal qu’un résolveur peut prendre pour répondre. En automatique : 2,5 secondes.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Durée maximale qu'un résolveur peut prendre pour répondre. En mode automatique, NetMonitor adapte le délai à chaque résolveur : de 0,3 à 2,5 secondes.",
   "Bootstrap-DNS-Server": "Serveurs DNS d’amorçage",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Cherchent le nom de tes résolveurs DoH et DoT. Vide : NetMonitor prend les serveurs DNS de ton réseau.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automatique : toutes celles avec accès Internet, sans VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Masquer le widget",
   "&Yes": "&Oui",
   "Cancel": "Annuler",
-  "Discard": "Ignorer"
+  "Discard": "Ignorer",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adaptatif Plus – connexions instables",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "En plus, les secondes requêtes, les tests en arrière-plan et les délais s’adaptent à la connexion. En cas de perturbation, jusqu’à trois résolveurs autorisés peuvent voir la même requête.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "La connexion fluctue : NetMonitor choisit temporairement comme avec « Automatique ». Ton réglage est conservé.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Durée maximale accordée à un résolveur pour répondre. En automatique, NetMonitor adapte le délai à chaque résolveur : de 0,3 à 2,5 secondes, un peu plus en cas de perturbation."
  }
 }

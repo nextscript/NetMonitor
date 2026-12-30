@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automatico: il più veloce affidabile",
   "Parallel: alle fragen, die erste Antwort zählt": "Parallelo: chiedi a tutti, vale la prima risposta",
   "Verteilen: abwechselnd auf alle": "Distribuisci: tutti a turno",
+  "Adaptiv – Niedrige Latenz": "Adattivo – bassa latenza",
   "Auch zu Resolvern mit anderem Filter wechseln": "Passa anche a resolver con un filtro diverso",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Altrimenti subentra solo un resolver con lo stesso tipo di filtro, così un blocco non viene aggirato.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Se non risponde più nulla: chiedi al router senza cifratura",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Senza spunta il DNS resta piuttosto fermo che chiedere di nascosto in chiaro.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor preferisce resolver veloci e stabili. In caso di ritardi, un secondo resolver consentito può vedere la stessa richiesta. I test in background usano nomi di prova fissi.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor preferisce resolver veloci e stabili. Failover disattivato – nessuna seconda richiesta in parallelo. Il ripiego sul router, se attivato a parte, resta possibile.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Attiva prima la protezione DNS nella dashboard.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Ai nomi della rete domestica come fritz.box risponde ancora il tuo router: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Le richieste vanno non cifrate a %1. Il blocco pubblicità funziona comunque.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Timeout upstream (secondi)",
   "automatisch": "automatico",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Il tempo massimo che un resolver può impiegare per rispondere. In automatico sono 2,5 secondi.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Tempo massimo che un resolver può impiegare per rispondere. In automatico NetMonitor adatta il limite a ogni resolver: da 0,3 a 2,5 secondi.",
   "Bootstrap-DNS-Server": "Server DNS di bootstrap",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Cercano il nome dei tuoi resolver DoH e DoT. Vuoto: NetMonitor usa i server DNS della tua rete.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automatico: tutte quelle con accesso a Internet, senza VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Nascondi widget",
   "&Yes": "&Sì",
   "Cancel": "Annulla",
-  "Discard": "Scarta"
+  "Discard": "Scarta",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adattivo Plus – connessioni instabili",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "Inoltre, le seconde richieste, i test in background e i tempi limite si adattano alla connessione. In caso di problemi, fino a tre resolver consentiti possono vedere la stessa richiesta.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "La connessione è instabile: NetMonitor sceglie temporaneamente come con «Automatico». La tua impostazione resta invariata.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Tempo massimo che un resolver può impiegare per rispondere. In automatico NetMonitor adatta il limite a ogni resolver: da 0,3 a 2,5 secondi, un po’ di più in caso di problemi."
  }
 }

@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automatycznie: najszybszy niezawodny",
   "Parallel: alle fragen, die erste Antwort zählt": "Równolegle: pytaj wszystkie, liczy się pierwsza odpowiedź",
   "Verteilen: abwechselnd auf alle": "Rozdzielaj: wszystkie na zmianę",
+  "Adaptiv – Niedrige Latenz": "Adaptacyjnie – małe opóźnienia",
   "Auch zu Resolvern mit anderem Filter wechseln": "Przełączaj też na resolvery z innym filtrem",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "W przeciwnym razie włącza się tylko resolver z tym samym rodzajem filtra, aby blokada nie została ominięta.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Gdy nic nie odpowiada: pytaj router bez szyfrowania",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Bez zaznaczenia DNS raczej nie działa, niż potajemnie pyta otwartym tekstem.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor preferuje szybkie i stabilne resolvery. Przy opóźnieniach drugi dozwolony resolver może zobaczyć to samo zapytanie. Testy w tle używają stałych nazw testowych.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor preferuje szybkie i stabilne resolvery. Przełączanie wyłączone – bez równoległego drugiego zapytania. Osobno włączone awaryjne użycie routera pozostaje możliwe.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Najpierw włącz ochronę DNS na pulpicie.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Na nazwy z sieci domowej, jak fritz.box, nadal odpowiada router: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Zapytania idą bez szyfrowania do %1. Bloker reklam mimo to działa.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Limit czasu resolvera (sekundy)",
   "automatisch": "automatycznie",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Tyle najwyżej może trwać odpowiedź resolvera. Automatycznie jest to 2,5 sekundy.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Tyle najwyżej resolver może czekać z odpowiedzią. W trybie automatycznym NetMonitor dopasowuje limit do każdego resolvera: od 0,3 do 2,5 sekundy.",
   "Bootstrap-DNS-Server": "Serwery DNS bootstrap",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Wyszukują nazwy Twoich resolverów DoH i DoT. Puste: NetMonitor używa serwerów DNS Twojej sieci.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automatycznie: wszystkie z dostępem do internetu, bez VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Ukryj widżet",
   "&Yes": "&Tak",
   "Cancel": "Anuluj",
-  "Discard": "Odrzuć"
+  "Discard": "Odrzuć",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adaptacyjnie Plus – niestabilne łącza",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "Dodatkowo drugie zapytania, testy w tle i limity czasu dostosowują się do łącza. Przy zakłóceniach to samo zapytanie mogą zobaczyć maksymalnie trzy dozwolone serwery DNS.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "Łącze jest niestabilne: NetMonitor tymczasowo wybiera jak w trybie „Automatycznie”. Twoje ustawienie pozostaje bez zmian.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Tyle najwyżej może trwać odpowiedź serwera DNS. Automatycznie NetMonitor dostosowuje limit do każdego serwera: od 0,3 do 2,5 sekundy, przy zakłóceniach nieco dłużej."
  }
 }

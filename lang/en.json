@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automatic: the fastest reliable one",
   "Parallel: alle fragen, die erste Antwort zählt": "Parallel: ask all, the first answer counts",
   "Verteilen: abwechselnd auf alle": "Distribute: all in turn",
+  "Adaptiv – Niedrige Latenz": "Adaptive – low latency",
   "Auch zu Resolvern mit anderem Filter wechseln": "Also switch to resolvers with a different filter",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Otherwise only a resolver with the same type of filter steps in, so that a block is not bypassed.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "If nothing responds any more: ask the router unencrypted",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "If unchecked, DNS stays down rather than secretly asking in plain text.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor prefers fast, stable resolvers. If there is a delay, a second permitted resolver may see the same query. Background tests use fixed test names.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor prefers fast, stable resolvers. Failover off – no parallel second query. A separately enabled router fallback remains possible.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "First turn on DNS protection on the dashboard.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Names from the home network such as fritz.box are still answered by your router: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Queries go unencrypted to %1. The ad blocker still works.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Upstream timeout (seconds)",
   "automatisch": "automatic",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "The longest a resolver may take to answer. Automatic means 2.5 seconds.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "The longest a resolver may take to answer. In automatic mode NetMonitor adapts the limit to each resolver: 0.3 to 2.5 seconds.",
   "Bootstrap-DNS-Server": "Bootstrap DNS servers",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Look up the names of your DoH and DoT resolvers. Empty: NetMonitor uses the DNS servers of your network.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automatic: all with internet access, without VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Hide widget",
   "&Yes": "&Yes",
   "Cancel": "Cancel",
-  "Discard": "Discard"
+  "Discard": "Discard",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adaptive Plus – unsteady connections",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "In addition, second queries, background tests and time limits adapt to the connection. During disruptions, up to three allowed resolvers may see the same query.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "The connection is fluctuating: NetMonitor is temporarily choosing as with “Automatic”. Your setting stays as it is.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "The longest a resolver may take to answer. In automatic mode NetMonitor adapts the limit to each resolver: 0.3 to 2.5 seconds, somewhat longer during disruptions."
  }
 }

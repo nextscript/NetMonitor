@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Αυτόματα: ο ταχύτερος αξιόπιστος",
   "Parallel: alle fragen, die erste Antwort zählt": "Παράλληλα: ερώτηση σε όλους, μετρά η πρώτη απάντηση",
   "Verteilen: abwechselnd auf alle": "Κατανομή: όλοι με τη σειρά",
+  "Adaptiv – Niedrige Latenz": "Προσαρμοστικά – χαμηλή καθυστέρηση",
   "Auch zu Resolvern mit anderem Filter wechseln": "Εναλλαγή και σε διακομιστές με άλλο φίλτρο",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Αλλιώς μπαίνει μόνο διακομιστής με το ίδιο είδος φίλτρου, ώστε να μην παρακάμπτεται ένας αποκλεισμός.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Αν δεν απαντά τίποτα: ερώτηση στο ρούτερ χωρίς κρυπτογράφηση",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Χωρίς επιλογή, το DNS μένει καλύτερα εκτός παρά να ρωτά κρυφά χωρίς κρυπτογράφηση.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "Το NetMonitor προτιμά γρήγορους, σταθερούς διακομιστές. Σε καθυστερήσεις, ένας δεύτερος επιτρεπόμενος διακομιστής μπορεί να δει το ίδιο ερώτημα. Οι δοκιμές στο παρασκήνιο χρησιμοποιούν σταθερά δοκιμαστικά ονόματα.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "Το NetMonitor προτιμά γρήγορους, σταθερούς διακομιστές. Εναλλαγή ανενεργή – κανένα παράλληλο δεύτερο ερώτημα. Η εφεδρική χρήση του ρούτερ, αν ενεργοποιηθεί ξεχωριστά, παραμένει δυνατή.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Ενεργοποιήστε πρώτα την προστασία DNS στον πίνακα.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "Στα ονόματα του οικιακού δικτύου όπως fritz.box απαντά ακόμη το ρούτερ σας: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Τα ερωτήματα πάνε χωρίς κρυπτογράφηση στο %1. Ο αποκλεισμός διαφημίσεων λειτουργεί κανονικά.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Χρονικό όριο διακομιστή (δευτ.)",
   "automatisch": "αυτόματα",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Πόσο μπορεί να αργήσει το πολύ ένας διακομιστής. Στο αυτόματο είναι 2,5 δευτερόλεπτα.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Ο μέγιστος χρόνος που μπορεί να χρειαστεί ένας διακομιστής για να απαντήσει. Αυτόματα, το NetMonitor προσαρμόζει το όριο σε κάθε διακομιστή: 0,3 έως 2,5 δευτερόλεπτα.",
   "Bootstrap-DNS-Server": "Διακομιστές DNS εκκίνησης",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Βρίσκουν τα ονόματα των διακομιστών DoH και DoT. Κενό: το NetMonitor χρησιμοποιεί τους διακομιστές DNS του δικτύου σας.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Αυτόματα: όλοι με πρόσβαση στο διαδίκτυο, χωρίς VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Απόκρυψη widget",
   "&Yes": "&Ναι",
   "Cancel": "Άκυρο",
-  "Discard": "Απόρριψη"
+  "Discard": "Απόρριψη",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Προσαρμοστικά Plus – ασταθείς συνδέσεις",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "Επιπλέον, τα δεύτερα ερωτήματα, οι δοκιμές στο παρασκήνιο και τα χρονικά όρια προσαρμόζονται στη σύνδεση. Σε διαταραχές, έως τρεις επιτρεπόμενοι διακομιστές μπορεί να δουν το ίδιο ερώτημα.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "Η σύνδεση παρουσιάζει διακυμάνσεις: το NetMonitor επιλέγει προσωρινά όπως στο «Αυτόματα». Η ρύθμισή σου παραμένει.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Ο μέγιστος χρόνος που μπορεί να χρειαστεί ένας διακομιστής για να απαντήσει. Αυτόματα, το NetMonitor προσαρμόζει το όριο σε κάθε διακομιστή: 0,3 έως 2,5 δευτερόλεπτα, σε διαταραχές και λίγο περισσότερο."
  }
 }

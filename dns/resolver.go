@@ -35,6 +35,32 @@ type peer struct {
 	cool time.Time
 	ring []float64
 	pos  int
+
+	// nur für die Strategie adaptive ausgewertet
+	jitter  float64 // geglättete Differenz aufeinanderfolgender Erfolge, ms
+	prev    float64 // letzter Erfolg, ms
+	okAt    time.Time
+	failAt  time.Time
+	used    time.Time // letzter Versuch
+	back    int       // Fristüberschreitungen hintereinander
+	hung    int       // stand noch aus, als ein Zweiter gefragt wurde
+	lost    int       // und verlor dann
+	seen    int       // davon schon nachgemessen
+	behind  int       // verloren, ohne dazwischen einmal zu antworten
+	lostAt  time.Time
+	out     bool // zurückgestellt, weil der Zweite immer vor ihm da war; kein Fehler
+	outTill time.Time
+	wake    chan struct{} // geschlossen, sobald er ein Rennen verliert
+	stat    stat
+	statAt  time.Time
+	dirty   bool
+	probe   float64 // letzte gelungene Hintergrundprobe, ms
+	probeAt time.Time
+	tried   time.Time // letzte Probe, auch eine gescheiterte
+
+	// nur für adaptive-plus
+	brk  breaker
+	loss float64 // geglättete Verlustquote, auch verlorene Rennen
 }
 
 func (p *peer) note(ms float64, err error, now time.Time) {
@@ -45,6 +71,10 @@ func (p *peer) note(ms float64, err error, now time.Time) {
 		p.errs = p.errs*.85 + .15
 		p.fail++
 		p.last = err.Error()
+		p.failAt = now
+		if timedOut(err) {
+			p.back++
+		}
 		if p.fail >= 2 {
 			p.cool = now.Add(min(time.Duration(p.fail)*5*time.Second, time.Minute))
 		}
@@ -53,6 +83,11 @@ func (p *peer) note(ms float64, err error, now time.Time) {
 	p.errs *= .85
 	p.fail = 0
 	p.cool = time.Time{}
+	if len(p.ring) > 0 {
+		p.jitter = .8*p.jitter + .2*math.Abs(ms-p.prev)
+	}
+	p.prev, p.okAt, p.back, p.behind, p.dirty = ms, now, 0, 0, true
+	p.out, p.outTill = false, time.Time{}
 	if p.ewma == 0 {
 		p.ewma = ms
 	}
@@ -97,6 +132,7 @@ type Resolvers struct {
 	local    func() []string
 	wait     atomic.Int64
 	degraded time.Time // zuletzt Ausweg über Router-DNS
+	ad       adaptive
 }
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -199,8 +235,15 @@ func (p *pinned) Exchange(ctx context.Context, q *dns.Msg) (*dns.Msg, error) {
 	if alt {
 		a, b = b, a
 	}
-	part, stop := context.WithTimeout(ctx, p.wait/2) // der andere Weg braucht auch noch Zeit
-	m, err := a.Exchange(part, q.Copy())
+	half, call := p.wait/2, a.Exchange // der andere Weg braucht auch noch Zeit
+	if ctx.Value(tightKey{}) != nil {  // kürzere Frist: auch die wird geteilt
+		if end, ok := ctx.Deadline(); ok {
+			half = min(half, time.Until(end)/2)
+		}
+		call = func(ctx context.Context, q *dns.Msg) (*dns.Msg, error) { return exchange(ctx, a, q) }
+	}
+	part, stop := context.WithTimeout(ctx, half)
+	m, err := call(part, q.Copy())
 	stop()
 	if err == nil || ctx.Err() != nil {
 		return m, err
@@ -317,7 +360,7 @@ func hasV6() bool { // fragt nur die Routentabelle, schickt nichts
 	return public(a.Addr())
 }
 func newResolvers(local func() []string) *Resolvers {
-	r := &Resolvers{local: local, c: defaults()}
+	r := &Resolvers{local: local, c: defaults(), ad: adaptive{credit: creditCost}}
 	r.router = &peer{u: Upstream{ID: "router", Name: "Router", Addr: "dhcp", Policy: "none"}, x: &routerUp{local: local, up: map[string]upstream.Upstream{}}}
 	return r
 }
@@ -363,6 +406,7 @@ func (r *Resolvers) make(u Upstream) (*peer, error) {
 func (r *Resolvers) apply(c *Config, fresh bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	defer r.ad.halt()
 	r.c = c
 	r.wait.Store(int64(c.wait()))
 	old := map[string]*peer{}
@@ -407,7 +451,12 @@ func (r *Resolvers) eligible() []*peer {
 	return l
 }
 
-var errRefused = errors.New("servfail")
+var errRefused, errWrong = errors.New("servfail"), errors.New("wrong answer")
+
+// matches: Passt die Antwort zur Frage?
+func matches(q, m *dns.Msg) bool {
+	return m != nil && len(m.Question) == 1 && strings.EqualFold(m.Question[0].Name, q.Question[0].Name) && m.Question[0].Qtype == q.Question[0].Qtype
+}
 
 // final: Eine ausdrückliche Ablehnung (gesperrt oder DNSSEC-Prüfung gescheitert) wird nicht durch Weiterfragen umgangen.
 func final(m *dns.Msg) bool {
@@ -433,8 +482,8 @@ func (r *Resolvers) one(ctx context.Context, p *peer, q *dns.Msg) (*dns.Msg, flo
 	t := time.Now()
 	m, err := p.x.Exchange(ctx, q)
 	ms := float64(time.Since(t).Microseconds()) / 1000
-	if err == nil && (m == nil || len(m.Question) != 1 || !strings.EqualFold(m.Question[0].Name, q.Question[0].Name) || m.Question[0].Qtype != q.Question[0].Qtype) {
-		err = errors.New("wrong answer")
+	if err == nil && !matches(q, m) {
+		err = errWrong
 	}
 	if errors.Is(err, context.Canceled) {
 		return nil, ms, err // abgebrochen, weil ein anderer schneller war
@@ -454,12 +503,24 @@ type answer struct {
 func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 	r.mu.RLock()
 	c, l := r.c, r.eligible()
+	var fast []cand
+	if c.Strategy == "adaptive" || c.Strategy == plus {
+		fast = candidates(l)
+	}
 	r.mu.RUnlock()
 	now := time.Now()
-	l = r.order(c, append([]*peer{}, l...), now)
 	var weak *answer
 	var err error
-	if c.Strategy == "parallel" && len(l) > 1 {
+	if fast != nil {
+		var a *answer
+		race := r.hedge
+		if c.Strategy == plus {
+			race = r.steer
+		}
+		if a, weak, err = race(ctx, c, fast, q); a != nil {
+			return a, nil
+		}
+	} else if l = r.order(c, append([]*peer{}, l...), now); c.Strategy == "parallel" && len(l) > 1 {
 		weak, err = r.race(ctx, q, l[:min(len(l), 3)])
 	} else {
 		if !c.Failover {

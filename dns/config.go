@@ -83,7 +83,8 @@ type Config struct {
 	Custom      bool       `json:"custom"` // gewählte Resolver statt Router
 	PauseUntil  int64      `json:"pauseUntil"`
 	Upstreams   []Upstream `json:"upstreams"`
-	Strategy    string     `json:"strategy"` // priority, auto, parallel, balance
+	Strategy    string     `json:"strategy"` // priority, auto, parallel, balance, adaptive, adaptive-plus
+	Adaptive    Tuning     `json:"adaptive"` // Feineinstellung von adaptive-plus, 0 = Standard
 	Failover    bool       `json:"failover"`
 	Mix         bool       `json:"mix"`      // Ersatz auch mit anderer Filterpolitik
 	Fallback    bool       `json:"fallback"` // ausdrücklich erlaubt: Router-DNS im Klartext, wenn nichts mehr antwortet
@@ -371,9 +372,10 @@ func (c *Config) check() error {
 	if c.Schema != Schema {
 		return fail("schema", c.Schema)
 	}
-	if !in(c.Strategy, "priority", "auto", "parallel", "balance") || !in(c.BlockMode, "default", "nxdomain", "refused", "zero", "custom") || !in(c.Profile, "light", "normal", "pro", "custom") {
+	if !in(c.Strategy, "priority", "auto", "parallel", "balance", "adaptive", plus) || !in(c.BlockMode, "default", "nxdomain", "refused", "zero", "custom") || !in(c.Profile, "light", "normal", "pro", "custom") {
 		return fail("config", "mode")
 	}
+	c.Adaptive.check()
 	c.CacheMB = min(max(c.CacheMB, 4), 256)
 	c.LogHours = min(max(c.LogHours, 1), 24*30)
 	c.StaleMax = min(max(c.StaleMax, 60), 86400)

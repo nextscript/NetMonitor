@@ -59,6 +59,8 @@ On first start, programs that are online during the first minute count as allowe
 
 - A separate Windows service answers the DNS queries of the whole PC and blocks ads, tracking and dangerous domains using filter lists (HaGeZi, OISD, AdGuard, StevenBlack or your own)
 - DNS resolvers from a catalog or entered by hand, also encrypted via DoH, DoT, DoQ and DNSCrypt, with speed measurement and automatic failover
+- An adaptive low-latency mode that prefers fast, stable resolvers and asks a second one only when the first is unusually slow
+- An optional "Adaptive Plus" mode for unsteady connections: delays, background tests and deadlines follow the line, and a third resolver helps during outages
 - Your own rules as text in AdGuard syntax, block and allow lists, fixed DNS answers for individual names, and a tester that shows which rule applies and why
 - Query log and overview per program, as far as Windows reveals the program. Stored only on your PC, can be turned off.
 - Can be enforced for all programs and browsers: known third-party DNS servers are then blocked while NetMonitor is running

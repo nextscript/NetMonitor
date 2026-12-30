@@ -144,11 +144,25 @@ func (a *App) run() {
 				a.follow(slept)
 			}
 			a.expire(now)
+			a.res.tick(a.ctx, now, a.online)
 			if n%60 == 1 && a.cfg().On {
 				go a.verify()
 			}
 		}
 	}()
+}
+
+// online: Darf der Dienst jetzt von sich aus Resolver nachmessen?
+func (a *App) online() bool {
+	if !a.cfg().On || a.srv.saving() {
+		return false
+	}
+	for _, x := range a.net.Load().list {
+		if x.Up && !x.Virtual {
+			return true
+		}
+	}
+	return false
 }
 
 // follow reagiert auf Adapterwechsel, neue DHCP-Server, VPN und die Rückkehr aus dem Standby.
@@ -511,6 +525,7 @@ func (a *App) deactivate() error {
 	if err := a.changeLocked(func(n *Config) error { n.On = false; return nil }); err != nil {
 		return err
 	}
+	a.res.ad.halt()
 	a.srv.stop()
 	if !a.dry {
 		_ = lanFirewall(false)

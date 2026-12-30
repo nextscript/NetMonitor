@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Automat: cel mai rapid dintre cele fiabile",
   "Parallel: alle fragen, die erste Antwort zählt": "Paralel: întreabă toate, contează primul răspuns",
   "Verteilen: abwechselnd auf alle": "Distribuie: toate pe rând",
+  "Adaptiv – Niedrige Latenz": "Adaptiv – latență redusă",
   "Auch zu Resolvern mit anderem Filter wechseln": "Treci și la servere cu alt filtru",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Altfel intervine doar un server cu același tip de filtru, ca o blocare să nu fie ocolită.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Când nu mai răspunde nimic: întreabă routerul necriptat",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "Fără bifă, DNS mai bine nu funcționează decât să întrebe pe ascuns necriptat.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor preferă serverele rapide și stabile. La întârzieri, un al doilea server permis poate vedea aceeași interogare. Testele din fundal folosesc nume de test fixe.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor preferă serverele rapide și stabile. Comutare oprită – fără a doua interogare în paralel. Trecerea la router, dacă este activată separat, rămâne posibilă.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Pornește mai întâi protecția DNS din panou.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "La numele din rețeaua de acasă, ca fritz.box, răspunde în continuare routerul: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Interogările merg necriptate la %1. Blocarea reclamelor funcționează totuși.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Timp limită pentru server (secunde)",
   "automatisch": "automat",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Cât poate dura cel mult răspunsul unui server. Automat sunt 2,5 secunde.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Atât poate dura cel mult răspunsul unui server. În modul automat, NetMonitor adaptează limita la fiecare server: între 0,3 și 2,5 secunde.",
   "Bootstrap-DNS-Server": "Servere DNS de bootstrap",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "Caută numele serverelor tale DoH și DoT. Gol: NetMonitor folosește serverele DNS ale rețelei tale.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Automat: toate cu acces la internet, fără VPN",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Ascunde widgetul",
   "&Yes": "&Da",
   "Cancel": "Anulează",
-  "Discard": "Renunță"
+  "Discard": "Renunță",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Adaptiv Plus – conexiuni instabile",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "În plus, a doua interogare, testele din fundal și limitele de timp se adaptează la conexiune. La perturbări, până la trei servere DNS permise pot vedea aceeași interogare.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "Conexiunea fluctuează: NetMonitor alege temporar ca la „Automat”. Setarea ta rămâne neschimbată.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Timpul maxim în care un server DNS poate răspunde. Automat, NetMonitor adaptează limita la fiecare server: 0,3 până la 2,5 secunde, puțin mai mult la perturbări."
  }
 }

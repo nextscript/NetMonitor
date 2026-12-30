@@ -647,10 +647,13 @@
   "Automatisch: der schnellste zuverlässige": "Otomatik: güvenilir olanların en hızlısı",
   "Parallel: alle fragen, die erste Antwort zählt": "Paralel: hepsine sor, ilk yanıt geçerli",
   "Verteilen: abwechselnd auf alle": "Dağıt: hepsine sırayla",
+  "Adaptiv – Niedrige Latenz": "Uyarlanabilir – düşük gecikme",
   "Auch zu Resolvern mit anderem Filter wechseln": "Farklı filtreli sunuculara da geç",
   "Sonst springt nur ein Resolver mit derselben Filterart ein, damit eine Sperre nicht umgangen wird.": "Aksi halde yalnızca aynı tür filtreye sahip bir sunucu devreye girer, böylece engelleme atlatılmaz.",
   "Wenn nichts mehr antwortet: unverschlüsselt den Router fragen": "Hiçbir şey yanıt vermezse: yönlendiriciye şifresiz sor",
   "Ohne Haken bleibt DNS lieber aus, als heimlich im Klartext zu fragen.": "İşaretli değilse DNS, gizlice şifresiz sormaktansa çalışmaz.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Bei Verzögerungen kann ein zweiter erlaubter Resolver dieselbe Anfrage sehen. Hintergrundtests verwenden feste Testnamen.": "NetMonitor hızlı ve kararlı sunucuları tercih eder. Gecikme olursa izin verilen ikinci bir sunucu aynı sorguyu görebilir. Arka plan testleri sabit test adları kullanır.",
+  "NetMonitor bevorzugt schnelle, stabile Resolver. Failover aus – keine parallele Zweitanfrage. Ein separat aktivierter Router-Fallback bleibt möglich.": "NetMonitor hızlı ve kararlı sunucuları tercih eder. Otomatik geçiş kapalı – paralel ikinci sorgu yok. Ayrıca açılan yönlendirici yedeği yine de kullanılabilir.",
   "Schalte zuerst den DNS-Schutz auf dem Dashboard ein.": "Önce panodan DNS korumasını aç.",
   "Namen aus dem Heimnetz wie fritz.box beantwortet weiter dein Router: %1": "fritz.box gibi ev ağı adlarını yine yönlendiricin yanıtlar: %1",
   "Anfragen gehen unverschlüsselt an %1. Der Werbeblocker arbeitet trotzdem.": "Sorgular %1 adresine şifresiz gider. Reklam engelleyici yine de çalışır.",
@@ -848,6 +851,7 @@
   "Upstream-Timeout (Sekunden)": "Sunucu zaman aşımı (saniye)",
   "automatisch": "otomatik",
   "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch sind es 2,5 Sekunden.": "Bir sunucunun yanıt vermesi en fazla bu kadar sürebilir. Otomatikte 2,5 saniyedir.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden.": "Bir sunucunun yanıt vermesi en fazla bu kadar sürebilir. Otomatikte NetMonitor süreyi her sunucuya göre ayarlar: 0,3 ile 2,5 saniye arası.",
   "Bootstrap-DNS-Server": "Bootstrap DNS sunucuları",
   "Schlagen den Namen deiner DoH- und DoT-Resolver nach. Leer: NetMonitor nimmt die DNS-Server deines Netzes.": "DoH ve DoT sunucularının adlarını çözer. Boşsa NetMonitor ağındaki DNS sunucularını kullanır.",
   "Automatisch: alle mit Internetzugang, ohne VPN": "Otomatik: internet erişimi olan tümü, VPN hariç",
@@ -2098,6 +2102,10 @@
   "Widget ausblenden": "Aracı gizle",
   "&Yes": "&Evet",
   "Cancel": "İptal",
-  "Discard": "Vazgeç"
+  "Discard": "Vazgeç",
+  "Adaptiv Plus – Wechselhafte Leitungen": "Uyarlanabilir Plus – dengesiz bağlantılar",
+  "Zusätzlich passen sich Zweitanfragen, Hintergrundtests und Fristen der Leitung an. Bei Störungen können bis zu drei erlaubte Resolver dieselbe Anfrage sehen.": "Ayrıca ikinci sorgular, arka plan testleri ve süre sınırları bağlantıya uyum sağlar. Kesintilerde aynı sorguyu izin verilen en fazla üç DNS sunucusu görebilir.",
+  "Die Leitung schwankt gerade: NetMonitor wählt vorübergehend wie bei „Automatisch“. Deine Einstellung bleibt.": "Bağlantı şu anda dalgalı: NetMonitor geçici olarak “Otomatik” gibi seçim yapıyor. Ayarın değişmez.",
+  "So lange darf ein Resolver höchstens für eine Antwort brauchen. Automatisch passt NetMonitor die Frist an jeden Resolver an: 0,3 bis 2,5 Sekunden, bei Störungen auch etwas länger.": "Bir DNS sunucusunun yanıt için kullanabileceği en uzun süre. Otomatikte NetMonitor sınırı her sunucuya uyarlar: 0,3 ila 2,5 saniye, kesintilerde biraz daha uzun."
  }
 }

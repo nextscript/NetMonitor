@@ -405,6 +405,7 @@ type Status struct {
 	Old       int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
 	Resolvers []peerRow `json:"resolvers"`
 	Degraded  bool      `json:"degraded"`
+	Swing     bool      `json:"swing"` // adaptive-plus wählt gerade vorübergehend automatisch
 	Cache     int       `json:"cache"`
 	CacheSize int       `json:"cacheSize"`
 	Rules     int       `json:"rules"`
@@ -435,6 +436,7 @@ func (a *App) status() *Status {
 	}
 	_, s.Nrpt = policy()
 	s.Resolvers, s.Degraded = a.res.rows()
+	s.Swing = a.res.swinging()
 	s.Cache, s.CacheSize = a.srv.cache.state()
 	rows, last := a.lists.rows()
 	s.Updated = last
