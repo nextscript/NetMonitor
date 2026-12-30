@@ -351,10 +351,12 @@ func migrate(dir string) error {
 
 func oldConfig(b []byte) (*Config, error) {
 	c := defaults()
+	c.Walls = ""
 	if err := json.Unmarshal(b, c); err != nil {
 		return nil, err
 	}
 	c.fill()
+	c.adoptWalls()
 	c.absorb()
 	if c.BlockMode == "zero" && !strings.Contains(string(b), `"blockTTL"`) { // Stand vor dem Sperrmodus „Standard“; dort hieß er so
 		c.BlockMode = "default"

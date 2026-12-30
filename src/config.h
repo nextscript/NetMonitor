@@ -1,4 +1,5 @@
 #pragma once
+#include "twin.h"
 #include "geofence.h"
 #include "threatguard.h"
 #include "shaper.h"
@@ -55,6 +56,9 @@ struct Config {
     bool blockInbound = false; std::vector<FwRule> rules;
     bool ask = true, learned = false;      // neue Programme brauchen eine Erlaubnis
     QSet<QString> allowedOut, allowedIn;   // Programmpfade, klein geschrieben
+    QHash<QString, twin::Id> twins;        // woran erlaubte Programme an einem anderen Ort zu erkennen sind; Schlüssel wie oben
+    QSet<QString> apart;                   // hier hat der Nutzer anders entschieden: keine Erlaubnis von einem Zwilling
+    bool inherits(const QString &path, bool inbound, const twin::Id &id) const; bool mayInherit(const QString &path, bool inbound, const twin::Id &glance) const; bool learnTwins(const QHash<QString, twin::Id> &read); // true: etwas ist neu
     QSet<QString> known;
     QMap<QString, DataLimit> limits; QJsonObject quotaState; // Schlüssel: Programmname, klein geschrieben
     QJsonObject firewallJson() const; void setFirewallJson(const QJsonObject &o, bool add = false); // für Sicherungen; add: Vorhandenes behalten

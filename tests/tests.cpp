@@ -219,6 +219,20 @@ private slots:
         GoneList g; const QString k = Config::key(away); QVERIFY(g.due({k}, 1000).isEmpty()); QVERIFY(g.due({k}, 1000 + GoneList::Wait - 1).isEmpty()); QVERIFY(g.due({}, 130000).isEmpty()); QVERIFY(g.due({k}, 200000).isEmpty()); QCOMPARE(g.due({k}, 200000 + GoneList::Wait), QSet<QString>{k}); // zwischendurch wieder da: Frist beginnt neu
         QCOMPARE(c.forget({k}), 2); QCOMPARE(c.rules.size(), size_t(2)); QCOMPARE(c.rules[0].path, here); QCOMPARE(c.rules[1].ip, "9.9.9.9"); QCOMPARE(c.known, QSet<QString>{here}); QCOMPARE(c.allowedOut, QSet<QString>{Config::key(here)}); QVERIFY(c.allowedIn.isEmpty());
     }
+    void movedProgram() // dasselbe Programm an einem anderen Ort: Erlaubnis gilt weiter, ein gleicher Name allein genügt nicht
+    {
+        QTemporaryDir d; const auto put = [&](const QString &n, const QByteArray &b) { const QString p = QDir::toNativeSeparators(d.filePath(n)); QDir().mkpath(QFileInfo(p).path()); QFile f(p); return f.open(QIODevice::WriteOnly) && f.write(b) == b.size() ? p : QString(); };
+        const QString old = put("C/App/a.exe", "Programm A"), moved = put("D/App/a.exe", "Programm A"), renamed = put("D/b.exe", "Programm A"), fake = put("E/a.exe", "Programm X"); const auto ask = [&](const Config &c, const QString &p, bool in = false) { return !(c.mayInherit(p, in, twin::glance(p)) && c.inherits(p, in, twin::read(p))); };
+        Config c; QVERIFY(ask(c, moved)); c.setPermission(old, false, Config::Allowed); const QString k = Config::key(old); QVERIFY(c.learnTwins({{k, twin::read(old)}})); QVERIFY(!c.learnTwins({}));
+        QVERIFY(!ask(c, moved) && !ask(c, renamed)); QVERIFY(ask(c, moved, true)); QVERIFY(c.mayInherit(fake, false, twin::glance(fake))); QVERIFY(ask(c, fake)); // eingehend war nie erlaubt; anderer Inhalt
+        QVERIFY(QFile::remove(old)); c.forget({k}); QVERIFY(c.allowedOut.isEmpty()); Config n; n.load(c.json()); QCOMPARE(n.twins, c.twins); QCOMPARE(n.apart, c.apart); QVERIFY(!ask(n, moved)); // deinstalliert, gespeichert, neu geladen
+        n.setPermission(moved, false, Config::Allowed); QVERIFY(n.learnTwins({{Config::key(moved), twin::read(moved)}})); QCOMPARE(n.twins.size(), 1); QVERIFY(n.twins.contains(Config::key(moved)));
+        n.twins[k] = c.twins[k]; n.setPermission(moved, false, Config::Blocked); QVERIFY(ask(n, moved) && ask(n, renamed)); // gesperrt: auch über die alte Kopie kommt nichts zurück
+        Config b; b.setPermission(renamed, false, Config::Allowed); b.learnTwins({{Config::key(renamed), twin::read(renamed)}}); b.setPermission(moved, false, Config::Ask); QVERIFY(ask(b, moved)); b.setPermission(moved, false, Config::Allowed); QVERIFY(b.apart.isEmpty()); b.setFirewallJson(Config().firewallJson()); QVERIFY(b.twins.isEmpty());
+        QString exe; for (const char *p : {"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Google/Chrome/Application/chrome.exe"}) if (QFile::exists(p)) { exe = p; break; } if (exe.isEmpty()) QSKIP("kein signiertes Programm da");
+        QFile s(exe); QVERIFY(s.open(QIODevice::ReadOnly)); QByteArray raw = s.readAll(); const auto real = twin::read(exe); QVERIFY(!real.signer.isEmpty()); raw[raw.size() / 2] = char(raw[raw.size() / 2] ^ 1); QVERIFY(twin::signer(put("F/" + QFileInfo(exe).fileName(), raw)).isEmpty()); // verändert: Signatur zählt nicht mehr
+        auto next = real; next.sha = "neuere Fassung"; next.size = 5; QVERIFY(twin::same(real, next)); next.name = "anders.exe"; QVERIFY(!twin::same(real, next)); next = real; next.sha = "x"; next.signer.clear(); QVERIFY(!twin::same(real, next)); qInfo() << real.signer;
+    }
     void portRules()
     {
         int a = 0, b = 0; QVERIFY(FwRule::parsePorts("27015", a, b)); QCOMPARE(a, 27015); QCOMPARE(b, 27015); QVERIFY(FwRule::parsePorts(" 27000 - 27050 ", a, b)); QCOMPARE(b, 27050);

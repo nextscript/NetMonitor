@@ -157,7 +157,7 @@ func server(t *testing.T, set func(c *Config), lists string, ups ...*fake) (*Ser
 	}
 	f.finish()
 	s.lists.base = f
-	s.lists.cur.Store(f.withRules(c.Rules, hits.of).withOwn(c.Own, c.BlockMode == "default"))
+	s.lists.cur.Store(f.withRules(c.Rules, hits.of).withOwn(c.Own, c.BlockMode == "default").withWalls(c.Walls))
 	pc, l := pair(t)
 	at := pc.LocalAddr().String()
 	pc.Close()

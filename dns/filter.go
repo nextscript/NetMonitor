@@ -215,11 +215,12 @@ type Filter struct {
 	Count  int     // verschiedene aktive Sperrregeln
 	user   [2]map[string]*userRule
 	userRe []*userRule
-	text   *Own // eigene Regeln als Text
+	text   *Own   // eigene Regeln als Text
+	walls  string // siehe walls.go
 }
 type Verdict struct {
 	Blocked bool   `json:"blocked"`
-	Reason  string `json:"reason"` // "", user-allow, user-block, list, list-allow
+	Reason  string `json:"reason"` // "", user-allow, user-block, list, list-allow, wall
 	Rule    string `json:"rule,omitempty"`
 	RuleID  string `json:"ruleId,omitempty"`
 	List    string `json:"list,omitempty"`

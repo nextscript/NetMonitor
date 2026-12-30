@@ -103,7 +103,15 @@ bool Engine::mayConnect(const QString &path) const { const QString k = keyOf(pat
 void Engine::wantPermission(Firewall::Drop d) const
 {
     const QString k = keyOf(d.path) + (d.inbound ? "|in" : "|out"); if (m_asked.contains(k) || !cfg.ask || m_learning || d.path.isEmpty()) return;
-    m_asked.insert(k); emit const_cast<Engine *>(this)->permissionWanted(d);
+    m_asked.insert(k); const_cast<Engine *>(this)->askTwin(d);
+}
+/** Dasselbe Programm war an einem anderen Ort schon erlaubt: Erlaubnis übernehmen statt noch einmal zu fragen. */
+void Engine::askTwin(const Firewall::Drop &d)
+{
+    if (!cfg.mayInherit(d.path, d.inbound, twin::glance(d.path))) { emit permissionWanted(d); return; }
+    m_twinReader.setMaxThreadCount(1); m_twinReader.start([this, d] { const auto id = twin::read(d.path); QMetaObject::invokeMethod(this, [this, d, id] {
+        if (!m_running || cfg.permission(d.path, d.inbound) != Config::Ask || (d.inbound ? m_onceIn : m_onceOut).contains(keyOf(d.path))) return; if (!cfg.inherits(d.path, d.inbound, id)) { emit permissionWanted(d); return; }
+        cfg.known.insert(d.path); setPermission(d.path, d.inbound, Config::Allowed); emit message(tr("%1 war schon an einem anderen Ort erlaubt und darf weiter ins Netz.").arg(QFileInfo(d.path).fileName()), false); }, Qt::QueuedConnection); });
 }
 void Engine::answer(const Firewall::Drop &d, Answer a)
 {
@@ -257,8 +265,10 @@ void Engine::applyRules()
 /** Regeln und Erlaubnisse löschen, deren Programm es nicht mehr gibt. Die Platte wird im Hintergrund gefragt. */
 void Engine::cleanRules()
 {
-    if (m_cleaner && m_cleaner->isRunning()) return; m_cleaner.reset(QThread::create([this, all = cfg.programs()] { QSet<QString> absent; for (const auto &p : all) if (winsys::fileGone(p)) absent.insert(p); QMetaObject::invokeMethod(this, [this, absent] {
-        if (!m_running) return; const auto gone = m_goneList.due(absent, QDateTime::currentMSecsSinceEpoch()); if (gone.isEmpty()) return; QStringList names; for (const auto &r : cfg.rules) if (!r.path.isEmpty() && gone.contains(Config::key(r.path)) && !names.contains(r.program())) names << r.program();
+    if (m_cleaner && m_cleaner->isRunning()) return; m_cleaner.reset(QThread::create([this, all = cfg.programs(), allowed = cfg.allowedOut | cfg.allowedIn, twins = cfg.twins] { QSet<QString> absent; for (const auto &p : all) if (winsys::fileGone(p)) absent.insert(p);
+        QHash<QString, twin::Id> read; for (const auto &p : allowed) { if (read.size() >= 5) break; /* der Rest beim nächsten Mal, das schont die Platte */ const auto g = twin::glance(p); const auto old = twins.value(p); if (g.size > 0 && (g.size != old.size || g.time != old.time)) read[p] = twin::read(p); }
+        QMetaObject::invokeMethod(this, [this, absent, read] {
+        if (!m_running) return; if (cfg.learnTwins(read)) save(); const auto gone = m_goneList.due(absent, QDateTime::currentMSecsSinceEpoch()); if (gone.isEmpty()) return; QStringList names; for (const auto &r : cfg.rules) if (!r.path.isEmpty() && gone.contains(Config::key(r.path)) && !names.contains(r.program())) names << r.program();
         cfg.forget(gone); if (m_fw.active()) applyRules(); else { save(); m_backup.start(2000); emit rulesChanged(); } if (!names.isEmpty()) emit message(tr("Regeln gelöscht, weil es das Programm nicht mehr gibt: %1").arg(names.join(", ")), false); }, Qt::QueuedConnection); })); m_cleaner->start(QThread::LowPriority);
 }
 void Engine::setFence(const fence::Settings &s) { cfg.fence = s; save(); if (m_running) m_backup.start(2000); m_fence.apply(s, m_dataDir, m_fw.active()); emit fenceChanged(); }

@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -240,4 +241,57 @@ func TestNewSettings(t *testing.T) {
 	eq(t, err, nil)
 	eq(t, o.BlockMode, "default", "alter Stand")
 	eq(t, o.Rate, 30)
+}
+
+// Erkennungsserver bleiben trotz Sperrliste erreichbar, eigene Sperren gehen vor.
+func TestWalls(t *testing.T) {
+	f := newFilter()
+	_ = f.load(List{ID: "l", Category: "ads"}, strings.NewReader("0.0.0.0 html-load.com\n||content-loader.com^\n||doubleclick.net^\n||googlesyndication.com^\n||werbung.example^\n"))
+	f.finish()
+	why := func(mode, own, name string) string {
+		v := f.withRules(nil, (&Hits{}).of).withOwn(own, true).withWalls(mode).Decide(askOf(name, 1, ""), time.Now())
+		eq(t, v.Blocked, v.Reason == "list" || v.Reason == "user-block", name)
+		return v.Reason
+	}
+	for _, x := range [][4]string{
+		{"normal", "", "html-load.com", "wall"}, {"normal", "", "fb.content-loader.com", "wall"}, {"normal", "", "www3.doubleclick.net", "wall"},
+		{"normal", "", "9.stg.content-loader.com", "wall"}, {"normal", "", "ad.doubleclick.net", "list"}, {"normal", "", "x.www3.doubleclick.net", "list"}, {"normal", "", "werbung.example", "list"},
+		{"normal", "", "pagead2.googlesyndication.com", "list"}, {"strong", "", "pagead2.googlesyndication.com", "wall"}, {"strong", "", "tpc.googlesyndication.com", "list"},
+		{"off", "", "html-load.com", "list"}, {"", "", "html-load.com", "list"}, {"normal", "", "css-load.com", ""}, {"normal", "", "nothtml-load.com", ""},
+		{"normal", "||html-load.com^", "html-load.com", "user-block"}, {"normal", "@@||html-load.com^", "html-load.com", "user-allow"},
+	} {
+		eq(t, why(x[0], x[1], x[2]), x[3], strings.Join(x[:3], " "))
+	}
+}
+
+// Ältere Einstellungen bekommen die Funktion und die Liste genau einmal.
+func TestWallsAdopted(t *testing.T) {
+	dir := t.TempDir()
+	c := defaults()
+	c.Walls, c.Lists = "", []List{{ID: "stevenblack", Name: "S", URL: "https://s.example/", Category: "other", On: true}}
+	if err := put(filepath.Join(dir, "adblock"+ext), kindAdblock, c); err != nil {
+		t.Fatal(err)
+	}
+	n, err := loadConfig(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eq(t, n.Walls, wallsNormal)
+	eq(t, len(n.Lists), 2)
+	eq(t, n.list(wallList) != nil && n.list(wallList).On, true)
+	n.Lists, n.Walls = n.Lists[:1], wallsOff // entfernt und abgeschaltet: bleibt so
+	_ = put(filepath.Join(dir, "adblock"+ext), kindAdblock, n)
+	n, _ = loadConfig(dir)
+	eq(t, n.Walls+strconv.Itoa(len(n.Lists)), "off1")
+}
+
+// Das Verzeichnis der Oberfläche muss die mitgelieferten Listen genauso nennen, sonst entstünden Doppelte.
+func TestCatalogMatchesBuiltins(t *testing.T) {
+	b, err := os.ReadFile("../src/listcatalog.h")
+	if err != nil {
+		t.Skip(err)
+	}
+	for _, l := range builtinLists {
+		eq(t, strings.Contains(string(b), fmt.Sprintf("{%q, %q, %q, %q, ", l.ID, l.Name, l.Category, l.URL)), true, l.ID)
+	}
 }

@@ -580,7 +580,13 @@ func (f *Filter) Decide(q Ask, now time.Time) Verdict {
 		}
 		return v
 	}
-	return f.Check(q.Name, now)
+	v := f.Check(q.Name, now)
+	if v.Reason == "list" { // eigene Sperren gelten weiter
+		if n := wall(f.walls, q.Name); n != "" {
+			return Verdict{Reason: "wall", Rule: n}
+		}
+	}
+	return v
 }
 
 // absorb macht aus den früheren einzelnen Regeln Zeilen im Text. Befristete bleiben, sie enden von selbst.

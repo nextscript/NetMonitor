@@ -15,6 +15,7 @@
 #include "burst.h"
 #include "dnslink.h"
 #include "shortevents.h"
+#include <QThreadPool>
 #include <QTimer>
 
 /** Verbindet Aufzeichnung, Firewall und Umleitung; die Oberfläche spricht nur hiermit. */
@@ -123,5 +124,5 @@ private:
     std::unique_ptr<Pinger> m_ping[2]; LineStats m_line[2]; diag::OutageDetector m_outage; shape::Driver m_shaper; shape::Driver::State m_shapeState; QString m_shapeError, m_saveError; QStringList m_shapeKeys; QHash<QString, int> m_shapeIds; QHash<quint32, std::pair<int, qint64>> m_shapePorts; QString m_gateway; struct Seen { quint64 down, up; }; QHash<quint64, Seen> m_seen; QHash<QString, History::Program> m_use; double m_minDown = 0, m_minUp = 0; qint64 m_minute = 0;
     Geo m_geo; FlowTable m_table; Capture m_capture; Firewall m_fw; Router m_router;
     std::vector<Adapter> m_adapters; QString m_adapter; bool m_panic = false, m_learning = false, m_running = false;
-    QTimer m_drain, m_poll, m_tick, m_soon; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
+    QTimer m_drain, m_poll, m_tick, m_soon; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QThreadPool m_twinReader; void askTwin(const Firewall::Drop &d); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;
 };

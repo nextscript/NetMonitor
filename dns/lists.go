@@ -24,6 +24,8 @@ import (
 const hagezi = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/"
 
 // Mitgelieferte Quellen. Keine ist von selbst an; die Profile schalten sie auf Wunsch.
+const wallList = "admiral" // Server des Erkennungsdienstes Admiral; ohne sie erscheint seine Meldung nicht
+
 var builtinLists = []List{
 	{ID: "hagezi-light", Name: "HaGeZi Multi Light", URL: hagezi + "light.txt", Category: "other"},
 	{ID: "hagezi-normal", Name: "HaGeZi Multi Normal", URL: hagezi + "multi.txt", Category: "other"},
@@ -35,13 +37,14 @@ var builtinLists = []List{
 	{ID: "oisd-big", Name: "OISD Big", URL: "https://big.oisd.nl/", Category: "other"},
 	{ID: "stevenblack", Name: "StevenBlack Hosts", URL: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", Category: "other"},
 	{ID: "adguard", Name: "AdGuard DNS Filter", URL: "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", Category: "other"},
+	{ID: wallList, Name: "GetAdmiral (Anti-Adblock)", URL: "https://raw.githubusercontent.com/LanikSJ/ubo-filters/main/filters/getadmiral-domains.txt", Category: "ads"},
 	{ID: "kind-ads", Name: "AdGuard Ads (Firebog)", URL: "https://v.firebog.net/hosts/AdguardDNS.txt", Category: "ads", Classify: true},
 	{ID: "kind-tracking", Name: "EasyPrivacy (Firebog)", URL: "https://v.firebog.net/hosts/Easyprivacy.txt", Category: "tracking", Classify: true},
 }
 var profiles = map[string][]string{
-	"light":  {"hagezi-light", "hagezi-windows", "kind-ads", "kind-tracking"},
-	"normal": {"hagezi-normal", "hagezi-tif-medium", "hagezi-windows", "kind-ads", "kind-tracking"},
-	"pro":    {"hagezi-pro", "hagezi-tif", "hagezi-windows", "kind-ads", "kind-tracking"},
+	"light":  {"hagezi-light", "hagezi-windows", wallList, "kind-ads", "kind-tracking"},
+	"normal": {"hagezi-normal", "hagezi-tif-medium", "hagezi-windows", wallList, "kind-ads", "kind-tracking"},
+	"pro":    {"hagezi-pro", "hagezi-tif", "hagezi-windows", wallList, "kind-ads", "kind-tracking"},
 }
 
 // applyProfile schaltet nur die mitgelieferten Quellen um; eigene Listen bleiben, wie sie sind.
@@ -299,7 +302,7 @@ func (l *Lists) rebuild() {
 	}
 	f.finish()
 	l.base = f
-	l.cur.Store(f.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default"))
+	l.cur.Store(f.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default").withWalls(c.Walls))
 	l.change()
 }
 
@@ -308,7 +311,7 @@ func (l *Lists) rules() {
 	l.build.Lock()
 	defer l.build.Unlock()
 	c := l.config()
-	l.cur.Store(l.base.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default"))
+	l.cur.Store(l.base.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default").withWalls(c.Walls))
 	l.change()
 }
 

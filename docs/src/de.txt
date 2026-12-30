@@ -24,6 +24,7 @@ Die Orte stammen aus einer mitgelieferten Datenbank. Dafür wird nichts im Inter
 Firewall: neue Programme fragen erst
 Nachfrage: curl.exe möchte ins Internet
 Unbekannte Programme bleiben gesperrt, bis du antwortest: *Erlauben*, *Nur dieses Mal* oder *Sperren*
+Zieht ein erlaubtes Programm um, etwa bei einer Neuinstallation auf einem anderen Laufwerk, gilt die Erlaubnis weiter. Erkannt wird es am Inhalt oder an Name und gültiger Signatur des Herstellers
 Eigene Regeln für Programme, Adressen und Ports, auf Wunsch mit Ablaufzeit
 Ports freigeben, auf Wunsch nur für das Heimnetz
 Eingehende TCP-Verbindungen mit einem Haken sperren
@@ -43,6 +44,7 @@ DNS-Resolver aus einem Katalog oder von Hand, auch verschlüsselt über DoH, DoT
 Eigene Regeln als Text in AdGuard-Schreibweise, Sperr- und Erlaubnislisten, feste DNS-Antworten für einzelne Namen und ein Tester, der zeigt, welche Regel gilt und warum
 Abfrageverlauf und Übersicht je Programm, soweit Windows das Programm verrät. Gespeichert wird nur auf deinem PC, abschaltbar.
 Auf Wunsch für alle Programme und Browser erzwungen: Bekannte fremde DNS-Server werden dann gesperrt, solange NetMonitor läuft
+Umgeht die Adblock-Erkennung vieler Seiten: Server, die nur nach einem Werbeblocker suchen, bleiben erreichbar, damit etwa bild.de nicht mehr umleitet. Abschaltbar, bei Bedarf auch stärker
 Cache mit Vorabruf, SafeSearch und Freigabe für andere Geräte im Heimnetz
 Einstellbar sind Sperrmodus (Standard, Null-IP, NXDOMAIN, REFUSED oder eigene IP), TTL-Grenzen, optimistischer Cache, Upstream-Timeout, Bootstrap-DNS-Server und Ratenlimit
 Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln lassen sich als lesbare `adblock.json` exportieren, bearbeiten und wieder importieren

@@ -15,7 +15,7 @@ b dnsTestLogic dnsTestRun dnsTestReal
 e homeReal
 f stabilityAfter
 g stabilityAfterStop
-1 ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions
+1 ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules movedProgram permissions
 5 rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt bloatLocal
 6 lineReal diagReal
 c updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates

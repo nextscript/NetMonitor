@@ -24,6 +24,7 @@ Locurile provin dintr-o bază de date inclusă. Nu se caută nimic pe internet p
 Firewall: programele noi întreabă întâi
 Întrebare: curl.exe vrea acces la internet
 Programele necunoscute rămân blocate până răspunzi: *Permite*, *Doar de data asta* sau *Blochează*
+Dacă un program permis se mută, de exemplu la reinstalarea pe altă unitate, permisiunea rămâne valabilă. Este recunoscut după conținut sau după nume și semnătura validă a producătorului
 Reguli proprii pentru programe, adrese și porturi, la dorință cu termen
 Deschiderea porturilor, la dorință doar pentru rețeaua de acasă
 Blocarea conexiunilor TCP de intrare cu o singură bifă
@@ -43,6 +44,7 @@ Servere DNS dintr-un catalog sau introduse manual, și criptate prin DoH, DoT, D
 Reguli proprii ca text în sintaxa AdGuard, liste de blocare și liste permise, răspunsuri DNS fixe pentru anumite nume și un tester care arată ce regulă se aplică și de ce
 Istoricul interogărilor și o privire pe programe, în măsura în care Windows dezvăluie programul. Se salvează doar pe PC-ul tău și poate fi oprit.
 La cerere, impusă tuturor programelor și browserelor: serverele DNS străine cunoscute sunt atunci blocate cât timp rulează NetMonitor
+Ocolește detectarea adblock a multor pagini: serverele care caută doar un blocator rămân accesibile, astfel încât bild.de, de exemplu, nu mai redirecționează. Se poate opri sau întări
 Cache cu preîncărcare, SafeSearch și partajare cu alte dispozitive din rețeaua de acasă
 Se pot regla modul de blocare (standard, IP nul, NXDOMAIN, REFUSED sau IP propriu), limitele TTL, cache-ul optimist, timpul de așteptare, serverele DNS bootstrap și limita de interogări
 Setările, listele de blocare, listele permise și regulile proprii pot fi exportate într-un `adblock.json` lizibil, editate și importate din nou

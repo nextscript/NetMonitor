@@ -41,6 +41,7 @@ Les lieux viennent d'une base de données fournie. Rien n'est demandé sur Inter
 <img src="img/fr/nachfrage.png" width="430" alt="Question : curl.exe veut accéder à Internet">
 
 - Les programmes inconnus restent bloqués jusqu'à ta réponse : *Autoriser*, *Cette fois seulement* ou *Bloquer*
+- Si un programme autorisé change d’emplacement, par exemple lors d’une réinstallation sur un autre lecteur, l’autorisation reste valable. Il est reconnu à son contenu ou à son nom et à la signature valide de l’éditeur
 - Règles personnelles pour programmes, adresses et ports, avec échéance si tu veux
 - Ouverture de ports, au choix pour le réseau domestique seulement
 - Blocage des connexions TCP entrantes en une case à cocher
@@ -64,6 +65,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Tes propres règles en texte avec la syntaxe AdGuard, listes de blocage et d'autorisation, réponses DNS fixes pour certains noms et un testeur qui montre quelle règle s'applique et pourquoi
 - Historique des requêtes et aperçu par programme, dans la mesure où Windows révèle le programme. Enregistré uniquement sur ton PC, désactivable.
 - Peut être imposé à tous les programmes et navigateurs : les serveurs DNS tiers connus sont alors bloqués tant que NetMonitor tourne
+- Contourne la détection des bloqueurs de nombreux sites : les serveurs qui cherchent seulement un bloqueur restent accessibles, et bild.de, par exemple, ne redirige plus. Désactivable ou renforçable
 - Cache avec préchargement, SafeSearch et partage avec d'autres appareils du réseau domestique
 - Réglages : mode de blocage (standard, IP nulle, NXDOMAIN, REFUSED ou IP personnalisée), limites de TTL, cache optimiste, délai d'attente, serveurs DNS d'amorçage et limite de requêtes
 - Paramètres, listes de blocage et d'autorisation et règles personnelles s'exportent dans un `adblock.json` lisible, à modifier puis réimporter

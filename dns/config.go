@@ -111,6 +111,7 @@ type Config struct {
 	Zones       []Zone     `json:"zones"`
 	Log         bool       `json:"log"`
 	LogHours    int        `json:"logHours"`
+	Walls       string     `json:"walls"` // Adblock-Erkennung ins Leere laufen lassen: off, normal, strong
 	SafeSearch  bool       `json:"safeSearch"`
 	Strict      bool       `json:"strict"` // kein Programm soll mit eigenem DNS am Filter vorbei
 	Apps        bool       `json:"apps"`   // Programme zuordnen
@@ -121,7 +122,7 @@ type Config struct {
 }
 
 func defaults() *Config {
-	c := &Config{Schema: Schema, Version: 1, Filter: true, Custom: true, Strategy: "priority", Failover: true, Prefetch: true, StaleMax: 3600, CacheMB: 32, Profile: "custom", UpdateHours: 24, BlockMode: "default", BlockTTL: 10, TTLMin: 300, TTLMax: 84600, Rate: 30, Log: true, LogHours: 24, Strict: true, Apps: true}
+	c := &Config{Schema: Schema, Version: 1, Filter: true, Custom: true, Strategy: "priority", Failover: true, Prefetch: true, StaleMax: 3600, CacheMB: 32, Profile: "custom", UpdateHours: 24, BlockMode: "default", BlockTTL: 10, TTLMin: 300, TTLMax: 84600, Walls: wallsNormal, Rate: 30, Log: true, LogHours: 24, Strict: true, Apps: true}
 	c.Lists = append(c.Lists, builtinLists...)
 	c.fill()
 	return c
@@ -379,7 +380,7 @@ func (c *Config) check() error {
 	if c.Schema != Schema {
 		return fail("schema", c.Schema)
 	}
-	if !in(c.Strategy, "priority", "auto", "parallel", "balance", "adaptive", plus) || !in(c.BlockMode, "default", "nxdomain", "refused", "zero", "custom") || !in(c.Profile, "light", "normal", "pro", "custom") {
+	if !in(c.Strategy, "priority", "auto", "parallel", "balance", "adaptive", plus) || !in(c.BlockMode, "default", "nxdomain", "refused", "zero", "custom") || !in(c.Walls, "", wallsOff, wallsNormal, wallsStrong) || !in(c.Profile, "light", "normal", "pro", "custom") {
 		return fail("config", "mode")
 	}
 	c.Adaptive.check()
@@ -502,6 +503,7 @@ func loadConfig(dir string) (*Config, error) {
 		if err != nil {
 			err = fmt.Errorf("%w: %v", errPrevious, err)
 		}
+		c.adoptWalls()
 		return &c, err
 	}
 	if b := legacy(dir, "config.json"); err == nil && b != nil {

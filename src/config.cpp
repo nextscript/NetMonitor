@@ -45,11 +45,23 @@ void Config::setPermission(const QString &path, bool in, Permission p)
         keep.push_back(r);
     }
     rules = std::move(keep); auto &allowed = in ? allowedIn : allowedOut; allowed.remove(k);
-    if (p == Allowed) allowed.insert(k);
+    if (p == Allowed) { allowed.insert(k); apart.remove(k); }
+    else { // auch entfernte Kopien verlieren die Erlaubnis, sonst käme sie über sie zurück
+        apart.insert(k); if (const auto me = twins.constFind(k); me != twins.constEnd()) { const twin::Id id = *me; for (auto i = twins.begin(); i != twins.end(); ++i) if (!allowed.contains(i.key()) && twin::same(*i, id)) (in ? i->in : i->out) = false; }
+    }
     if (p == Blocked) { FwRule r; r.path = QDir::toNativeSeparators(path); r.dir = mine; rules.push_back(r); }
 }
+bool Config::mayInherit(const QString &path, bool in, const twin::Id &g) const { const QString k = key(path); return !apart.contains(k) && std::any_of(twins.begin(), twins.end(), [&](const twin::Id &x) { return (in ? x.in : x.out) && twin::likely(x, g); }); }
+bool Config::inherits(const QString &path, bool in, const twin::Id &id) const { const QString k = key(path); return !apart.contains(k) && std::any_of(twins.begin(), twins.end(), [&](const twin::Id &x) { return (in ? x.in : x.out) && twin::same(x, id); }); }
+bool Config::learnTwins(const QHash<QString, twin::Id> &read)
+{
+    const auto was = twins; for (auto i = read.begin(); i != read.end(); ++i) if (!i->sha.isEmpty()) twins[i.key()] = *i;
+    for (auto i = twins.begin(); i != twins.end(); ++i) { i->out = i->out || allowedOut.contains(i.key()); i->in = i->in || allowedIn.contains(i.key()); }
+    for (auto i = read.begin(); i != read.end(); ++i) { const auto me = twins.value(i.key()); if (!me.sha.isEmpty()) twins.removeIf([&](const auto &x) { return x.key() != i.key() && !allowedOut.contains(x.key()) && !allowedIn.contains(x.key()) && twin::same(*x, me) && me.out >= x->out && me.in >= x->in; }); } // Vorgänger am alten Ort werden nicht mehr gebraucht
+    return twins != was;
+}
 QStringList Config::programs() const { QSet<QString> r = allowedOut | allowedIn; for (const auto &x : rules) if (!x.path.isEmpty()) r.insert(key(x.path)); for (const auto &p : known) r.insert(key(p)); return {r.begin(), r.end()}; }
-int Config::forget(const QSet<QString> &keys) { const auto n = std::erase_if(rules, [&](const FwRule &r) { return !r.path.isEmpty() && keys.contains(key(r.path)); }); allowedOut -= keys; allowedIn -= keys; known.removeIf([&](const QString &p) { return keys.contains(key(p)); }); return int(n); }
+int Config::forget(const QSet<QString> &keys) { const auto n = std::erase_if(rules, [&](const FwRule &r) { return !r.path.isEmpty() && keys.contains(key(r.path)); }); allowedOut -= keys; allowedIn -= keys; /* twins bleiben: Kommt das Programm anderswo wieder, gilt die Erlaubnis */ apart -= keys; known.removeIf([&](const QString &p) { return keys.contains(key(p)); }); return int(n); }
 QSet<QString> GoneList::due(const QSet<QString> &absent, qint64 now) { m_since.removeIf([&](const auto &i) { return !absent.contains(i.key()); }); QSet<QString> r; for (const auto &k : absent) if (const auto i = m_since.constFind(k); i == m_since.constEnd()) m_since[k] = now; else if (now - *i >= Wait) r.insert(k); for (const auto &k : r) m_since.remove(k); return r; }
 QString Config::file() { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/config" + store::Ext; }
 const ProxyDef *Config::proxy(const QString &name) const { for (const auto &p : proxies) if (p.name == name) return &p; return nullptr; }
@@ -72,7 +84,7 @@ static QJsonArray sorted(const QSet<QString> &s) { QStringList l(s.begin(), s.en
 QJsonObject Config::firewallJson() const { QJsonArray a; for (const auto &r : rules) a << ruleJson(r); return {{"rules", a}, {"blockInbound", blockInbound}, {"ask", ask}, {"allowedOut", sorted(allowedOut)}, {"allowedIn", sorted(allowedIn)}, {"fence", fence.json()}, {"threat", threat.json()}}; }
 void Config::setFirewallJson(const QJsonObject &o, bool add)
 {
-    if (!add) { rules.clear(); allowedOut.clear(); allowedIn.clear(); blockInbound = o["blockInbound"].toBool(); ask = o["ask"].toBool(true); learned = true; fence = fence::Settings::from(o["fence"].toObject()); if (o["threat"].isObject()) threat = threat::Settings::from(o["threat"].toObject()); } const qint64 now = QDateTime::currentMSecsSinceEpoch(); if (add) for (auto x : threat::Settings::from(o["threat"].toObject()).exceptions) if (threat::check(threat, &x, now).isEmpty()) threat.exceptions.push_back(x); threat.expire(now); // ältere Sicherungen kennen den Bedrohungsschutz nicht, dann bleibt er wie er ist
+    if (!add) { rules.clear(); allowedOut.clear(); allowedIn.clear(); twins.clear(); apart.clear(); blockInbound = o["blockInbound"].toBool(); ask = o["ask"].toBool(true); learned = true; fence = fence::Settings::from(o["fence"].toObject()); if (o["threat"].isObject()) threat = threat::Settings::from(o["threat"].toObject()); } const qint64 now = QDateTime::currentMSecsSinceEpoch(); if (add) for (auto x : threat::Settings::from(o["threat"].toObject()).exceptions) if (threat::check(threat, &x, now).isEmpty()) threat.exceptions.push_back(x); threat.expire(now); // ältere Sicherungen kennen den Bedrohungsschutz nicht, dann bleibt er wie er ist
     for (const auto &v : o["rules"].toArray()) { const FwRule r = ruleFrom(v.toObject()); if (!r.usable() || (r.until && r.until <= now) || std::any_of(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); })) continue; rules.push_back(r); }
     for (const auto &v : o["allowedOut"].toArray()) if (!v.toString().isEmpty()) allowedOut.insert(v.toString().toLower()); for (const auto &v : o["allowedIn"].toArray()) if (!v.toString().isEmpty()) allowedIn.insert(v.toString().toLower());
 }
@@ -98,6 +110,7 @@ void Config::load(const QJsonObject &o)
     ask = o["ask"].toBool(true); learned = o["learned"].toBool();
     for (const auto &v : o["allowedOut"].toArray()) allowedOut.insert(v.toString());
     for (const auto &v : o["allowedIn"].toArray()) allowedIn.insert(v.toString());
+    twins.clear(); { const auto t = o["twins"].toObject(); for (auto i = t.begin(); i != t.end(); ++i) if (const auto x = twin::Id::from(i->toObject()); !x.sha.isEmpty()) twins[i.key()] = x; } apart.clear(); for (const auto &v : o["apart"].toArray()) apart.insert(v.toString());
     limits.clear(); { const auto l = o["limits"].toObject(); for (auto i = l.begin(); i != l.end(); ++i) { const auto v = i->toObject(); DataLimit d; int k = 0; for (const char *n : {"day", "week", "month"}) d.most[k++] = std::max(0., v[n].toDouble()); d.block = v["block"].toBool(); if (d.any()) limits[i.key()] = d; } quotaState = o["quotaState"].toObject(); }
     rules.clear(); proxies.clear(); routes.clear();
     for (const auto &v : o["rules"].toArray()) rules.push_back(ruleFrom(v.toObject()));
@@ -110,7 +123,7 @@ QJsonObject Config::json() const
     { QJsonObject g; for (auto i = games.begin(); i != games.end(); ++i) g[i.key()] = i.value(); o["games"] = g; }
     o["monitor"] = monitor; o["notifyOutage"] = notifyOutage; o["notifyDevice"] = notifyDevice; o["wanLookup"] = wanLookup; o["fritzUser"] = fritzUser; o["fritzPass"] = seal(fritzPass); o["fritzHost"] = fritzHost; o["fritzTrust"] = fritzTrust; o["tcpOriginal"] = tcpOriginal; o["stability"] = stability; o["dnsTest"] = dnsTest; if (!shortEvents.isEmpty()) o["shortEvents"] = shortEvents; o["widget"] = widget; o["dnsWidget"] = dnsWidget; if (!view.isEmpty()) o["view"] = view; if (dnsWidgetPlaced) { o["dnsWidgetX"] = dnsWidgetX; o["dnsWidgetY"] = dnsWidgetY; } if (widgetPlaced) { o["widgetX"] = widgetX; o["widgetY"] = widgetY; }
     o["shape"] = QJsonObject{{"on", shape.on}, {"mode", int(shape.mode)}, {"down", shape.down}, {"up", shape.up}, {"dynamic", shape.dynamic}, {"jitter", shape.jitter}, {"lowLatency", shape.lowLatency}}; { QJsonObject b; for (auto i = bands.begin(); i != bands.end(); ++i) b[i.key()] = QJsonObject{{"maxDown", i->limit[0]}, {"maxUp", i->limit[1]}, {"minDown", i->least[0]}, {"minUp", i->least[1]}, {"prio", i->prio}}; o["bands"] = b; }
-    o["ask"] = ask; o["learned"] = learned; o["allowedOut"] = sorted(allowedOut); o["allowedIn"] = sorted(allowedIn);
+    o["ask"] = ask; o["learned"] = learned; o["allowedOut"] = sorted(allowedOut); o["allowedIn"] = sorted(allowedIn); { QJsonObject t; for (auto i = twins.begin(); i != twins.end(); ++i) t[i.key()] = i->json(); o["twins"] = t; o["apart"] = sorted(apart); }
     { QJsonObject l; for (auto i = limits.begin(); i != limits.end(); ++i) l[i.key()] = QJsonObject{{"day", i->most[0]}, {"week", i->most[1]}, {"month", i->most[2]}, {"block", i->block}}; o["limits"] = l; o["quotaState"] = quotaState; }
     QJsonArray a, b, c;
     for (const auto &r : rules) a << ruleJson(r);

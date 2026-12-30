@@ -41,6 +41,7 @@ I luoghi provengono da un database incluso. Non viene cercato nulla su Internet.
 <img src="img/it/nachfrage.png" width="430" alt="Richiesta: curl.exe vuole accedere a Internet">
 
 - I programmi sconosciuti restano bloccati finché non rispondi: *Consenti*, *Solo questa volta* o *Blocca*
+- Se un programma consentito si sposta, ad esempio reinstallandolo su un’altra unità, il permesso resta valido. Viene riconosciuto dal contenuto oppure dal nome e dalla firma valida del produttore
 - Regole personali per programmi, indirizzi e porte, volendo con scadenza
 - Apertura di porte, volendo solo per la rete di casa
 - Blocco delle connessioni TCP in entrata con una casella
@@ -64,6 +65,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 - Regole personali come testo con la sintassi AdGuard, liste di blocco e liste consentite, risposte DNS fisse per singoli nomi e una prova che mostra quale regola vale e perché
 - Cronologia delle richieste e panoramica per programma, per quanto Windows riveli il programma. Salvata solo sul tuo PC, disattivabile.
 - Su richiesta imposta a tutti i programmi e browser: i server DNS estranei noti vengono allora bloccati finché NetMonitor è in esecuzione
+- Aggira il rilevamento dell’adblock di molti siti: i server che cercano solo un blocco pubblicità restano raggiungibili, così bild.de, ad esempio, non reindirizza più. Disattivabile o potenziabile
 - Cache con precaricamento, SafeSearch e condivisione con altri dispositivi della rete domestica
 - Regolabili: modalità di blocco (standard, IP nullo, NXDOMAIN, REFUSED o IP personalizzato), limiti TTL, cache ottimistica, timeout, server DNS di bootstrap e limite di richieste
 - Impostazioni, liste di blocco, liste consentite e regole personali si possono esportare in un `adblock.json` leggibile, modificare e importare di nuovo

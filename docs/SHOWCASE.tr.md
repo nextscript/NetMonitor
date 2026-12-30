@@ -41,6 +41,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 <img src="img/tr/nachfrage.png" width="430" alt="Soru: curl.exe internete çıkmak istiyor">
 
 - Bilinmeyen programlar sen yanıtlayana kadar engelli kalır: *İzin ver*, *Yalnızca bu kez* veya *Engelle*
+- İzinli bir program taşınırsa, örneğin başka bir sürücüye yeniden kurulursa, izin geçerli kalır. Program içeriğinden ya da adından ve üreticinin geçerli imzasından tanınır
 - Programlar, adresler ve bağlantı noktaları için kendi kuralların, istenirse süreli
 - Bağlantı noktası açma, istenirse yalnızca ev ağı için
 - Gelen TCP bağlantılarını tek kutuyla engelleme
@@ -64,6 +65,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - AdGuard yazımıyla metin olarak kendi kuralların, engelleme ve izin listeleri, belirli adlar için sabit DNS yanıtları ve hangi kuralın neden geçerli olduğunu gösteren bir deneme aracı
 - Windows programı bildirdiği ölçüde sorgu geçmişi ve program özeti. Yalnızca bilgisayarında saklanır, kapatılabilir.
 - İstersen tüm programlar ve tarayıcılar için zorunlu: bilinen yabancı DNS sunucuları NetMonitor çalıştığı sürece engellenir
+- Birçok sitenin adblock algılamasını atlatır: yalnızca reklam engelleyici arayan sunucular erişilebilir kalır, böylece örneğin bild.de artık yönlendirmez. Kapatılabilir veya güçlendirilebilir
 - Ön yüklemeli önbellek, SafeSearch ve ev ağındaki diğer cihazlarla paylaşım
 - Engelleme kipi (standart, boş IP, NXDOMAIN, REFUSED veya özel IP), TTL sınırları, iyimser önbellek, zaman aşımı, önyükleme DNS sunucuları ve sorgu sınırı ayarlanabilir
 - Ayarlar, engelleme listeleri, izin listeleri ve kendi kuralların okunabilir bir `adblock.json` olarak dışa aktarılabilir, düzenlenip yeniden içe aktarılabilir

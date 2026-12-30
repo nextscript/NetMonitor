@@ -41,6 +41,7 @@ De plaatsen komen uit een meegeleverde database. Daarvoor wordt niets op interne
 <img src="img/nl/nachfrage.png" width="430" alt="Vraag: curl.exe wil het internet op">
 
 - Onbekende programma's blijven geblokkeerd tot je antwoordt: *Toestaan*, *Alleen deze keer* of *Blokkeren*
+- Verhuist een toegestaan programma, bijvoorbeeld bij herinstallatie op een ander station, dan blijft de toestemming gelden. Het wordt herkend aan de inhoud of aan de naam en de geldige handtekening van de maker
 - Eigen regels voor programma's, adressen en poorten, desgewenst met einddatum
 - Poorten openen, desgewenst alleen voor het thuisnetwerk
 - Inkomende TCP-verbindingen blokkeren met één vinkje
@@ -64,6 +65,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Eigen regels als tekst in AdGuard-schrijfwijze, blokkeer- en toestaanlijsten, vaste DNS-antwoorden voor losse namen en een tester die toont welke regel geldt en waarom
 - Vraaggeschiedenis en overzicht per programma, voor zover Windows het programma prijsgeeft. Alleen op je pc opgeslagen, uit te schakelen.
 - Op verzoek afgedwongen voor alle programma's en browsers: bekende andere DNS-servers worden dan geblokkeerd zolang NetMonitor draait
+- Omzeilt de adblockdetectie van veel sites: servers die alleen naar een adblocker zoeken blijven bereikbaar, zodat bijvoorbeeld bild.de niet meer doorstuurt. Uit te schakelen of te versterken
 - Cache met prefetch, SafeSearch en delen met andere apparaten in het thuisnetwerk
 - Instelbaar zijn blokkeermodus (standaard, null-IP, NXDOMAIN, REFUSED of eigen IP), TTL-grenzen, optimistische cache, time-out, bootstrap-DNS-servers en vraaglimiet
 - Instellingen, blokkeerlijsten, toestaanlijsten en eigen regels zijn als leesbare `adblock.json` te exporteren, te bewerken en weer te importeren

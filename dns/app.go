@@ -426,7 +426,7 @@ func (a *App) changeLocked(f func(n *Config) error) error {
 	if !same(o.Lists, n.Lists) {
 		a.lists.moved(o.Lists, n.Lists)
 		go func() { a.lists.rebuild(); a.lists.poke() }()
-	} else if !same(o.Rules, n.Rules) || o.Own != n.Own || (o.BlockMode == "default") != (n.BlockMode == "default") {
+	} else if !same(o.Rules, n.Rules) || o.Own != n.Own || o.Walls != n.Walls || (o.BlockMode == "default") != (n.BlockMode == "default") {
 		a.lists.rules()
 	} else if (o.Filter != n.Filter || o.PauseUntil != n.PauseUntil || o.BlockMode != n.BlockMode || o.BlockV4 != n.BlockV4 || o.BlockV6 != n.BlockV6 || o.BlockTTL != n.BlockTTL || o.TTLMin != n.TTLMin || o.TTLMax != n.TTLMax || o.SafeSearch != n.SafeSearch || !same(o.Rewrites, n.Rewrites)) && !a.dry {
 		flushWindows()

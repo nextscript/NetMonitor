@@ -339,12 +339,14 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 	allowed := false
 	if active {
 		v := f.Decide(askOf(a.name, a.typ, e.Client), now)
-		allowed = v.Reason == "user-allow" || v.Reason == "list-allow"
+		allowed = v.Reason == "user-allow" || v.Reason == "list-allow" || v.Reason == "wall"
 		if v.Reason == "user-allow" {
 			e.Reason, e.Rule, e.RuleID = v.Reason, v.Rule, v.RuleID
 			if v.RuleID != "" {
 				s.hits.of(v.RuleID).Add(1)
 			}
+		} else if v.Reason == "wall" {
+			e.Reason, e.Rule = v.Reason, v.Rule
 		}
 		if v.Blocked {
 			s.note(e, v)

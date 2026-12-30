@@ -41,6 +41,7 @@ Locations come from a bundled database. No online lookup is needed.
 <img src="img/en/nachfrage.png" width="430" alt="Prompt: curl.exe wants to access the internet">
 
 - Unknown programs stay blocked until you answer: *Allow*, *Just this once* or *Block*
+- If an allowed program moves, for example when reinstalled on another drive, the permission still applies. It is recognized by its content, or by its name and the publisher’s valid signature
 - Custom rules for programs, addresses and ports, with an optional expiry time
 - Open ports, optionally for the home network only
 - Block incoming TCP connections with one checkbox
@@ -64,6 +65,7 @@ On first start, programs that are online during the first minute count as allowe
 - Your own rules as text in AdGuard syntax, block and allow lists, fixed DNS answers for individual names, and a tester that shows which rule applies and why
 - Query log and overview per program, as far as Windows reveals the program. Stored only on your PC, can be turned off.
 - Can be enforced for all programs and browsers: known third-party DNS servers are then blocked while NetMonitor is running
+- Bypasses the ad block detection of many sites: servers that only look for an ad blocker stay reachable, so that bild.de, for example, no longer redirects. Can be turned off or made stronger
 - Cache with prefetching, SafeSearch, and sharing with other devices on the home network
 - Adjustable block mode (default, null IP, NXDOMAIN, REFUSED or custom IP), TTL limits, optimistic caching, upstream timeout, bootstrap DNS servers and rate limit
 - Settings, block lists, allow lists and your own rules can be exported as a readable `adblock.json`, edited and imported again

@@ -41,6 +41,7 @@ Miejsca pochodzą z dołączonej bazy danych. Nic nie jest w tym celu sprawdzane
 <img src="img/pl/nachfrage.png" width="430" alt="Pytanie: curl.exe chce połączyć się z internetem">
 
 - Nieznane programy są zablokowane, dopóki nie odpowiesz: *Zezwól*, *Tylko tym razem* lub *Zablokuj*
+- Gdy dozwolony program zmieni miejsce, na przykład po ponownej instalacji na innym dysku, zgoda nadal obowiązuje. Jest rozpoznawany po zawartości albo po nazwie i ważnym podpisie producenta
 - Własne reguły dla programów, adresów i portów, w razie potrzeby z terminem ważności
 - Otwieranie portów, na życzenie tylko dla sieci domowej
 - Blokada przychodzących połączeń TCP jednym zaznaczeniem
@@ -64,6 +65,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Własne reguły jako tekst w składni AdGuard, listy blokad i listy dozwolonych, stałe odpowiedzi DNS dla wybranych nazw oraz tester pokazujący, która reguła obowiązuje i dlaczego
 - Historia zapytań i przegląd według programów, o ile Windows ujawnia program. Zapis tylko na twoim komputerze, można go wyłączyć.
 - Na życzenie wymuszana dla wszystkich programów i przeglądarek: znane obce serwery DNS są wtedy blokowane, dopóki działa NetMonitor
+- Omija wykrywanie adblocka na wielu stronach: serwery, które tylko szukają blokady reklam, pozostają dostępne, więc na przykład bild.de już nie przekierowuje. Można wyłączyć lub wzmocnić
 - Pamięć podręczna z wstępnym pobieraniem, SafeSearch i udostępnianie innym urządzeniom w sieci domowej
 - Do ustawienia: tryb blokowania (standardowy, zerowy IP, NXDOMAIN, REFUSED lub własny IP), limity TTL, optymistyczna pamięć podręczna, limit czasu, serwery DNS bootstrap i limit zapytań
 - Ustawienia, listy blokad, listy dozwolonych i własne reguły można wyeksportować do czytelnego pliku `adblock.json`, zmienić i ponownie zaimportować

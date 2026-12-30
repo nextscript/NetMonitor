@@ -41,6 +41,7 @@ Místa pocházejí z přiložené databáze. Nic se kvůli tomu nezjišťuje na 
 <img src="img/cs/nachfrage.png" width="430" alt="Dotaz: curl.exe chce na internet">
 
 - Neznámé programy zůstávají blokované, dokud neodpovíte: *Povolit*, *Jen tentokrát* nebo *Blokovat*
+- Když se povolený program přesune, například při nové instalaci na jiný disk, povolení platí dál. Pozná se podle obsahu nebo podle názvu a platného podpisu výrobce
 - Vlastní pravidla pro programy, adresy a porty, na přání s časovým omezením
 - Otevření portů, na přání jen pro domácí síť
 - Blokování příchozích připojení TCP jedním zaškrtnutím
@@ -64,6 +65,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Vlastní pravidla jako text v syntaxi AdGuard, seznamy blokování a povolených, pevné odpovědi DNS pro jednotlivé názvy a tester, který ukáže, které pravidlo platí a proč
 - Historie dotazů a přehled podle programů, pokud Windows program prozradí. Ukládá se jen na vašem počítači a lze ji vypnout.
 - Na přání vynuceno pro všechny programy a prohlížeče: známé cizí DNS servery jsou pak blokované, dokud běží NetMonitor
+- Obchází detekci adblocku na mnoha stránkách: servery, které jen hledají blokování reklam, zůstávají dostupné, takže například bild.de už nepřesměruje. Lze vypnout i zesílit
 - Mezipaměť s předběžným načítáním, SafeSearch a sdílení s dalšími zařízeními v domácí síti
 - Nastavit lze režim blokování (výchozí, nulová IP, NXDOMAIN, REFUSED nebo vlastní IP), limity TTL, optimistickou mezipaměť, časový limit, bootstrap DNS servery a limit dotazů
 - Nastavení, seznamy blokování a povolených a vlastní pravidla lze exportovat do čitelného souboru `adblock.json`, upravit a znovu importovat
