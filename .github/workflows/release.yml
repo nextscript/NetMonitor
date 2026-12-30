@@ -17,9 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  QT_VERSION: 6.12.1
+  QT_VERSION: 6.11.3
   AQT_VERSION: 3.3.0
-  QT_DIR: C:\Qt\6.12.1\msvc2022_64
+  QT_DIR: C:\Qt\6.11.3\msvc2022_64
 
 jobs:
   build:
@@ -51,7 +51,7 @@ jobs:
         id: qt
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: C:\Qt\6.12.1
+          path: C:\Qt\6.11.3
           key: qt-${{ env.QT_VERSION }}-msvc2022_64-aqt${{ env.AQT_VERSION }}
 
       - name: Install Qt
