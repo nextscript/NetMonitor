@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"io"
 	"log/slog"
@@ -59,8 +60,88 @@ type peer struct {
 	tried   time.Time // letzte Probe, auch eine gescheiterte
 
 	// nur für adaptive-plus
-	brk  breaker
-	loss float64 // geglättete Verlustquote, auch verlorene Rennen
+	brk    breaker
+	loss   float64           // geglättete Verlustquote, auch verlorene Rennen
+	health healthObservation // unabhängig von den F/G-Nutzungsmessungen
+}
+
+type healthObservation struct {
+	state, source, reason    string
+	lastAttempt, lastSuccess time.Time
+	lastRTT                  float64
+	failures                 int
+	checking                 bool
+	done                     chan struct{}
+}
+
+// observe nimmt nur das jüngste Ergebnis an. Ein abgebrochenes Rennen ist keine Störung.
+func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, source string) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	h := &p.health
+	if start.Before(h.lastAttempt) && (err != nil || m == nil || source == "benchmark" || h.state == "security") {
+		return
+	}
+	previous := h.lastAttempt
+	if start.After(h.lastAttempt) {
+		h.lastAttempt = start
+	}
+	h.source = source
+	if err == nil && m != nil && (m.Rcode == dns.RcodeSuccess || m.Rcode == dns.RcodeNameError) {
+		h.state, h.reason, h.failures = "ok", "", 0
+		h.lastSuccess, h.lastRTT = time.Now(), ms
+		return
+	}
+	if previous.IsZero() || start.Sub(previous) >= time.Second {
+		h.failures++
+	}
+	var invalid x509.CertificateInvalidError
+	var host x509.HostnameError
+	var authority x509.UnknownAuthorityError
+	switch {
+	case errors.As(err, &invalid) || errors.As(err, &host) || errors.As(err, &authority):
+		h.state, h.reason = "security", "certificate"
+		return
+	case err != nil && timedOut(err):
+		h.reason = "timeout"
+	case err != nil:
+		h.reason = "transport"
+	case m != nil && m.Rcode == dns.RcodeRefused:
+		h.reason = "refused"
+	default:
+		h.reason = "dns-error"
+	}
+	if h.failures >= 3 {
+		h.state = "down"
+	} else {
+		h.state = "limited"
+	}
+}
+
+func safeReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	var f *Fail
+	if errors.As(err, &f) {
+		return f.Code
+	}
+	var invalid x509.CertificateInvalidError
+	var host x509.HostnameError
+	var authority x509.UnknownAuthorityError
+	if errors.As(err, &invalid) || errors.As(err, &host) || errors.As(err, &authority) {
+		return "certificate"
+	}
+	if timedOut(err) {
+		return "timeout"
+	}
+	if errors.Is(err, errWrong) {
+		return "wrong-answer"
+	}
+	return "transport"
 }
 
 func (p *peer) note(ms float64, err error, now time.Time) {
@@ -124,15 +205,17 @@ func median(v []float64) float64 {
 
 // Resolvers wählt aus, wen eine Anfrage erreicht.
 type Resolvers struct {
-	mu       sync.RWMutex
-	peers    []*peer
-	router   *peer
-	c        *Config
-	current  *peer // Automatik: bisherige Wahl
-	local    func() []string
-	wait     atomic.Int64
-	degraded time.Time // zuletzt Ausweg über Router-DNS
-	ad       adaptive
+	mu         sync.RWMutex
+	peers      []*peer
+	router     *peer
+	c          *Config
+	current    *peer // Automatik: bisherige Wahl
+	local      func() []string
+	wait       atomic.Int64
+	degraded   time.Time // zuletzt Ausweg über Router-DNS
+	ad         adaptive
+	invalid    map[string]string
+	generation uint64
 }
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -360,7 +443,7 @@ func hasV6() bool { // fragt nur die Routentabelle, schickt nichts
 	return public(a.Addr())
 }
 func newResolvers(local func() []string) *Resolvers {
-	r := &Resolvers{local: local, c: defaults(), ad: adaptive{credit: creditCost}}
+	r := &Resolvers{local: local, c: defaults(), ad: adaptive{credit: creditCost}, invalid: map[string]string{}}
 	r.router = &peer{u: Upstream{ID: "router", Name: "Router", Addr: "dhcp", Policy: "none"}, x: &routerUp{local: local, up: map[string]upstream.Upstream{}}}
 	return r
 }
@@ -368,6 +451,9 @@ func (r *Resolvers) boot() *bootNames {
 	return &bootNames{r: r.router.x.(*routerUp), first: r.c.Bootstrap, m: map[string]bootEntry{}}
 }
 func (r *Resolvers) make(u Upstream) (*peer, error) {
+	if r.c.EncryptedOnly && !u.encrypted() {
+		return nil, fail("encryption", "upstream")
+	}
 	if u.Addr == "dhcp" {
 		return &peer{u: u, x: &routerUp{local: r.local, up: map[string]upstream.Upstream{}}}, nil
 	}
@@ -386,13 +472,16 @@ func (r *Resolvers) make(u Upstream) (*peer, error) {
 	if len(v4) > 0 {
 		o.Bootstrap = v4
 	} else {
+		if r.c.EncryptedOnly && !isIP(upstreamHost(u)) {
+			return nil, fail("bootstrap", "missing pinned address")
+		}
 		o.Bootstrap = r.boot()
 	}
 	x, err := upstream.AddressToUpstream(u.Addr, o)
 	if err != nil {
 		return nil, fail("upstream", err)
 	}
-	if len(v4) > 0 && upstreamHost(u) != "" && !isIP(upstreamHost(u)) {
+	if !r.c.EncryptedOnly && len(v4) > 0 && upstreamHost(u) != "" && !isIP(upstreamHost(u)) {
 		o = o.Clone()
 		o.Bootstrap = r.boot()
 		if y, err := upstream.AddressToUpstream(u.Addr, o); err == nil {
@@ -408,6 +497,10 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 	defer r.mu.Unlock()
 	defer r.ad.halt()
 	r.c = c
+	if fresh {
+		r.generation++
+	}
+	r.invalid = map[string]string{}
 	r.wait.Store(int64(c.wait()))
 	old := map[string]*peer{}
 	for _, p := range r.peers {
@@ -426,6 +519,13 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 		}
 		if p, err := r.make(u); err == nil {
 			l = append(l, p)
+		} else {
+			var f *Fail
+			if errors.As(err, &f) {
+				r.invalid[u.ID] = f.Code
+			} else {
+				r.invalid[u.ID] = "configuration"
+			}
 		}
 	}
 	for _, p := range old {
@@ -437,6 +537,22 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 
 // eligible: Wer darf antworten? Der erste gibt Filterpolitik und Verschlüsselung vor.
 func (r *Resolvers) eligible() []*peer {
+	if r.c.EncryptedOnly {
+		if !r.c.Custom {
+			return nil
+		}
+		var secure []*peer
+		for _, p := range r.peers {
+			if !p.u.encrypted() {
+				continue
+			}
+			if len(secure) > 0 && p.u.Policy != secure[0].u.Policy && !r.c.Mix {
+				continue
+			}
+			secure = append(secure, p)
+		}
+		return secure
+	}
 	if !r.c.Custom || len(r.peers) == 0 {
 		return []*peer{r.router}
 	}
@@ -455,7 +571,7 @@ var errRefused, errWrong = errors.New("servfail"), errors.New("wrong answer")
 
 // matches: Passt die Antwort zur Frage?
 func matches(q, m *dns.Msg) bool {
-	return m != nil && len(m.Question) == 1 && strings.EqualFold(m.Question[0].Name, q.Question[0].Name) && m.Question[0].Qtype == q.Question[0].Qtype
+	return q != nil && len(q.Question) == 1 && m != nil && m.Response && m.Id == q.Id && len(m.Question) == 1 && strings.EqualFold(m.Question[0].Name, q.Question[0].Name) && m.Question[0].Qtype == q.Question[0].Qtype && m.Question[0].Qclass == q.Question[0].Qclass
 }
 
 // final: Eine ausdrückliche Ablehnung (gesperrt oder DNSSEC-Prüfung gescheitert) wird nicht durch Weiterfragen umgangen.
@@ -489,6 +605,7 @@ func (r *Resolvers) one(ctx context.Context, p *peer, q *dns.Msg) (*dns.Msg, flo
 		return nil, ms, err // abgebrochen, weil ein anderer schneller war
 	}
 	p.note(ms, err, time.Now())
+	p.observe(t, ms, m, err, "request")
 	return m, ms, err
 }
 
@@ -508,6 +625,9 @@ func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 		fast = candidates(l)
 	}
 	r.mu.RUnlock()
+	if len(l) == 0 {
+		return nil, errRefused
+	}
 	now := time.Now()
 	var weak *answer
 	var err error
@@ -544,7 +664,7 @@ func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 	if weak != nil {
 		return weak, nil
 	}
-	if c.Custom && c.Fallback && ctx.Err() == nil {
+	if c.Custom && c.Fallback && !c.EncryptedOnly && ctx.Err() == nil {
 		if m, ms, e := r.one(ctx, r.router, q); e == nil {
 			r.mu.Lock()
 			r.degraded = now
@@ -634,16 +754,26 @@ func (r *Resolvers) race(ctx context.Context, q *dns.Msg, l []*peer) (*answer, e
 }
 
 type peerRow struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Addr   string  `json:"addr"`
-	Proto  string  `json:"proto"`
-	State  string  `json:"state"` // ok, down, unknown, unused
-	Ms     float64 `json:"ms"`
-	P95    float64 `json:"p95"`
-	Errors float64 `json:"errors"`
-	N      int     `json:"n"`
-	Detail string  `json:"detail,omitempty"`
+	ID                  string  `json:"id"`
+	Name                string  `json:"name"`
+	Addr                string  `json:"addr"`
+	Proto               string  `json:"proto"`
+	State               string  `json:"state"` // ok, down, unknown, unused
+	Ms                  float64 `json:"ms"`
+	P95                 float64 `json:"p95"`
+	Errors              float64 `json:"errors"`
+	N                   int     `json:"n"`
+	Detail              string  `json:"detail,omitempty"`
+	Health              string  `json:"health,omitempty"`
+	Source              string  `json:"source,omitempty"`
+	ReasonCode          string  `json:"reasonCode,omitempty"`
+	LastAttemptAt       int64   `json:"lastAttemptAt,omitempty"`
+	LastSuccessAt       int64   `json:"lastSuccessAt,omitempty"`
+	LastRttMs           float64 `json:"lastRttMs,omitempty"`
+	ConsecutiveFailures int     `json:"consecutiveFailures,omitempty"`
+	Checking            bool    `json:"checking,omitempty"`
+	Revision            uint64  `json:"revision,omitempty"`
+	NetworkGeneration   uint64  `json:"networkGeneration,omitempty"`
 }
 
 func (p *peer) row(now time.Time) peerRow {
@@ -658,10 +788,27 @@ func (p *peer) row(now time.Time) peerRow {
 		sort.Float64s(s)
 		w.P95 = s[int(math.Ceil(float64(len(s))*.95))-1]
 	}
-	if p.n == 0 {
-		w.State = "unknown"
-	} else if p.fail > 1 || p.fail > 0 && len(p.ring) == 0 {
-		w.State, w.Detail = "down", p.last
+	h := p.health
+	w.Health, w.Source, w.ReasonCode, w.LastAttemptAt, w.LastSuccessAt, w.LastRttMs, w.ConsecutiveFailures, w.Checking = h.state, h.source, h.reason, h.lastAttempt.UnixMilli(), h.lastSuccess.UnixMilli(), h.lastRTT, h.failures, h.checking
+	if h.lastAttempt.IsZero() {
+		w.LastAttemptAt = 0
+	}
+	if h.lastSuccess.IsZero() {
+		w.LastSuccessAt = 0
+	}
+	if h.state == "" {
+		w.State, w.Health = "unknown", "unknown"
+	} else {
+		w.State = h.state
+	}
+	if h.checking && w.State == "unknown" {
+		w.State, w.Health = "checking", "checking"
+	}
+	if h.state == "ok" && now.Sub(h.lastSuccess) > 15*time.Minute {
+		w.State, w.Health = "stale", "stale"
+	}
+	if h.reason != "" {
+		w.Detail = h.reason
 	}
 	return w
 }
@@ -678,15 +825,32 @@ func (r *Resolvers) rows() (l []peerRow, degraded bool) {
 		if s := r.local(); len(s) > 0 {
 			w.Addr = strings.Join(s, ", ")
 		}
-		return []peerRow{w}, false
+		l = append(l, w)
 	}
+	byID := map[string]*peer{}
 	for _, p := range r.peers {
+		byID[p.u.ID] = p
+	}
+	for _, u := range r.c.Upstreams {
+		p := byID[u.ID]
+		if p == nil {
+			w := peerRow{ID: u.ID, Name: u.Name, Addr: u.Addr, Proto: u.proto(), State: "unused", Health: "unused", Ms: -1, P95: -1}
+			if !u.On {
+				w.State, w.Health = "disabled", "disabled"
+			} else if r.invalid[u.ID] != "" {
+				w.State, w.Health, w.ReasonCode = "invalid", "invalid", r.invalid[u.ID]
+			}
+			w.Revision, w.NetworkGeneration = r.c.Version, r.generation
+			l = append(l, w)
+			continue
+		}
 		w := p.row(time.Now())
+		w.Revision, w.NetworkGeneration = r.c.Version, r.generation
 		if p.u.Addr == "dhcp" {
 			w.Addr = strings.Join(r.local(), ", ")
 		}
 		if !use[p] {
-			w.State = "unused"
+			w.State, w.Health = "unused", "unused"
 		}
 		l = append(l, w)
 	}
@@ -695,23 +859,73 @@ func (r *Resolvers) rows() (l []peerRow, degraded bool) {
 
 // probe prüft alle, die antworten dürfen; zurück kommt, wie viele erreichbar sind.
 func (r *Resolvers) probe(ctx context.Context) int {
+	return r.check(ctx, "")
+}
+
+// check prüft den ausgewählten Transport direkt und verändert keine Strategiemesswerte.
+func (r *Resolvers) check(ctx context.Context, id string) int {
 	r.mu.RLock()
-	l := r.eligible()
+	l, c := r.eligible(), r.c
 	r.mu.RUnlock()
 	var wg sync.WaitGroup
 	var mu sync.Mutex
+	sem := make(chan struct{}, 4)
+	pace := time.NewTicker(500 * time.Millisecond)
+	defer pace.Stop()
 	n := 0
 	for _, p := range l {
+		if id != "" && p.u.ID != id {
+			continue
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for range 2 {
-				if m, _, err := r.one(ctx, p, question("example.com.", dns.TypeA)); err == nil && m.Rcode == dns.RcodeSuccess {
+			p.mu.Lock()
+			if p.health.checking {
+				done := p.health.done
+				p.mu.Unlock()
+				select {
+				case <-done:
+				case <-ctx.Done():
+					return
+				}
+				p.mu.Lock()
+				ok := p.health.state == "ok"
+				p.mu.Unlock()
+				if ok {
 					mu.Lock()
 					n++
 					mu.Unlock()
-					return
 				}
+				return
+			}
+			p.health.checking, p.health.done = true, make(chan struct{})
+			p.mu.Unlock()
+			defer func() { p.mu.Lock(); p.health.checking = false; close(p.health.done); p.mu.Unlock() }()
+			select {
+			case <-pace.C:
+			case <-ctx.Done():
+				return
+			}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-sem }()
+			q := question("example.com.", dns.TypeA)
+			start := time.Now()
+			x, stop := context.WithTimeout(ctx, max(c.wait(), 4*time.Second))
+			m, err := p.x.Exchange(x, q)
+			stop()
+			if err == nil && !matches(q, m) {
+				err = errWrong
+			}
+			p.observe(start, float64(time.Since(start).Microseconds())/1000, m, err, "check")
+			if err == nil && m.Rcode == dns.RcodeSuccess {
+				mu.Lock()
+				n++
+				mu.Unlock()
 			}
 		}()
 	}
@@ -768,15 +982,29 @@ type benchRow struct {
 // bench misst echte DNS-Anfragen; wenige und nacheinander, damit kein Anbieter belastet wird.
 func (r *Resolvers) bench(ctx context.Context, u Upstream) benchRow {
 	w := benchRow{ID: u.ID, Cold: -1, Warm: -1}
+	r.mu.RLock()
 	p, err := r.make(u)
+	r.mu.RUnlock()
 	if err != nil {
-		w.Fails, w.Detail = 1, err.Error()
+		w.Fails, w.Detail = 1, safeReason(err)
 		return w
 	}
 	defer p.x.Close()
 	var cold, warm []float64
 	for i, h := range []string{"example.com", "wikipedia.org", "github.com", "microsoft.com", "archive.org"} {
-		_, ms, err := r.one(ctx, p, question(dns.Fqdn(h), dns.TypeA))
+		q := question(dns.Fqdn(h), dns.TypeA)
+		start := time.Now()
+		m, ms, err := r.one(ctx, p, q)
+		if err == nil && m.Rcode == dns.RcodeSuccess {
+			r.mu.RLock()
+			for _, current := range r.peers {
+				if current.u.ID == u.ID && current.u.Addr == u.Addr && strings.Join(current.u.Bootstrap, ",") == strings.Join(u.Bootstrap, ",") {
+					current.observe(start, ms, m, nil, "benchmark")
+					break
+				}
+			}
+			r.mu.RUnlock()
+		}
 		if err == nil && i > 0 { // die erste Anfrage enthält den Verbindungsaufbau
 			warm = append(warm, ms)
 		}
@@ -788,7 +1016,7 @@ func (r *Resolvers) bench(ctx context.Context, u Upstream) benchRow {
 		}
 		if err != nil {
 			w.Fails++
-			w.Detail = err.Error()
+			w.Detail = safeReason(err)
 			if w.Fails > 1 && len(warm) == 0 {
 				break
 			}

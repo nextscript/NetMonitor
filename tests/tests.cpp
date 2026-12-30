@@ -252,6 +252,21 @@ private slots:
         c.setPermission(p, false, Config::Allowed); QCOMPARE(c.permission(p, false), Config::Allowed); QCOMPARE(c.permission(p, true), Config::Blocked); QCOMPARE(c.rules.size(), 2u); // Adressregel bleibt
         c.setPermission("system", true, Config::Allowed); QCOMPARE(c.permission("System", true), Config::Allowed);
     }
+    void firewallRuleDuplicatesAndPathChange()
+    {
+        Config c; const QString old = "C:/Apps/Tool.exe", moved = "D:/Apps/Tool.exe";
+        c.setPermission(old, false, Config::Allowed); c.setPermission(old, true, Config::Blocked);
+        FwRule specific; specific.path = old; specific.ip = "1.2.3.4"; c.rules.push_back(specific); c.known.insert(old);
+        auto json = c.json(); auto rules = json["rules"].toArray(); auto duplicateRule = rules.last().toObject(); auto disabled = duplicateRule; disabled["enabled"] = false; rules[rules.size() - 1] = disabled; duplicateRule["path"] = "c:\\APPS\\TOOL.EXE"; rules << duplicateRule; json["rules"] = rules;
+        auto allowed = json["allowedOut"].toArray(); allowed << "c:\\apps\\tool.exe"; json["allowedOut"] = allowed;
+        Config loaded; loaded.load(json); QCOMPARE(loaded.rules.size(), c.rules.size()); QVERIFY(loaded.rules.back().enabled); QCOMPARE(loaded.allowedOut.size(), 1);
+        QCOMPARE(loaded.programs().size(), 1); QVERIFY(loaded.moveProgramPath(old, moved)); QCOMPARE(loaded.programs().size(), 1);
+        QCOMPARE(loaded.permission(moved, false), Config::Allowed); QCOMPARE(loaded.permission(moved, true), Config::Blocked);
+        QCOMPARE(loaded.permission(old, false), Config::Ask); for (const auto &r : loaded.rules) if (!r.path.isEmpty()) QCOMPARE(Config::key(r.path), Config::key(moved));
+        loaded.setPermission("E:/Apps/Other.exe", false, Config::Allowed); QVERIFY(!loaded.moveProgramPath(moved, "E:/Apps/Other.exe")); QCOMPARE(loaded.programs().size(), 2);
+        Config imported; auto backup = c.firewallJson(); auto duplicate = backup["rules"].toArray(); duplicate << duplicateRule; backup["rules"] = duplicate; imported.setFirewallJson(backup); QCOMPARE(imported.rules.size(), c.rules.size());
+        imported.setPermission("C:/Other/Tool.exe", false, Config::Blocked); QCOMPARE(imported.programs().size(), 2); // gleicher EXE-Name an einem anderen Ort bleibt getrennt
+    }
     void adapterDiff()
     {
         QCOMPARE(netcfg::prefixOf("255.255.255.0"), 24); QCOMPARE(netcfg::prefixOf("20"), 20); QCOMPARE(netcfg::prefixOf("255.0.255.0"), -1); QCOMPARE(netcfg::prefixOf("33"), -1); QCOMPARE(netcfg::maskOf(20), "255.255.240.0");

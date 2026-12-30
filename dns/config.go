@@ -76,49 +76,50 @@ type Zone struct {
 	Servers []string `json:"servers"`
 }
 type Config struct {
-	Schema      int        `json:"schema"`
-	Version     uint64     `json:"version"`
-	On          bool       `json:"on"`     // Windows fragt den lokalen Dienst
-	Filter      bool       `json:"filter"` // Adblocker
-	Custom      bool       `json:"custom"` // gewählte Resolver statt Router
-	PauseUntil  int64      `json:"pauseUntil"`
-	Upstreams   []Upstream `json:"upstreams"`
-	Strategy    string     `json:"strategy"` // priority, auto, parallel, balance, adaptive, adaptive-plus
-	Adaptive    Tuning     `json:"adaptive"` // Feineinstellung von adaptive-plus, 0 = Standard
-	Failover    bool       `json:"failover"`
-	Mix         bool       `json:"mix"`      // Ersatz auch mit anderer Filterpolitik
-	Fallback    bool       `json:"fallback"` // ausdrücklich erlaubt: Router-DNS im Klartext, wenn nichts mehr antwortet
-	Prefetch    bool       `json:"prefetch"`
-	Stale       bool       `json:"stale"`
-	StaleMax    int        `json:"staleMax"` // Sekunden
-	CacheMB     int        `json:"cacheMB"`
-	Profile     string     `json:"profile"` // light, normal, pro, custom
-	Lists       []List     `json:"lists"`
-	UpdateHours int        `json:"updateHours"` // 0 = nur von Hand
-	Rules       []Rule     `json:"rules"`       // nur noch befristete Ausnahmen; der Rest steht in Own
-	Own         string     `json:"own"`         // eigene Regeln, eine je Zeile
-	Rewrites    []Rewrite  `json:"rewrites"`
-	BlockMode   string     `json:"blockMode"` // default (Adresse aus einer Hosts-Regel gilt), zero, nxdomain, refused, custom
-	BlockV4     string     `json:"blockV4"`
-	BlockV6     string     `json:"blockV6"`
-	BlockTTL    uint32     `json:"blockTTL"`   // Sekunden
-	TTLMin      uint32     `json:"ttlMin"`     // 0 = wie geliefert
-	TTLMax      uint32     `json:"ttlMax"`     // 0 = wie geliefert
-	Optimistic  bool       `json:"optimistic"` // Abgelaufenes sofort ausgeben und im Hintergrund erneuern
-	Timeout     int        `json:"timeout"`    // Sekunden je Resolver, 0 = automatisch
-	Bootstrap   []string   `json:"bootstrap"`  // schlagen Namen von Resolvern nach; leer: DNS des Netzes
-	Rate        int        `json:"rate"`       // Anfragen je Sekunde und Gerät im Heimnetz, 0 = unbegrenzt
-	Zones       []Zone     `json:"zones"`
-	Log         bool       `json:"log"`
-	LogHours    int        `json:"logHours"`
-	Walls       string     `json:"walls"` // Adblock-Erkennung ins Leere laufen lassen: off, normal, strong
-	SafeSearch  bool       `json:"safeSearch"`
-	Strict      bool       `json:"strict"` // kein Programm soll mit eigenem DNS am Filter vorbei
-	Apps        bool       `json:"apps"`   // Programme zuordnen
-	Adapters    []string   `json:"adapters"`
-	Lan         bool       `json:"lan"`
-	LanAdapters []string   `json:"lanAdapters"`
-	Api         Api        `json:"api"` // Schnittstelle für Dashboards, siehe api.go
+	Schema        int        `json:"schema"`
+	Version       uint64     `json:"version"`
+	On            bool       `json:"on"`     // Windows fragt den lokalen Dienst
+	Filter        bool       `json:"filter"` // Adblocker
+	Custom        bool       `json:"custom"` // gewählte Resolver statt Router
+	PauseUntil    int64      `json:"pauseUntil"`
+	Upstreams     []Upstream `json:"upstreams"`
+	Strategy      string     `json:"strategy"` // priority, auto, parallel, balance, adaptive, adaptive-plus
+	Adaptive      Tuning     `json:"adaptive"` // Feineinstellung von adaptive-plus, 0 = Standard
+	Failover      bool       `json:"failover"`
+	Mix           bool       `json:"mix"`                     // Ersatz auch mit anderer Filterpolitik
+	Fallback      bool       `json:"fallback"`                // ausdrücklich erlaubt: Router-DNS im Klartext, wenn nichts mehr antwortet
+	EncryptedOnly bool       `json:"encryptedOnly,omitempty"` // nur authentifizierte Upstreams, kein Router-Ersatz
+	Prefetch      bool       `json:"prefetch"`
+	Stale         bool       `json:"stale"`
+	StaleMax      int        `json:"staleMax"` // Sekunden
+	CacheMB       int        `json:"cacheMB"`
+	Profile       string     `json:"profile"` // light, normal, pro, custom
+	Lists         []List     `json:"lists"`
+	UpdateHours   int        `json:"updateHours"` // 0 = nur von Hand
+	Rules         []Rule     `json:"rules"`       // nur noch befristete Ausnahmen; der Rest steht in Own
+	Own           string     `json:"own"`         // eigene Regeln, eine je Zeile
+	Rewrites      []Rewrite  `json:"rewrites"`
+	BlockMode     string     `json:"blockMode"` // default (Adresse aus einer Hosts-Regel gilt), zero, nxdomain, refused, custom
+	BlockV4       string     `json:"blockV4"`
+	BlockV6       string     `json:"blockV6"`
+	BlockTTL      uint32     `json:"blockTTL"`   // Sekunden
+	TTLMin        uint32     `json:"ttlMin"`     // 0 = wie geliefert
+	TTLMax        uint32     `json:"ttlMax"`     // 0 = wie geliefert
+	Optimistic    bool       `json:"optimistic"` // Abgelaufenes sofort ausgeben und im Hintergrund erneuern
+	Timeout       int        `json:"timeout"`    // Sekunden je Resolver, 0 = automatisch
+	Bootstrap     []string   `json:"bootstrap"`  // schlagen Namen von Resolvern nach; leer: DNS des Netzes
+	Rate          int        `json:"rate"`       // Anfragen je Sekunde und Gerät im Heimnetz, 0 = unbegrenzt
+	Zones         []Zone     `json:"zones"`
+	Log           bool       `json:"log"`
+	LogHours      int        `json:"logHours"`
+	Walls         string     `json:"walls"` // Adblock-Erkennung ins Leere laufen lassen: off, normal, strong
+	SafeSearch    bool       `json:"safeSearch"`
+	Strict        bool       `json:"strict"` // kein Programm soll mit eigenem DNS am Filter vorbei
+	Apps          bool       `json:"apps"`   // Programme zuordnen
+	Adapters      []string   `json:"adapters"`
+	Lan           bool       `json:"lan"`
+	LanAdapters   []string   `json:"lanAdapters"`
+	Api           Api        `json:"api"` // Schnittstelle für Dashboards, siehe api.go
 }
 
 func defaults() *Config {

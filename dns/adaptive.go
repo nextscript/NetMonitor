@@ -556,12 +556,17 @@ func (r *Resolvers) tick(ctx context.Context, now time.Time, ready func() bool) 
 
 // probe misst einen Resolver im Hintergrund. Aufrufer hält a.mu; after läuft mit beiden Sperren.
 func (a *adaptive) probe(ctx context.Context, c *Config, p *peer, now time.Time, after func(ok bool, ms float64, end time.Time)) {
+	p.mu.Lock()
+	if p.health.checking {
+		p.mu.Unlock()
+		return
+	}
+	p.health.checking, p.health.done = true, make(chan struct{})
+	p.tried, p.seen = now, p.lost
+	p.mu.Unlock()
 	gen := a.gen
 	x, stop := context.WithTimeout(ctx, c.wait())
 	a.running, a.cancel = true, stop
-	p.mu.Lock()
-	p.tried, p.seen = now, p.lost
-	p.mu.Unlock()
 	go func() {
 		q := question("example.com.", dns.TypeA)
 		t := time.Now()
@@ -570,10 +575,14 @@ func (a *adaptive) probe(ctx context.Context, c *Config, p *peer, now time.Time,
 		ok := err == nil && matches(q, m) && m.Rcode == dns.RcodeSuccess
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		defer func() { p.mu.Lock(); p.health.checking = false; close(p.health.done); p.mu.Unlock() }()
 		stop()
 		a.running, a.cancel = false, nil
 		if a.gen != gen || ctx.Err() != nil {
 			return
+		}
+		if ok {
+			p.observe(t, float64(end.Sub(t).Microseconds())/1000, m, nil, "adaptive")
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()

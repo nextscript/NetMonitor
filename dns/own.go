@@ -106,8 +106,12 @@ func parseOwn(text string) *Own {
 					bad(e)
 					continue
 				}
+				kind := 0
+				if s[:k] == "0.0.0.0" || s[:k] == "127.0.0.1" {
+					kind = 1
+				}
 				for n, r := range names {
-					all = append(all, found{r, 0, n})
+					all = append(all, found{r, kind, n})
 				}
 				o.Rules++
 				continue
@@ -548,10 +552,12 @@ func (f *Filter) withOwn(text string, answers bool) *Filter {
 	if strings.TrimSpace(text) != "" {
 		n.text = parseOwn(text)
 		if !answers {
-			for _, l := range n.text.exact {
-				for _, r := range l {
-					if r.host && (r.rr == "A 127.0.0.1" || r.rr == "AAAA ::1") {
-						r.rewrite = false
+			for _, group := range []map[string][]*ownRule{n.text.exact, n.text.sub} {
+				for _, l := range group {
+					for _, r := range l {
+						if r.host && (r.rr == "A 127.0.0.1" || r.rr == "AAAA ::1") {
+							r.rewrite = false
+						}
 					}
 				}
 			}

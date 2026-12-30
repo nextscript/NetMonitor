@@ -154,12 +154,16 @@ QWidget *MainWindow::buildFirewall()
     auto *c = card(l); m_inbound = new QCheckBox(tr("Eingehende TCP-Verbindungen sperren")); connect(m_inbound, &QCheckBox::clicked, m_e, &Engine::setBlockInbound); c->addWidget(m_inbound); c->addWidget(label(tr("Niemand kann dann eine TCP-Verbindung zu diesem PC aufbauen, auch nicht aus dem Heimnetz (Dateifreigaben, Remotedesktop, Spieleserver). Freigegebene Ports bleiben offen."), "mute", true));
     auto *al = card(l, 2); auto *ah = new QHBoxLayout; ah->addWidget(label(tr("Programme"), "big")); ah->addWidget(label(tr("Was ist erlaubt, was nicht? Hier jederzeit änderbar."), "mute")); ah->addStretch(); auto *find = m_progFind = new QLineEdit; find->setPlaceholderText(tr("Programm suchen")); find->setClearButtonEnabled(true); find->setFixedWidth(220); ah->addWidget(find); al->addLayout(ah);
     m_allowed = listTable({tr("Programm"), tr("Ins Internet"), tr("Von außen"), tr("Datei")}, {230, 140, 140, 400}, 3, tr("Noch keine Programme gesehen.")); m_allowed->verticalHeader()->setDefaultSectionSize(36); m_allowed->setMinimumHeight(300); al->addWidget(m_allowed, 1);
+    m_allowed->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(m_allowed, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) { if (column == 0 || column == 3) editFirewallPath(false, row); });
     connect(find, &QLineEdit::textChanged, this, [this](const QString &t) { m_progSearch = t.trimmed(); filterPrograms(); });
     auto *ab = new QHBoxLayout; ab->addWidget(button(tr("Programm hinzufügen"), [this] { const QString p = QFileDialog::getOpenFileName(this, tr("Programm wählen"), "C:/Program Files", tr("Programme (*.exe)")); if (p.isEmpty()) return; m_e->cfg.known.insert(QDir::toNativeSeparators(p)); m_e->save(); fillPrograms(); }));
-    ab->addWidget(button(tr("Aus Liste entfernen"), [this] { if (const int r = m_allowed->currentRow(); r >= 0) m_e->forget(m_allowed->item(r, 0)->data(Qt::UserRole).toString()); })); ab->addStretch(); al->addLayout(ab);
+    ab->addWidget(button(tr("Aus Liste entfernen"), [this] { QSet<int> rows; for (const auto &index : m_allowed->selectionModel()->selectedIndexes()) rows.insert(index.row()); QStringList paths; for (int row : rows) paths << m_allowed->item(row, 0)->data(Qt::UserRole).toString(); m_e->forgetPrograms(paths); })); ab->addStretch(); al->addLayout(ab);
     auto *t = card(l, 1); t->addWidget(label(tr("Einzelne Regeln für Adressen und Ports"), "big")); m_rules = listTable({tr("Aktiv"), tr("Art"), tr("Programm"), tr("Gegenstelle"), tr("Port"), tr("Richtung"), tr("Endet")}, {56, 100, 220, 240, 230, 90, 130}, 3, tr("Noch keine Regeln.")); t->addWidget(m_rules, 1);
+    m_rules->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    connect(m_rules, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) { if (column) editFirewallPath(true, row); });
     connect(m_rules, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *i) { if (!m_filling && !i->column()) { const int r = i->row(); const bool on = i->checkState() == Qt::Checked; QMetaObject::invokeMethod(this, [=, this] { m_e->enableRule(r, on); }, Qt::QueuedConnection); } });
-    auto *b = new QHBoxLayout; auto *add = button(tr("Port freigeben"), [this] { editRule(true); }); add->setObjectName("primary"); b->addWidget(add); b->addWidget(button(tr("Sperre hinzufügen"), [this] { editRule(false); })); b->addWidget(button(tr("Ausgewählte löschen"), [this] { m_e->removeRule(m_rules->currentRow()); })); b->addStretch(); t->addLayout(b); m_rules->setMinimumHeight(170);
+    auto *b = new QHBoxLayout; auto *add = button(tr("Port freigeben"), [this] { editRule(true); }); add->setObjectName("primary"); b->addWidget(add); b->addWidget(button(tr("Sperre hinzufügen"), [this] { editRule(false); })); b->addWidget(button(tr("Ausgewählte löschen"), [this] { QSet<int> rows; for (const auto &index : m_rules->selectionModel()->selectedIndexes()) rows.insert(index.row()); m_e->removeRules(rows); })); b->addStretch(); t->addLayout(b); m_rules->setMinimumHeight(170);
     auto *all = new QWidget; all->setObjectName("page"); auto *v = new QVBoxLayout(all); v->setContentsMargins(0, 0, 0, 0); v->setSpacing(0); auto *bar = new QHBoxLayout; bar->setContentsMargins(28, 4, 28, 0); bar->setSpacing(6); v->addLayout(head); auto *g = new QButtonGroup(all); m_fwTabs = new QStackedWidget; m_fwTabs->addWidget(w); m_fwTabs->addWidget(new GeoPage(m_e)); auto *pp = new PrivacyPage(m_e); m_fwTabs->addWidget(pp); connect(pp, &PrivacyPage::message, this, &MainWindow::notify); auto *tp = new ThreatPage(m_e); m_fwTabs->addWidget(tp); connect(tp, &ThreatPage::message, this, &MainWindow::notify);
     int n = 0; for (const QString &s : {tr("Regeln"), tr("Länder und Betreiber"), tr("Privatsphäre"), tr("Bedrohungsschutz")}) { auto *x = new QPushButton(s); x->setCheckable(true); x->setProperty("tab", true); { QFont f = x->font(); f.setPixelSize(13); f.setBold(true); x->setMinimumWidth(QFontMetrics(f).horizontalAdvance(s) + 30); } /* fett ist breiter, sonst springt oder fehlt Text */ x->setChecked(!n); g->addButton(x, n++); bar->addWidget(x); } bar->addStretch(); connect(g, &QButtonGroup::idClicked, m_fwTabs, &QStackedWidget::setCurrentIndex); connect(m_fwTabs, &QStackedWidget::currentChanged, g, [g](int k) { g->button(k)->setChecked(true); }); v->addLayout(bar); auto *rule = new QFrame; rule->setFixedHeight(1); rule->setStyleSheet("background:#20303c"); auto *rl = new QHBoxLayout; rl->setContentsMargins(28, 0, 28, 0); rl->addWidget(rule); v->addLayout(rl); v->addWidget(m_fwTabs, 1); return all;
 }
@@ -369,6 +373,30 @@ void MainWindow::nextQuestion()
 
 // ---- Dialoge
 static bool runForm(QDialog &d, QFormLayout *f, const std::function<QString()> &check) { auto *err = label({}, "", true); err->setStyleSheet("color:#ff8fb0"); f->addRow(err); auto *b = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel); b->button(QDialogButtonBox::Save)->setText(QObject::tr("Speichern")); b->button(QDialogButtonBox::Save)->setObjectName("primary"); b->button(QDialogButtonBox::Cancel)->setText(QObject::tr("Abbrechen")); f->addRow(b); QObject::connect(b, &QDialogButtonBox::rejected, &d, &QDialog::reject); QObject::connect(b, &QDialogButtonBox::accepted, &d, [&d, err, check] { const QString e = check(); e.isEmpty() ? d.accept() : err->setText(e); }); d.setMinimumWidth(460); f->setContentsMargins(20, 18, 20, 16); f->setVerticalSpacing(10); return d.exec() == QDialog::Accepted; }
+void MainWindow::editFirewallPath(bool rule, int row)
+{
+    const auto &cfg = m_e->cfg;
+    if (row < 0 || (rule ? row >= int(cfg.rules.size()) : row >= m_allowed->rowCount())) return;
+    const QString old = rule ? cfg.rules[size_t(row)].path : m_allowed->item(row, 0)->data(Qt::UserRole).toString();
+    if (!rule && old.compare("system", Qt::CaseInsensitive) == 0) return;
+    QDialog d(this); d.setObjectName("firewallPathDialog"); d.setWindowTitle(tr("Programmpfad ändern")); auto *f = new QFormLayout(&d);
+    auto *path = new QLineEdit(old); path->setObjectName("firewallPath"); path->setPlaceholderText(rule ? tr("Leer = alle Programme") : tr("Pfad zur Programmdatei"));
+    auto *pick = button(tr("Wählen …"), [&] { const QString p = QFileDialog::getOpenFileName(&d, tr("Programm wählen"), QFileInfo(path->text()).absolutePath(), tr("Programme (*.exe)")); if (!p.isEmpty()) path->setText(QDir::toNativeSeparators(p)); });
+    auto *line = new QHBoxLayout; line->addWidget(path); line->addWidget(pick); f->addRow(tr("Programm"), line);
+    if (!runForm(d, f, [&] {
+        const QString p = path->text().trimmed();
+        if (p.isEmpty() && !rule) return tr("Bitte eine Programmdatei wählen.");
+        if (p.isEmpty() && !cfg.rules[size_t(row)].ip.isEmpty()) return QString();
+        if (p.isEmpty() && !cfg.rules[size_t(row)].lport) return tr("Diese Regel braucht ein Programm, eine IP-Adresse oder einen eigenen Port.");
+        if (!p.isEmpty() && (!QFileInfo(p).isFile() || QFileInfo(p).suffix().compare("exe", Qt::CaseInsensitive))) return tr("Bitte eine vorhandene EXE-Datei wählen.");
+        if (Config::key(p) == Config::key(QCoreApplication::applicationFilePath())) return tr("NetMonitor selbst lässt sich nicht sperren.");
+        if (!rule && Config::key(p) != Config::key(old) && cfg.programs().contains(Config::key(p))) return tr("Dieses Programm steht schon in den Firewall-Regeln.");
+        return QString();
+    })) return;
+    const QString p = path->text().trimmed();
+    if (rule) m_e->changeRulePath(row, p);
+    else m_e->changeProgramPath(old, p);
+}
 void MainWindow::exportRules()
 {
     QString f = QFileDialog::getSaveFileName(this, tr("Regeln exportieren"), QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/NetMonitor-Firewall-" + QDate::currentDate().toString(Qt::ISODate) + store::Ext, tr("Regelsicherung") + " (*" + store::Ext + ")"); if (f.isEmpty()) return; if (!f.endsWith(store::Ext, Qt::CaseInsensitive)) f += store::Ext;

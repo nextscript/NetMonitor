@@ -76,7 +76,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_DIR\bin;$env:PATH"
-          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
+          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions firewallRuleDuplicatesAndPathChange adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
           $code = $LASTEXITCODE
           Get-Content tests.txt
           exit $code
@@ -143,4 +143,12 @@ jobs:
 
           The files are not code-signed, so Windows SmartScreen may show a warning. You can compare them with the checksums in `SHA256SUMS.txt`.
           NOTES
+          if [ "$TAG" = "v1.1.6" ]; then
+            cat >> notes.md <<'NOTES'
+
+          Version 1.1.6 improves resolver status and encrypted upstream selection. DNS filtering starts with a valid filter state, and the list search accepts full URLs and shows matching lists and personal rules. Hosts entries using `0.0.0.0` or `127.0.0.1` also block subdomains. Firewall rules are deduplicated by program path; paths can be edited by double-clicking, and multiple entries can be selected with Shift or Ctrl and removed together. Programs with the same EXE name in different folders remain separate.
+
+          The LAN management API stays on loopback until HTTPS is available. Additional DNSSEC, rebinding, and large-scale performance work remains open; see `docs/RELEASE_1.1.6.md` in the repository.
+          NOTES
+          fi
           gh release create "$TAG" release/* --verify-tag --title "NetMonitor ${TAG#v}" --notes-file notes.md --generate-notes

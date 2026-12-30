@@ -140,6 +140,8 @@ type Lists struct {
 	busy   map[string]bool
 	client *http.Client
 	cur    atomic.Pointer[Filter]
+	ready  atomic.Bool // gültiger, vollständig aufgebauter Filterstand
+	built  atomic.Bool
 	base   *Filter // ohne eigene Regeln
 	build  sync.Mutex
 	wake   chan struct{}
@@ -175,6 +177,7 @@ func newLists(dir string, dial func(ctx context.Context, network, addr string) (
 	l.base = newFilter()
 	l.base.finish()
 	l.cur.Store(l.base.withRules(nil, hits.of))
+	l.ready.Store(true) // vor dem ersten Listener setzt rebuild den tatsächlichen Zustand
 	return l
 }
 
@@ -342,20 +345,32 @@ func (l *Lists) rebuild() {
 	defer l.build.Unlock()
 	c := l.config()
 	f := newFilter()
+	valid := true
 	for _, li := range c.Lists {
 		if !li.On {
 			continue
 		}
 		h, err := os.Open(l.file(li.ID))
 		if err != nil {
+			valid = false
 			continue
 		}
-		_ = f.load(li, h)
+		if err = f.load(li, h); err != nil {
+			valid = false
+		}
 		h.Close()
+	}
+	if !valid {
+		if !l.built.Load() {
+			l.ready.Store(false)
+		}
+		return // der letzte vollständige Stand bleibt aktiv
 	}
 	f.finish()
 	l.base = f
 	l.cur.Store(f.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default").withWalls(c.Walls))
+	l.built.Store(true)
+	l.ready.Store(true)
 	l.change()
 }
 

@@ -128,8 +128,12 @@ void Engine::setPermission(const QString &path, bool in, Config::Permission p)
 }
 void Engine::forget(const QString &path)
 {
-    const QString k = keyOf(path); for (bool in : {false, true}) { (in ? m_onceIn : m_onceOut).remove(k); m_asked.remove(k + (in ? "|in" : "|out")); cfg.setPermission(path, in, Config::Ask); }
-    cfg.known.removeIf([&](const QString &s) { return keyOf(s) == k; }); applyRules();
+    forgetPrograms({path});
+}
+void Engine::forgetPrograms(const QStringList &paths)
+{
+    QSet<QString> keys; for (const QString &p : paths) { const QString k = keyOf(p); if (k.isEmpty()) continue; keys.insert(k); m_onceIn.remove(k); m_onceOut.remove(k); m_asked.remove(k + "|in"); m_asked.remove(k + "|out"); }
+    if (keys.isEmpty()) return; cfg.forget(keys); applyRules();
 }
 
 /** Namen aus dem Windows-DNS-Cache; hilft bei verschlüsseltem DNS. Läuft im Hintergrund. */
@@ -306,12 +310,28 @@ void Engine::setBlockInbound(bool on) { cfg.blockInbound = on; applyRules(); }
 int Engine::ruleFor(const FwRule &r) const { for (size_t i = 0; i < cfg.rules.size(); ++i) if (cfg.rules[i].same(r)) return int(i); return -1; }
 void Engine::addRule(FwRule r)
 {
-    r.path = QDir::toNativeSeparators(r.path);
+    r.path = r.path.isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(r.path.trimmed()));
     if (r.path.compare(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()), Qt::CaseInsensitive) == 0) { emit message(tr("NetMonitor selbst lässt sich nicht sperren."), true); return; }
     if (const int i = ruleFor(r); i >= 0) cfg.rules[size_t(i)] = r; else cfg.rules.push_back(r);
     applyRules();
 }
+void Engine::changeRulePath(int i, const QString &path)
+{
+    if (i < 0 || i >= int(cfg.rules.size())) return;
+    FwRule r = cfg.rules[size_t(i)]; r.path = path.isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(path.trimmed()));
+    if (!r.usable() || Config::key(r.path) == Config::key(QCoreApplication::applicationFilePath())) return;
+    cfg.rules.erase(cfg.rules.begin() + i);
+    if (ruleFor(r) < 0) cfg.rules.insert(cfg.rules.begin() + std::min(i, int(cfg.rules.size())), r);
+    applyRules();
+}
+bool Engine::changeProgramPath(const QString &oldPath, const QString &newPath)
+{
+    if (Config::key(newPath) == Config::key(QCoreApplication::applicationFilePath()) || !cfg.moveProgramPath(oldPath, newPath)) return false;
+    const QString old = Config::key(oldPath); m_onceIn.remove(old); m_onceOut.remove(old); m_asked.remove(old + "|in"); m_asked.remove(old + "|out");
+    applyRules(); return true;
+}
 void Engine::removeRule(int i) { if (i >= 0 && i < int(cfg.rules.size())) { cfg.rules.erase(cfg.rules.begin() + i); applyRules(); } }
+void Engine::removeRules(const QSet<int> &rows) { if (rows.isEmpty()) return; bool changed = false; for (int i = int(cfg.rules.size()) - 1; i >= 0; --i) if (rows.contains(i)) { cfg.rules.erase(cfg.rules.begin() + i); changed = true; } if (changed) applyRules(); }
 void Engine::enableRule(int i, bool on) { if (i >= 0 && i < int(cfg.rules.size())) { cfg.rules[size_t(i)].enabled = on; applyRules(); } }
 cpath::Facts Engine::pathFacts(const cpath::Endpoint &e) const
 {

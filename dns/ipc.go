@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/url"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -16,6 +17,44 @@ import (
 )
 
 const Version = "1"
+
+// testName akzeptiert einen DNS-Namen oder einen HTTP(S)-Link, ohne den Link abzurufen.
+func testName(input string) string {
+	s := strings.TrimSpace(input)
+	if strings.Contains(s, "://") {
+		u, err := url.Parse(s)
+		if err != nil || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
+			return ""
+		}
+		return normal(u.Hostname())
+	}
+	return normal(s)
+}
+
+func (a *App) testResult(n string, f *Filter) map[string]any {
+	c := a.cfg()
+	now := time.Now()
+	active := c.On && c.Filter && !c.paused(now)
+	v, only := Verdict{}, ""
+	var m *dns.Msg
+	to, rule := "", ""
+	for _, t := range []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeHTTPS} {
+		q := askOf(n, t, "")
+		v = f.Decide(q, now)
+		m, to, rule = rewrite(c, f, q, true)
+		if v.Reason != "" || m != nil || to != "" {
+			if t != dns.TypeA {
+				only = dns.TypeToString[t]
+			}
+			break
+		}
+	}
+	if x, ok := strict(c, n, true, func() Verdict { return v }); ok {
+		v = x
+	}
+	_, local := a.srv.localServers(c, n)
+	return map[string]any{"name": n, "verdict": v, "rewrite": m != nil || to != "", "target": to, "answer": rule, "only": only, "local": local, "active": active}
+}
 
 type request struct {
 	ID   int64           `json:"id"`
@@ -255,32 +294,25 @@ func (a *App) command(q request) (any, error) {
 		if err := in(&d); err != nil {
 			return nil, err
 		}
-		n := normal(d.Name)
+		n := testName(d.Name)
 		if n == "" {
 			return nil, fail("rule", d.Name)
 		}
-		c := a.cfg()
+		return a.testResult(n, a.lists.cur.Load()), nil
+	case "lists.find":
+		var d struct{ Name string }
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		n := testName(d.Name)
+		if n == "" {
+			return nil, fail("rule", d.Name)
+		}
 		f := a.lists.cur.Load()
-		active := c.Filter && !c.paused(time.Now())
-		v, only := Verdict{}, ""
-		var m *dns.Msg
-		to, rule := "", ""
-		for _, t := range []uint16{dns.TypeA, dns.TypeAAAA, dns.TypeHTTPS} { // manche Regeln gelten nur für eine Art
-			q := askOf(n, t, "")
-			v = f.Decide(q, time.Now())
-			m, to, rule = rewrite(c, f, q, true)
-			if v.Reason != "" || m != nil || to != "" {
-				if t != dns.TypeA {
-					only = dns.TypeToString[t]
-				}
-				break
-			}
-		}
-		if x, ok := strict(c, n, true, func() Verdict { return v }); ok {
-			v = x
-		}
-		_, local := a.srv.localServers(c, n)
-		return map[string]any{"name": n, "verdict": v, "rewrite": m != nil || to != "", "target": to, "answer": rule, "only": only, "local": local, "active": active}, nil
+		result := a.testResult(n, f)
+		result["matches"] = f.findLists(n)
+		result["filterReady"] = a.lists.ready.Load()
+		return result, nil
 	case "old.clean": // auf Wunsch: alte JSON-Dateien nach der Umstellung löschen
 		if err := cleanOld(a.dir); err != nil {
 			return nil, fail("write", err)
@@ -365,7 +397,7 @@ func (a *App) command(q request) (any, error) {
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				if err := u.check(); err != nil {
-					r[i] = benchRow{ID: u.ID, Cold: -1, Warm: -1, Fails: 1, Detail: err.Error()}
+					r[i] = benchRow{ID: u.ID, Cold: -1, Warm: -1, Fails: 1, Detail: safeReason(err)}
 					return
 				}
 				r[i] = a.res.bench(ctx, u)
@@ -373,6 +405,12 @@ func (a *App) command(q request) (any, error) {
 		}
 		wg.Wait()
 		return r, nil
+	case "check":
+		var d struct{ ID string }
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		return a.res.check(ctx, d.ID), nil
 	case "adapters":
 		return a.net.Load().list, nil
 	case "restart": // Verbindungen neu aufbauen, Empfänger neu öffnen
@@ -404,43 +442,44 @@ func (a *App) command(q request) (any, error) {
 }
 
 type Status struct {
-	Version   string    `json:"version"`
-	Config    uint64    `json:"config"`
-	On        bool      `json:"on"`
-	Active    bool      `json:"active"` // nimmt Anfragen an
-	Filter    bool      `json:"filter"`
-	Pause     int64     `json:"pause"` // 0 keine, -1 bis auf Weiteres, sonst Ende
-	Addrs     []string  `json:"addrs"`
-	Owned     int       `json:"owned"`
-	Foreign   []string  `json:"foreign"`
-	Bypass    bool      `json:"bypass"`
-	Nrpt      int       `json:"nrpt"`
-	V6        bool      `json:"v6"`
-	LanError  string    `json:"lanError,omitempty"`
-	Damaged   string    `json:"damaged,omitempty"`
-	Previous  bool      `json:"previous,omitempty"`
-	Storage   string    `json:"storage,omitempty"`
-	Old       int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
-	Resolvers []peerRow `json:"resolvers"`
-	Degraded  bool      `json:"degraded"`
-	Swing     bool      `json:"swing"` // adaptive-plus wählt gerade vorübergehend automatisch
-	Cache     int       `json:"cache"`
-	CacheSize int       `json:"cacheSize"`
-	Rules     int       `json:"rules"`
-	Updated   int64     `json:"updated"`
-	ListsBusy bool      `json:"listsBusy"`
-	ListsBad  int       `json:"listsBad"`
-	Etw       bool      `json:"etw"`
-	Auto      bool      `json:"auto"`
-	Local     []string  `json:"local"`
-	Up        int64     `json:"up"` // Sekunden
-	Dry       bool      `json:"dry"`
-	Api       apiState  `json:"api"`
+	Version     string    `json:"version"`
+	Config      uint64    `json:"config"`
+	On          bool      `json:"on"`
+	Active      bool      `json:"active"` // nimmt Anfragen an
+	Filter      bool      `json:"filter"`
+	FilterReady bool      `json:"filterReady"`
+	Pause       int64     `json:"pause"` // 0 keine, -1 bis auf Weiteres, sonst Ende
+	Addrs       []string  `json:"addrs"`
+	Owned       int       `json:"owned"`
+	Foreign     []string  `json:"foreign"`
+	Bypass      bool      `json:"bypass"`
+	Nrpt        int       `json:"nrpt"`
+	V6          bool      `json:"v6"`
+	LanError    string    `json:"lanError,omitempty"`
+	Damaged     string    `json:"damaged,omitempty"`
+	Previous    bool      `json:"previous,omitempty"`
+	Storage     string    `json:"storage,omitempty"`
+	Old         int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
+	Resolvers   []peerRow `json:"resolvers"`
+	Degraded    bool      `json:"degraded"`
+	Swing       bool      `json:"swing"` // adaptive-plus wählt gerade vorübergehend automatisch
+	Cache       int       `json:"cache"`
+	CacheSize   int       `json:"cacheSize"`
+	Rules       int       `json:"rules"`
+	Updated     int64     `json:"updated"`
+	ListsBusy   bool      `json:"listsBusy"`
+	ListsBad    int       `json:"listsBad"`
+	Etw         bool      `json:"etw"`
+	Auto        bool      `json:"auto"`
+	Local       []string  `json:"local"`
+	Up          int64     `json:"up"` // Sekunden
+	Dry         bool      `json:"dry"`
+	Api         apiState  `json:"api"`
 }
 
 func (a *App) status() *Status {
 	c := a.cfg()
-	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != "", Api: a.api.state(c)}
+	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, FilterReady: a.lists.ready.Load(), Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != "", Api: a.api.state(c)}
 	s.Active = len(s.Addrs) > 0
 	if c.paused(time.Now()) {
 		s.Pause = c.PauseUntil

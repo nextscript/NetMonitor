@@ -17,11 +17,54 @@ void DnsTab::addRule(const QString &d, bool allow, int minutes)
         const QString no = "||" + d + "^", yes = "@@" + no; auto l = link().config["own"].toString().split('\n'); l.removeIf([&](const QString &x) { const QString t = x.trimmed(); return t == no || t == yes || (allow && t == d) || (!allow && t == "@@" + d); }); while (!l.isEmpty() && l.last().trimmed().isEmpty()) l.removeLast(); l << (allow ? yes : no); p["own"] = l.join('\n') + '\n'; }
     send(p, [=, this] { emit message(minutes ? tr("%1 ist für %2 Minuten erlaubt.").arg(d).arg(minutes) : allow ? tr("%1 ist jetzt erlaubt. Die Regel steht unter „Eigene Regeln“.").arg(d) : tr("%1 ist jetzt gesperrt. Die Regel steht unter „Eigene Regeln“.").arg(d), false); });
 }
-void DnsTab::tester(QVBoxLayout *to)
+void DnsTab::searcher(QVBoxLayout *to)
 {
-    auto *c = card(to); auto *h = new QHBoxLayout; h->setSpacing(8); h->addWidget(text(tr("Regel-Tester"), "big")); auto *in = new QLineEdit; h->addWidget(in, 1); in->setObjectName("try"); in->setPlaceholderText(tr("Domain eingeben, zum Beispiel ads.example.com")); auto *out = text(tr("Zeigt, welche Regel für eine Domain gilt und aus welcher Liste sie kommt."), "mute", true);
-    const auto go = [=, this] { const QString n = in->text().trimmed(); if (n.isEmpty()) return; link().call("test", {{"Name", n}}, [this, out = QPointer<QLabel>(out)](bool ok, const QString &e, const QJsonValue &v) { if (!out) return; out->setText(ok ? verdict(link(), v.toObject()) : e); tint(out, !ok ? ui::Up : v["verdict"]["blocked"].toBool() ? Coral : ui::Down); }); }; h->addWidget(button(tr("Prüfen"), go)); connect(in, &QLineEdit::returnPressed, this, go); c->addLayout(h); c->addWidget(out);
+    auto *c = card(to);
+    auto *h = new QHBoxLayout;
+    h->setSpacing(8);
+    auto *in = new QLineEdit;
+    in->setObjectName("try");
+    in->setPlaceholderText(tr("Domain oder Link eingeben, zum Beispiel https://www.example.com/"));
+    auto *out = text(tr("Zeigt, welche Regel für eine Domain gilt und aus welcher Liste sie kommt."), "mute", true);
+    h->addWidget(in, 1);
+    const auto search = [=, this] {
+        QString name = in->text().trimmed();
+        const QUrl url(name);
+        if ((url.scheme() == "http" || url.scheme() == "https") && !url.host().isEmpty()) {
+            name = url.host();
+            in->setText(name);
+        }
+        if (name.isEmpty()) return;
+        link().call("lists.find", {{"Name", name}}, [=, this, label = QPointer<QLabel>(out)](bool ok, const QString &error, const QJsonValue &value) {
+            if (!label) return;
+            if (!ok) {
+                // Ein aelterer Dienst kennt lists.find noch nicht.
+                link().call("test", {{"Name", name}}, [=, this](bool oldOK, const QString &, const QJsonValue &old) {
+                    if (!label) return;
+                    label->setText(oldOK ? verdict(link(), old.toObject()) : error);
+                    tint(label, oldOK ? ui::Mute : ui::Up);
+                });
+                return;
+            }
+            const auto result = value.toObject();
+            QStringList lines{verdict(link(), result)};
+            const auto matches = result["matches"].toArray();
+            for (const auto &entry : matches) {
+                const auto row = entry.toObject();
+                lines << (row["kind"].toString() == "allow" ? tr("Erlaubnisliste: %1") : tr("Sperrliste: %1")).arg(row["name"].toString());
+            }
+            if (matches.isEmpty()) lines << tr("Kein Eintrag in geladenen, eingeschalteten Listen.");
+            if (!result["filterReady"].toBool()) lines << tr("Filterstand nicht bereit.");
+            label->setText(lines.join('\n'));
+            tint(label, result["verdict"].toObject()["blocked"].toBool() && result["active"].toBool() ? Coral : ui::Mute);
+        });
+    };
+    h->addWidget(button(tr("In Listen suchen"), search));
+    connect(in, &QLineEdit::returnPressed, this, search);
+    c->addLayout(h);
+    c->addWidget(out);
 }
+
 QString dnsui::verdict(const DnsLink &l, const QJsonObject &r)
 {
     const auto v = r["verdict"].toObject(); const QString why = v["reason"].toString(), rule = v["rule"].toString(), list = listName(&l, v["list"].toString()); QStringList t; if (r["rewrite"].toBool()) t << QObject::tr("Eine eigene DNS-Antwort gilt, noch vor allen Filtern.") + (r["answer"].toString().isEmpty() ? QString() : " " + r["answer"].toString()); else if (r["local"].toBool()) t << QObject::tr("Ein Name aus dem Heimnetz. Er geht nie an DNS-Server im Internet.");
@@ -67,7 +110,7 @@ void DnsDashboard::refresh()
     const auto &l = link(); const auto &s = l.status; const bool live = l.state() == DnsLink::Online, on = l.on(), paused = s["pause"].toDouble() != 0; m_on->setChecked(on); m_on->setEnabled(!l.busy() && l.state() != DnsLink::Missing); put(m_state, DnsPage::stateText(l)); const QColor k = !on ? ui::Mute : l.filtering() ? ui::Down : ui::Up; tint(m_state, k); m_shield->set(k); m_shield->pulse(l.filtering());
     const auto bad = l.troubles(); put(m_trouble, bad.join("\n")); m_trouble->setVisible(!bad.isEmpty()); m_pause->setEnabled(on && s["filter"].toBool()); m_pause->setText(paused ? tr("Schutz fortsetzen") : tr("Schutz pausieren")); m_pause->setToolTip(tr("Pausiert nur das Blockieren. Der DNS-Dienst beantwortet weiter alle Anfragen.")); const bool loading = s["listsBusy"].toBool(); m_update->setEnabled(live && !loading); m_update->setText(loading ? tr("Wird aktualisiert …") : tr("Filter aktualisieren"));
     for (auto [w, key] : {std::pair{m_filter, "filter"}, {m_prefetch, "prefetch"}, {m_failover, "failover"}}) { w->setEnabled(live); w->setChecked(live && l.config[key].toBool()); } if (live) roll(m_tile[2].value, s["rules"].toDouble(), number); else put(m_tile[2].value, "–"); put(m_tile[2].sub, live ? tr("ohne Doppelte") : QString());
-    const auto r = s["resolvers"].toArray(); m_res->begin(int(r.size())); for (int i = 0; i < r.size(); ++i) { const auto o = r[i].toObject(); const QString st = o["state"].toString(); m_res->key(i, o["id"].toString()); m_res->cell(i, 0, o["name"].toString(), o["name"].toString() + "\n" + health(st) + (o["detail"].toString().isEmpty() ? QString() : "\n" + o["detail"].toString()))->setIcon(Sign::icon(Sign::Dot, healthColor(st))); m_res->cell(i, 1, o["addr"].toString()); m_res->cell(i, 2, protocol(o["proto"].toString())); const double t = o["ms"].toDouble(-1); m_res->cell(i, 3, st == "down" ? health(st) : ms(t))->setForeground(st == "down" ? Coral : t < 0 ? ui::Mute : ui::Down); } m_res->end(); m_res->setHint(live ? tr("Noch kein Resolver gewählt.") : QString());
+    QJsonArray r; for (const auto &row : s["resolvers"].toArray()) { const QString state = row.toObject()["state"].toString(); if (state != "unused" && state != "disabled") r.append(row); } m_res->begin(int(r.size())); for (int i = 0; i < r.size(); ++i) { const auto o = r[i].toObject(); const QString st = o["state"].toString(); m_res->key(i, o["id"].toString()); m_res->cell(i, 0, o["name"].toString(), o["name"].toString() + "\n" + health(st) + (o["detail"].toString().isEmpty() ? QString() : "\n" + o["detail"].toString()))->setIcon(Sign::icon(Sign::Dot, healthColor(st))); m_res->cell(i, 1, o["addr"].toString()); m_res->cell(i, 2, protocol(o["proto"].toString())); const double t = o["ms"].toDouble(-1) >= 0 ? o["ms"].toDouble(-1) : o["lastRttMs"].toDouble(-1); m_res->cell(i, 3, st == "down" ? health(st) : ms(t))->setForeground(st == "down" ? Coral : t < 0 ? ui::Mute : ui::Down); } m_res->end(); m_res->setHint(live ? tr("Noch kein Resolver gewählt.") : QString());
     m_dot->set(on && s["active"].toBool() ? ui::Down : live ? ui::Mute : ui::Up); m_dot->pulse(on && s["active"].toBool()); put(m_service, tr("DNS-Dienst: %1").arg(l.state() == DnsLink::Missing ? tr("fehlt") : l.state() == DnsLink::None ? tr("nicht eingerichtet") : l.state() == DnsLink::Stopped ? tr("angehalten") : !live ? tr("startet …") : on ? tr("aktiv") : tr("bereit"))); put(m_cache, live ? tr("DNS-Cache: %1 Einträge (%2)").arg(number(s["cache"].toDouble()), ui::size(s["cacheSize"].toDouble())) : tr("DNS-Cache: –"));
     const double up = s["updated"].toDouble(); m_listDot->set(!live || up <= 0 ? ui::Mute : s["listsBad"].toInt() ? ui::Up : ui::Down); put(m_lists, up > 0 ? tr("Filterlisten: zuletzt aktualisiert %1").arg(when(up)) : tr("Filterlisten: noch nicht geladen"));
     if (!live) { m_ticks = 0; m_newest = 0; m_rows = {}; m_log->begin(0); m_log->end(); m_chart->set({}); m_bars->set({}); for (int i : {0, 1, 3}) { put(m_tile[i].value, "–"); put(m_tile[i].extra, {}); put(m_tile[i].sub, {}); } return; }

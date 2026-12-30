@@ -37,7 +37,7 @@ func TestOwnMatch(t *testing.T) { // Beispiele aus der Beschreibung von AdGuard
 		{"||Bücher.example^", "xn--bcher-kva.example", "example"},
 		{"/example.*/", "example.org my-example.net", "beispiel.org"},
 		{"/^AD[0-9]+\\./", "ad12.x", "ad.x"},
-		{"0.0.0.0 example.org a.example # Notiz", "example.org a.example", "www.example.org"},
+		{"0.0.0.0 example.org a.example # Notiz", "example.org a.example www.example.org", "unrelated.example"},
 		{":: example.org", "example.org", "www.example.org"},
 		{"*$denyallow=com|net", "a.org b.example", "a.com b.net"},
 		{"||example.org^$denyallow=sub.example.org", "example.org a.example.org", "sub.example.org a.sub.example.org"},
@@ -94,7 +94,7 @@ func TestOwnAnswer(t *testing.T) {
 	}, "||ads.example^\n||kurz.example^", up)
 	eq(t, len(s.lists.cur.Load().text.Bad), 0, s.lists.cur.Load().text.Bad)
 	eq(t, ip(ask(t, a, "example.org", dns.TypeA)), "127.0.0.1")
-	eq(t, ip(ask(t, a, "www.example.org", dns.TypeA)), "192.0.2.1", "nicht für Subdomains")
+	eq(t, ip(ask(t, a, "www.example.org", dns.TypeA)), "127.0.0.1", "Hosts-Sperre gilt auch für Subdomains")
 	m := ask(t, a, "example.org", dns.TypeAAAA)
 	eq(t, len(m.Answer), 0)
 	eq(t, m.Rcode, 0)

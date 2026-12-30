@@ -110,32 +110,14 @@ func (a *App) openAPI() error {
 	if a.dry {
 		return nil
 	}
-	n, bad, retry := 0, "", false
+	bad := ""
 	if c.Lan {
-		for _, x := range wanted(a.net.Load().list, nil) { // Adapter mit Router, nie VPN
-			for i, ip := range x.V4 {
-				p, e := netip.ParsePrefix(x.Net[i])
-				if e != nil || !p.Addr().IsPrivate() { // nie an einer öffentlichen Adresse
-					continue
-				}
-				if e = a.api.listen(net.JoinHostPort(ip, port), a.apiHandler(p)); e != nil {
-					bad, retry = e.Error(), true
-				} else {
-					n++
-				}
-			}
-		}
-		if n == 0 && bad == "" {
-			bad = "no private address"
-		}
+		// Basic Auth über HTTP darf keine Zugangsdaten ins LAN senden.
+		bad = "LAN API requires HTTPS"
 	}
-	if n == 0 {
-		_ = allowIn(apiRule, "api-rule", nil, 0)
-	} else if e := allowIn(apiRule, "api-rule", []string{"TCP"}, c.Port); e != nil {
-		bad = e.Error()
-	}
+	_ = allowIn(apiRule, "api-rule", nil, 0)
 	a.api.mu.Lock()
-	a.api.bad, a.api.retry = bad, retry
+	a.api.bad, a.api.retry = bad, false
 	a.api.mu.Unlock()
 	return nil
 }
@@ -164,6 +146,9 @@ func (a *App) setAPI(d apiWish) error {
 	defer a.mu.Unlock()
 	old := a.cfg().Api
 	n := Api{d.On, d.Port, d.Lan, strings.TrimSpace(d.User), old.Salt, old.Hash}
+	if n.On && n.Lan {
+		return fail("apitls", "LAN API requires HTTPS")
+	}
 	if err := n.check(); err != nil {
 		return err
 	}

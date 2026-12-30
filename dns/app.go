@@ -100,11 +100,8 @@ func newApp(dir, port string) *App {
 	a.look()
 	a.res.apply(c, true)
 	a.catalog.Store(a.loadCatalog())
-	if a.lists.bytes() > 30<<20 { // sehr viele Listen: erst antworten, wenige Sekunden später filtern; sonst stünde das Netz so lange still
-		go a.lists.rebuild()
-	} else {
-		a.lists.rebuild()
-	}
+	// Vor dem Öffnen des DNS-Ports muss der gültige Filterstand bereitstehen.
+	a.lists.rebuild()
 	return a
 }
 func (a *App) cfg() *Config { return a.srv.cfg.Load() }
@@ -124,6 +121,9 @@ func (a *App) run() {
 		}
 		a.mu.Unlock()
 		go a.verify()
+		if a.online() {
+			go a.res.check(a.ctx, "")
+		}
 	} else if own, _ := a.sw.state(); len(own) > 0 {
 		_ = a.sw.restore()
 	}
@@ -183,6 +183,9 @@ func (a *App) follow(slept bool) {
 	if changed {
 		a.res.apply(c, true)
 		a.srv.cache.flush("")
+		if c.On && a.online() {
+			go a.res.check(a.ctx, "")
+		}
 	}
 	a.followAPI(changed)
 	if !c.On {
@@ -407,9 +410,12 @@ func (a *App) changeLocked(f func(n *Config) error) error {
 	}
 	a.srv.cfg.Store(n)
 	same := func(x, y any) bool { return reflect.DeepEqual(x, y) }
-	if !same(o.Upstreams, n.Upstreams) || o.Custom != n.Custom || o.Mix != n.Mix || o.Strategy != n.Strategy || o.Failover != n.Failover || o.Fallback != n.Fallback || !same(o.Zones, n.Zones) || o.Timeout != n.Timeout || !same(o.Bootstrap, n.Bootstrap) {
-		a.res.apply(n, o.Timeout != n.Timeout || !same(o.Bootstrap, n.Bootstrap))
+	if !same(o.Upstreams, n.Upstreams) || o.Custom != n.Custom || o.Mix != n.Mix || o.Strategy != n.Strategy || o.Failover != n.Failover || o.Fallback != n.Fallback || o.EncryptedOnly != n.EncryptedOnly || !same(o.Zones, n.Zones) || o.Timeout != n.Timeout || !same(o.Bootstrap, n.Bootstrap) {
+		a.res.apply(n, o.Timeout != n.Timeout || o.EncryptedOnly != n.EncryptedOnly || !same(o.Bootstrap, n.Bootstrap))
 		a.srv.cache.flush("")
+		if n.On && a.online() {
+			go a.res.check(a.ctx, "")
+		}
 	}
 	if o.TTLMin != n.TTLMin || o.TTLMax != n.TTLMax {
 		a.srv.cache.flush("")

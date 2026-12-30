@@ -288,6 +288,9 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 	}
 	a := asked{name, qq.Qtype, do, q.CheckingDisabled}
 	active := c.Filter && !c.paused(now)
+	if active && !s.lists.ready.Load() {
+		return done(empty(q, dns.RcodeServerFailure), "filter-unavailable")
+	}
 	if v, ok := strict(c, name, active, func() Verdict { return s.lists.cur.Load().Decide(askOf(name, qq.Qtype, e.Client), now) }); ok { // muss „gibt es nicht“ sein, eine leere Adresse genügt Firefox nicht
 		n.count = name != canary
 		e.Rule, e.Reason, e.Cat = v.Rule, v.Reason, v.Cat

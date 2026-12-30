@@ -6,6 +6,7 @@
 #include "quota.h"
 #include "store.h"
 #include <QJsonObject>
+#include <QDir>
 #include <QMap>
 #include <QSet>
 #include <QString>
@@ -26,7 +27,7 @@ struct FwRule {
     bool lanOnly = false;      // Gegenstelle muss im Heimnetz sein
     bool usable() const { return allow ? lport > 0 : !path.isEmpty() || !ip.isEmpty() || lport > 0; }
     QString program() const;
-    bool same(const FwRule &o) const { return path.compare(o.path, Qt::CaseInsensitive) == 0 && ip == o.ip && port == o.port && dir == o.dir && allow == o.allow && lport == o.lport && lportTo == o.lportTo && proto == o.proto && lanOnly == o.lanOnly; }
+    bool same(const FwRule &o) const { return QDir::toNativeSeparators(path).compare(QDir::toNativeSeparators(o.path), Qt::CaseInsensitive) == 0 && ip == o.ip && port == o.port && dir == o.dir && allow == o.allow && lport == o.lport && lportTo == o.lportTo && proto == o.proto && lanOnly == o.lanOnly; }
     /** Sperrt diese Regel die Verbindung? Freigaben sperren nie. */
     bool matches(const QString &exePath, const QString &addr, const QString &name, int rport, bool outgoing, int ownPort = 0, int protocol = 6) const;
     static bool parsePorts(const QString &text, int &from, int &to);
@@ -71,6 +72,7 @@ struct Config {
     static QString key(const QString &path);
     Permission permission(const QString &path, bool inbound) const;
     void setPermission(const QString &path, bool inbound, Permission p);
+    bool moveProgramPath(const QString &oldPath, const QString &newPath);
 
     QStringList programs() const; int forget(const QSet<QString> &keys); // alle Pfade mit Regel oder Erlaubnis; forget: gibt die Zahl gelöschter Regeln zurück
 

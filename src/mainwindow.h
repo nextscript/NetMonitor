@@ -55,7 +55,7 @@ private:
     void nextQuestion(); void exportRules(); void importRules(); void ruleVersions();
     void showWidget(bool on); void showDnsWidget(bool on);
     void fillPrograms(); void filterPrograms();
-    void fillRules(); void fillRouting(); void fillAdapters(); void editRule(bool allow); void editProxy(int row); void editRoute(); void routeTo(const QString &exe, const QString &domain, const QString &target);
+    void fillRules(); void fillRouting(); void fillAdapters(); void editRule(bool allow); void editFirewallPath(bool rule, int row); void editProxy(int row); void editRoute(); void routeTo(const QString &exe, const QString &domain, const QString &target);
     QString pathOf(const QString &label) const;
 
     QList<QPointer<PathView>> m_paths; QStackedWidget *m_fwTabs; QLabel *m_fwLight; Updater m_updater; bool m_noteUpdate = false; QCheckBox *m_catch; AdapterPage *m_adapterPage; LinePage *m_linePage; DiagPage *m_diagPage; DnsPage *m_dnsPage; QLineEdit *m_flowFind, *m_progFind; Engine *m_e; bool m_quit = false, m_paused = false, m_filling = false; Filter m_filter; quint64 m_sel = 0; quint32 m_detailPid = 0; QString m_detailExtra; ProcInfo m_newProc; QString m_progSearch; std::deque<Firewall::Drop> m_questions; QPointer<QDialog> m_question;

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -218,9 +219,10 @@ func TestPlusBreaker(t *testing.T) {
 	eq(t, b.till.Sub(now.Add(time.Hour)), 6*time.Second)
 
 	synctest.Test(t, func(t *testing.T) { // Ausfall, Pause, Erholung durch eine Probe
-		dead := true
+		var dead atomic.Bool
+		dead.Store(true)
 		a := &sim{plan: func(*dns.Msg) (time.Duration, func(*dns.Msg), error) {
-			if dead {
+			if dead.Load() {
 				return time.Hour, nil, nil
 			}
 			return 10 * ms, nil, nil
@@ -247,7 +249,7 @@ func TestPlusBreaker(t *testing.T) {
 		eq(t, n <= 4, true, n)
 		eq(t, step(100), 30*ms, "der Ausgefallene hält niemanden mehr auf")
 		eq(t, a.n.Load(), n, "und wird nicht mehr mit echten Fragen belästigt")
-		dead = false
+		dead.Store(false)
 		step(400)
 		eq(t, r.peers[0].brk.open, false)
 		eq(t, step(5), 10*ms)

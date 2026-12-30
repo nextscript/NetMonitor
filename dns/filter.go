@@ -228,6 +228,27 @@ type Verdict struct {
 	Via     string `json:"via,omitempty"` // gesperrt wegen dieses Alias-Ziels
 }
 
+type listMatch struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"` // block or allow
+}
+
+// findLists verwendet den aktiven Filterindex; es werden keine Listen neu geladen.
+func (f *Filter) findLists(name string) []listMatch {
+	all, _, _, _, allowed := f.lookup(name)
+	rows := []listMatch{}
+	for i, l := range f.lists {
+		if all.has(i) {
+			rows = append(rows, listMatch{l.ID, l.Name, "block"})
+		}
+		if allowed.has(i) {
+			rows = append(rows, listMatch{l.ID, l.Name, "allow"})
+		}
+	}
+	return rows
+}
+
 func newFilter() *Filter { return &Filter{t: newTable()} }
 
 type parsed int
@@ -300,7 +321,11 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 			if n == "" || isIP(n) {
 				return invalid
 			}
-			emit(n, exactBlock)
+			kind := exactBlock
+			if f[0] == "0.0.0.0" || f[0] == "127.0.0.1" {
+				kind = subBlock
+			}
+			emit(n, kind)
 			r = ok
 		}
 		return r

@@ -28,7 +28,7 @@ bool RouteRule::matches(const QString &e, const QString &h) const
     if (!exe.isEmpty() && exe.compare(e, Qt::CaseInsensitive) != 0) return false;
     return domain.isEmpty() || h.compare(domain, Qt::CaseInsensitive) == 0 || h.endsWith('.' + domain, Qt::CaseInsensitive);
 }
-QString Config::key(const QString &p) { return QDir::toNativeSeparators(p).toLower(); }
+QString Config::key(const QString &p) { return p.trimmed().isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(p.trimmed())).toLower(); }
 static bool wholeProgram(const FwRule &r, const QString &key) { return !r.allow && r.ip.isEmpty() && !r.port && !r.lport && !r.proto && Config::key(r.path) == key; }
 Config::Permission Config::permission(const QString &path, bool in) const
 {
@@ -50,6 +50,20 @@ void Config::setPermission(const QString &path, bool in, Permission p)
         apart.insert(k); if (const auto me = twins.constFind(k); me != twins.constEnd()) { const twin::Id id = *me; for (auto i = twins.begin(); i != twins.end(); ++i) if (!allowed.contains(i.key()) && twin::same(*i, id)) (in ? i->in : i->out) = false; }
     }
     if (p == Blocked) { FwRule r; r.path = QDir::toNativeSeparators(path); r.dir = mine; rules.push_back(r); }
+}
+bool Config::moveProgramPath(const QString &oldPath, const QString &newPath)
+{
+    const QString oldKey = key(oldPath), newKey = key(newPath);
+    if (oldKey.isEmpty() || newKey.isEmpty() || oldKey == newKey) return false;
+    const QStringList existing = programs(); if (!existing.contains(oldKey) || existing.contains(newKey)) return false;
+    const QString native = QDir::toNativeSeparators(QDir::cleanPath(newPath.trimmed()));
+    for (auto &r : rules) if (key(r.path) == oldKey) r.path = native;
+    if (allowedOut.remove(oldKey)) allowedOut.insert(newKey);
+    if (allowedIn.remove(oldKey)) allowedIn.insert(newKey);
+    known.removeIf([&](const QString &p) { return key(p) == oldKey; }); known.insert(native);
+    if (apart.remove(oldKey)) apart.insert(newKey);
+    if (auto t = twins.take(oldKey); !t.sha.isEmpty()) twins.insert(newKey, t);
+    return true;
 }
 bool Config::mayInherit(const QString &path, bool in, const twin::Id &g) const { const QString k = key(path); return !apart.contains(k) && std::any_of(twins.begin(), twins.end(), [&](const twin::Id &x) { return (in ? x.in : x.out) && twin::likely(x, g); }); }
 bool Config::inherits(const QString &path, bool in, const twin::Id &id) const { const QString k = key(path); return !apart.contains(k) && std::any_of(twins.begin(), twins.end(), [&](const twin::Id &x) { return (in ? x.in : x.out) && twin::same(x, id); }); }
@@ -85,8 +99,8 @@ QJsonObject Config::firewallJson() const { QJsonArray a; for (const auto &r : ru
 void Config::setFirewallJson(const QJsonObject &o, bool add)
 {
     if (!add) { rules.clear(); allowedOut.clear(); allowedIn.clear(); twins.clear(); apart.clear(); blockInbound = o["blockInbound"].toBool(); ask = o["ask"].toBool(true); learned = true; fence = fence::Settings::from(o["fence"].toObject()); if (o["threat"].isObject()) threat = threat::Settings::from(o["threat"].toObject()); } const qint64 now = QDateTime::currentMSecsSinceEpoch(); if (add) for (auto x : threat::Settings::from(o["threat"].toObject()).exceptions) if (threat::check(threat, &x, now).isEmpty()) threat.exceptions.push_back(x); threat.expire(now); // ältere Sicherungen kennen den Bedrohungsschutz nicht, dann bleibt er wie er ist
-    for (const auto &v : o["rules"].toArray()) { const FwRule r = ruleFrom(v.toObject()); if (!r.usable() || (r.until && r.until <= now) || std::any_of(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); })) continue; rules.push_back(r); }
-    for (const auto &v : o["allowedOut"].toArray()) if (!v.toString().isEmpty()) allowedOut.insert(v.toString().toLower()); for (const auto &v : o["allowedIn"].toArray()) if (!v.toString().isEmpty()) allowedIn.insert(v.toString().toLower());
+    for (const auto &v : o["rules"].toArray()) { FwRule r = ruleFrom(v.toObject()); r.path = r.path.isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(r.path.trimmed())); if (!r.usable() || (r.until && r.until <= now)) continue; const auto i = std::find_if(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); }); if (i == rules.end()) rules.push_back(r); else if (!add && !i->enabled && r.enabled) *i = r; }
+    for (const auto &v : o["allowedOut"].toArray()) if (!v.toString().isEmpty()) allowedOut.insert(key(v.toString())); for (const auto &v : o["allowedIn"].toArray()) if (!v.toString().isEmpty()) allowedIn.insert(key(v.toString()));
 }
 static const char *const kBytes[] = {"geometry", "fritzPass"}; // im Speicher als Base64-Text, in der Datei als Bytes
 static QCborValue bytes(const QCborValue &v) { if (!v.isString()) return v; const QString s = v.toString(); const QByteArray b = QByteArray::fromBase64(s.toLatin1()); return QString::fromLatin1(b.toBase64()) == s ? QCborValue(b) : v; }
@@ -106,14 +120,14 @@ void Config::load(const QJsonObject &o)
     { const auto s = o["shape"].toObject(); shape = {s["on"].toBool(), s["mode"].toInt() == 1 ? shape::FqCodel : shape::Cake, std::max(0., s["down"].toDouble()), std::max(0., s["up"].toDouble()), s["dynamic"].toBool(true), s["jitter"].toBool(true), s["lowLatency"].toBool()}; bands.clear(); const auto b = o["bands"].toObject(); for (auto i = b.begin(); i != b.end(); ++i) { const auto v = i.value().toObject(); shape::Band x; x.limit[0] = std::max(0., v["maxDown"].toDouble()); x.limit[1] = std::max(0., v["maxUp"].toDouble()); x.least[0] = std::max(0., v["minDown"].toDouble()); x.least[1] = std::max(0., v["minUp"].toDouble()); x.prio = std::clamp(v["prio"].toInt(1), 0, 2); bands[i.key()] = x; } }
     widget = o["widget"].toBool(true); widgetPlaced = o.contains("widgetX"); widgetX = o["widgetX"].toInt(); widgetY = o["widgetY"].toInt(); dnsWidget = o["dnsWidget"].toBool(); dnsWidgetPlaced = o.contains("dnsWidgetX"); dnsWidgetX = o["dnsWidgetX"].toInt(); dnsWidgetY = o["dnsWidgetY"].toInt(); view = o["view"].toObject();
     blockInbound = o["blockInbound"].toBool(); routing = o["routing"].toBool(); catchAll = o["catchAll"].toBool(); gaming = o["gaming"].toBool(); streaming = o["streaming"].toBool(); reserve = std::clamp(o["reserve"].toDouble(1e6), 6e4, 1.25e9); games.clear(); { const auto g = o["games"].toObject(); for (auto i = g.begin(); i != g.end(); ++i) games[i.key()] = i.value().toBool(); } defaultTarget = o["defaultTarget"].toString("direct"); savedProxy = o["savedProxy"].toObject();
-    for (const auto &v : o["known"].toArray()) known.insert(v.toString());
+    known.clear(); for (const auto &v : o["known"].toArray()) if (!key(v.toString()).isEmpty()) known.insert(QDir::toNativeSeparators(QDir::cleanPath(v.toString().trimmed())));
     ask = o["ask"].toBool(true); learned = o["learned"].toBool();
-    for (const auto &v : o["allowedOut"].toArray()) allowedOut.insert(v.toString());
-    for (const auto &v : o["allowedIn"].toArray()) allowedIn.insert(v.toString());
+    allowedOut.clear(); allowedIn.clear(); for (const auto &v : o["allowedOut"].toArray()) if (!key(v.toString()).isEmpty()) allowedOut.insert(key(v.toString()));
+    for (const auto &v : o["allowedIn"].toArray()) if (!key(v.toString()).isEmpty()) allowedIn.insert(key(v.toString()));
     twins.clear(); { const auto t = o["twins"].toObject(); for (auto i = t.begin(); i != t.end(); ++i) if (const auto x = twin::Id::from(i->toObject()); !x.sha.isEmpty()) twins[i.key()] = x; } apart.clear(); for (const auto &v : o["apart"].toArray()) apart.insert(v.toString());
     limits.clear(); { const auto l = o["limits"].toObject(); for (auto i = l.begin(); i != l.end(); ++i) { const auto v = i->toObject(); DataLimit d; int k = 0; for (const char *n : {"day", "week", "month"}) d.most[k++] = std::max(0., v[n].toDouble()); d.block = v["block"].toBool(); if (d.any()) limits[i.key()] = d; } quotaState = o["quotaState"].toObject(); }
     rules.clear(); proxies.clear(); routes.clear();
-    for (const auto &v : o["rules"].toArray()) rules.push_back(ruleFrom(v.toObject()));
+    for (const auto &v : o["rules"].toArray()) { FwRule r = ruleFrom(v.toObject()); r.path = r.path.isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(r.path.trimmed())); const auto i = std::find_if(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); }); if (i == rules.end()) rules.push_back(r); else if (!i->enabled && r.enabled) *i = r; }
     for (const auto &v : o["proxies"].toArray()) { const auto r = v.toObject(); proxies.push_back({r["name"].toString(), r["type"].toString(), r["host"].toString(), r["user"].toString(), winsys::unprotect(r["pass"].toString()), r["port"].toInt()}); }
     for (const auto &v : o["routes"].toArray()) { const auto r = v.toObject(); routes.push_back({r["exe"].toString(), r["domain"].toString(), r["target"].toString(), r["enabled"].toBool(true)}); }
 }

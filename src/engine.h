@@ -40,13 +40,17 @@ public:
     void setPanic(bool on);
     void setBlockInbound(bool on);
     void addRule(FwRule r);
+    void changeRulePath(int i, const QString &path);
+    bool changeProgramPath(const QString &oldPath, const QString &newPath);
     void removeRule(int i);
+    void removeRules(const QSet<int> &rows);
     void enableRule(int i, bool on);
     enum Answer { Always, Once, Never, Later };
     void setAsk(bool on);
     void answer(const Firewall::Drop &d, Answer a);
     void setPermission(const QString &path, bool inbound, Config::Permission p);
     void forget(const QString &path);
+    void forgetPrograms(const QStringList &paths);
     bool learning() const { return m_learning; }
     int ruleFor(const FwRule &r) const;             // gleiche Regel schon vorhanden?
     const FwRule *ruleOn(const Flow &f) const;      // welche Regel trifft diese Verbindung?

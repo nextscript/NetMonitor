@@ -37,7 +37,7 @@ func eq[T comparable](t *testing.T, got, want T, what ...any) {
 }
 
 // pair: gleicher Port für UDP und TCP; Windows hält manche TCP-Bereiche reserviert, dann der nächste.
-func pair(t *testing.T) (net.PacketConn, net.Listener) {
+func pair(t testing.TB) (net.PacketConn, net.Listener) {
 	for range 2000 {
 		pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 		if err != nil {
@@ -60,7 +60,7 @@ type fake struct {
 	srv  []*dns.Server
 }
 
-func newFake(t *testing.T, h func(q, m *dns.Msg)) *fake {
+func newFake(t testing.TB, h func(q, m *dns.Msg)) *fake {
 	f := &fake{h: h}
 	pc, l := pair(t)
 	f.addr = pc.LocalAddr().String()
@@ -125,7 +125,7 @@ func normalAnswers(q, m *dns.Msg) {
 }
 
 // server baut den Dienst ohne Windows-Teile mit den angegebenen Resolvern.
-func server(t *testing.T, set func(c *Config), lists string, ups ...*fake) (*Server, string) {
+func server(t testing.TB, set func(c *Config), lists string, ups ...*fake) (*Server, string) {
 	c := defaults()
 	c.TTLMin, c.TTLMax = 0, 0 // die Tests rechnen mit den gelieferten TTL
 	c.Lists = nil
@@ -192,9 +192,9 @@ func ip(m *dns.Msg) string {
 func TestParse(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"example.com": "0 example.com", "*.example.com": "2 example.com", "0.0.0.0 Example.COM": "0 example.com", "127.0.0.1\tads.example # x": "0 ads.example", "||example.com^": "1 example.com", "||example.com^|": "1 example.com", "@@||example.com^": "4 example.com", "@@||example.com^|": "4 example.com", "||müller.example^": "1 xn--mller-kva.example", "example.com.": "0 example.com", "||x.example^$important": "1 x.example", "||*.x.example^": "2 x.example", "0.0.0.0 a.example b.example": "0 a.example,0 b.example",
+		"example.com": "0 example.com", "*.example.com": "2 example.com", "0.0.0.0 Example.COM": "1 example.com", "127.0.0.1\tads.example # x": "1 ads.example", "||example.com^": "1 example.com", "||example.com^|": "1 example.com", "@@||example.com^": "4 example.com", "@@||example.com^|": "4 example.com", "||müller.example^": "1 xn--mller-kva.example", "example.com.": "0 example.com", "||x.example^$important": "1 x.example", "||*.x.example^": "2 x.example", "0.0.0.0 a.example b.example": "1 a.example,1 b.example",
 		"# x": "skip", "! x": "skip", "": "skip", "[Adblock Plus]": "skip", "## Apple": "skip", "###": "skip", "127.0.0.1 localhost": "idle", "::1 localhost": "idle",
-		"@@||.x.example^$important": "4 x.example", "|| x.example^$important": "1 x.example", "0.0.0.0 aes-.x.example": "0 aes-.x.example", "x.example^$important": "1 x.example", ".x.example": "1 x.example", "##.ad": "unsupported",
+		"@@||.x.example^$important": "4 x.example", "|| x.example^$important": "1 x.example", "0.0.0.0 aes-.x.example": "1 aes-.x.example", "x.example^$important": "1 x.example", ".x.example": "1 x.example", "##.ad": "unsupported",
 		"example.com##.ad": "unsupported", "||example.com/ads.js": "unsupported", "||example.com^$third-party": "unsupported", "1.2.3.4": "unsupported", "||1.2.3.4^": "unsupported", "93.184.216.34 example.com": "unsupported", "@@||x.example^$dnstype=A": "unsupported", "/(a/": "unsupported",
 		"foo bar": "invalid", "ex ample": "invalid", "-x.example": "invalid", "a..b": "invalid", "||*^": "invalid",
 		"/^ad[0-9]+\\./": "re ^ad[0-9]+\\.", "^ad([0-9]*|x)[_.-]([^.[:space:]]+\\.){1,}": "re ^ad([0-9]*|x)[_.-]([^.[:space:]]+\\.){1,}", "||ads*.example.com^": `re (^|\.)ads.*\.example\.com$`,
@@ -221,13 +221,13 @@ func TestFilter(t *testing.T) {
 	_ = f.load(List{ID: "m", Category: "malware"}, strings.NewReader("0.0.0.0 both.example\n||bad.example^\n"))
 	_ = f.load(List{ID: "k", Category: "tracking", Classify: true}, strings.NewReader("||ads.example^\n||only-kind.example^\n"))
 	f.finish()
-	eq(t, f.Count, 7, "Anzahl") // ads, exact, wild, both (mit Subdomains), both (nur genau), re, bad
+	eq(t, f.Count, 6, "Anzahl") // ads, exact, wild, both (mit Subdomains), re, bad
 	eq(t, f.stats[0].Rules, 7)
 	eq(t, f.stats[0].Used, 6)
 	eq(t, f.stats[0].Repeated, 1)
-	eq(t, f.stats[1].Unique, 2)
+	eq(t, f.stats[1].Unique, 1)
 	g := f.withRules([]Rule{{ID: "1", Domain: "bad.example", Kind: "exact", Allow: true, On: true}, {ID: "2", Domain: "own.example", Kind: "wild", On: true}, {ID: "3", Domain: "off.example", Kind: "sub"}, {ID: "4", Domain: "gone.example", Kind: "sub", On: true, Until: 1}, {ID: "5", Domain: "^x[0-9]\\.r$", Kind: "regex", On: true}, {ID: "6", Domain: "x5.r", Kind: "exact", Allow: true, On: true}}, (&Hits{}).of)
-	for n, want := range map[string]string{"ads.example": "list a tracking", "x.y.ads.example": "list a tracking", "good.ads.example": "list-allow a ", "nads.example": "  ", "exact.example": "list a ads", "sub.exact.example": "  ", "wild.example": "  ", "a.wild.example": "list a ads", "both.example": "list a malware", "sub.both.example": "list a ads", "re12.x": "list a ads", "only-kind.example": "  ", "bad.example": "user-allow  ", "sub.bad.example": "list m malware", "own.example": "  ", "a.own.example": "user-block  other", "off.example": "  ", "gone.example": "  ", "x1.r": "user-block  other", "x5.r": "user-allow  "} {
+	for n, want := range map[string]string{"ads.example": "list a tracking", "x.y.ads.example": "list a tracking", "good.ads.example": "list-allow a ", "nads.example": "  ", "exact.example": "list a ads", "sub.exact.example": "  ", "wild.example": "  ", "a.wild.example": "list a ads", "both.example": "list a malware", "sub.both.example": "list a malware", "re12.x": "list a ads", "only-kind.example": "  ", "bad.example": "user-allow  ", "sub.bad.example": "list m malware", "own.example": "  ", "a.own.example": "user-block  other", "off.example": "  ", "gone.example": "  ", "x1.r": "user-block  other", "x5.r": "user-allow  "} {
 		v := g.Check(n, time.Now())
 		eq(t, v.Reason+" "+v.List+" "+v.Cat, want, n)
 	}

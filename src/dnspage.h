@@ -16,7 +16,7 @@ public:
 signals:
     void message(const QString &text, bool error); void firewallWanted(const QString &path); void trafficWanted(const QString &name); void adaptersWanted(); void tabWanted(int i); void widgetWanted(bool on);
 protected:
-    void showEvent(QShowEvent *) override { refresh(); } DnsLink &link() const { return m_e->dns; } void send(const QJsonObject &patch, std::function<void()> then = {}); void replace(const QString &list, const QString &id, const QJsonObject &item); void tester(QVBoxLayout *to); // leer: entfernen
+    void showEvent(QShowEvent *) override { refresh(); } DnsLink &link() const { return m_e->dns; } void send(const QJsonObject &patch, std::function<void()> then = {}); void replace(const QString &list, const QString &id, const QJsonObject &item); void searcher(QVBoxLayout *to); // leer: entfernen
     Engine *m_e;
 };
 class DnsDashboard : public DnsTab {
@@ -34,7 +34,7 @@ class DnsResolvers : public DnsTab {
 public:
     explicit DnsResolvers(Engine *e); void refresh() override; void edit(const QJsonObject &u); void catalog();
 private:
-    bool anyOn() const; void move(int by); void bench(); void exportFile(); void importFile(); QButtonGroup *m_mode; dnsui::Table *m_table; QComboBox *m_strategy; QLabel *m_hint, *m_strategyText; QCheckBox *m_mix, *m_fallback; QPushButton *m_buttons[8]; QHash<QString, QJsonObject> m_bench; bool m_testing = false;
+    bool anyOn() const; void move(int by); void bench(); void exportFile(); void importFile(); QButtonGroup *m_mode; dnsui::Table *m_table; QComboBox *m_strategy; QLabel *m_hint, *m_strategyText; QCheckBox *m_mix, *m_fallback, *m_encrypted; QPushButton *m_buttons[8]; QHash<QString, QJsonObject> m_bench; bool m_testing = false;
 };
 class DnsLists : public DnsTab {
     Q_OBJECT
