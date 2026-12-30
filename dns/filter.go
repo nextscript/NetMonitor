@@ -190,6 +190,7 @@ type listStat struct {
 	Invalid     int `json:"invalid"`
 	Unsupported int `json:"unsupported"`
 	Unique      int `json:"unique"` // nur in dieser Liste
+	Share       int `json:"share"`  // Sperrregeln, die hier zuerst stehen; über alle Listen ergibt das Filter.Count
 }
 type listRegex struct {
 	re    *regexp.Regexp
@@ -463,6 +464,7 @@ func (f *Filter) finish() {
 			b := m.and(f.block)
 			if k <= wildBlock && b.any() {
 				f.Count += n
+				f.stats[b.first()].Share += n
 			}
 			if b.size() == 1 {
 				f.stats[b.first()].Unique += n
@@ -474,6 +476,7 @@ func (f *Filter) finish() {
 			f.stats[r.list].Unique++
 			if !r.allow {
 				f.Count++
+				f.stats[r.list].Share++
 			}
 		}
 	}

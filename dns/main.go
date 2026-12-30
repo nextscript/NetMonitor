@@ -254,6 +254,7 @@ func main() {
 			break // das Protokoll wird zum Zurückstellen noch gebraucht
 		}
 		_ = lanFirewall(false)
+		_ = allowIn(apiRule, "api-rule", nil, 0)
 		if m, s, e := open(windows.SERVICE_ALL_ACCESS); e == nil {
 			err = errors.Join(err, s.Delete())
 			s.Close()

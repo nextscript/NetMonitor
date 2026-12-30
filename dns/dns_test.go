@@ -279,6 +279,11 @@ func TestManyLists(t *testing.T) { // beliebig viele Listen; auch hinter der 64.
 		eq(t, v.Reason+" "+v.List+" "+v.Cat, want, n)
 	}
 	eq(t, f.Count, 299+3+1) // jede eigene, dazu all, pair, bad und der Ausdruck
+	sum := 0
+	for _, s := range f.stats {
+		sum += s.Share
+	}
+	eq(t, sum, f.Count, "jede Regel gehört zu genau einer Liste")
 	eq(t, f.stats[70].Unique, 1)
 	eq(t, f.stats[200].Unique, 3) // dazu der Ausdruck; pair sperrt nur sie
 }

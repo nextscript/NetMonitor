@@ -117,6 +117,7 @@ type Config struct {
 	Adapters    []string   `json:"adapters"`
 	Lan         bool       `json:"lan"`
 	LanAdapters []string   `json:"lanAdapters"`
+	Api         Api        `json:"api"` // Schnittstelle für Dashboards, siehe api.go
 }
 
 func defaults() *Config {
@@ -149,6 +150,12 @@ func (c *Config) fill() {
 	}
 	if c.LanAdapters == nil {
 		c.LanAdapters = []string{}
+	}
+	if c.Api.Port == 0 {
+		c.Api.Port = apiPort
+	}
+	if c.Api.User == "" {
+		c.Api.User = apiUser
 	}
 }
 func (c *Config) list(id string) *List {
@@ -384,6 +391,9 @@ func (c *Config) check() error {
 	c.Timeout, c.Rate = min(max(c.Timeout, 0), 30), min(max(c.Rate, 0), 10000)
 	if c.TTLMax > 0 && c.TTLMin > c.TTLMax {
 		return fail("ttl", "")
+	}
+	if err := c.Api.check(); err != nil {
+		return err
 	}
 	for i, s := range []string{c.BlockV4, c.BlockV6} {
 		if a, err := netip.ParseAddr(s); s != "" && (err != nil || a.Zone() != "" || a.Is4() != (i == 0)) {

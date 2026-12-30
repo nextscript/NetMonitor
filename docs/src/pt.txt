@@ -46,6 +46,7 @@ Se quiseres, imposta a todos os programas e browsers: os servidores DNS alheios 
 Cache com pré-carregamento, SafeSearch e partilha com outros dispositivos da rede doméstica
 Ajustáveis: modo de bloqueio (padrão, IP nulo, NXDOMAIN, REFUSED ou IP próprio), limites de TTL, cache otimista, tempo limite, servidores DNS de arranque e limite de consultas
 Definições, listas de bloqueio, listas de permissão e regras próprias podem ser exportadas para um `adblock.json` legível, editadas e importadas de novo
+API para painéis como o [Homarr](https://homarr.dev/docs/integrations/adguard-home/): adiciona-a lá como integração «AdGuard Home» para ver os números do bloqueador e pausá-lo. Desativada de origem; o nome de utilizador e a palavra-passe escolhem-se nas definições de DNS
 Desligada de origem. Ao desligar, o Windows recupera o servidor DNS antigo.
 **Limites:** um filtro DNS só bloqueia domínios inteiros. Os anúncios nos vídeos do YouTube vêm dos mesmos servidores que os vídeos e ficam. O número de bloqueios conta consultas DNS, não anúncios. Um fornecedor DNS fixado no browser tem de ser desligado lá.
 Separador de regras próprias com um campo de texto e regras a cores

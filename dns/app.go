@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"io"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -48,6 +50,7 @@ type App struct {
 	lanBad   string
 	catalog  atomic.Pointer[catalogState]
 	began    time.Time
+	api      apiServer
 }
 type netState struct {
 	list    []Adapter
@@ -62,6 +65,7 @@ type catalogState struct {
 
 func newApp(dir, port string) *App {
 	a := &App{dir: dir, port: port, dry: port != "", hits: &Hits{}, began: time.Now()}
+	a.api.salt = rand.Text()
 	_ = os.MkdirAll(dir, 0o700)
 	a.ctx, a.stop = context.WithCancel(context.Background())
 	done := migrated(dir)
@@ -108,6 +112,9 @@ func (a *App) run() {
 	go a.lists.run(a.ctx)
 	go a.srv.prefetcher(a.ctx)
 	a.watchApps(a.cfg())
+	a.mu.Lock()
+	_ = a.openAPI()
+	a.mu.Unlock()
 	if a.cfg().On {
 		a.mu.Lock()
 		if err := a.open(); err == nil && !a.dry {
@@ -177,6 +184,7 @@ func (a *App) follow(slept bool) {
 		a.res.apply(c, true)
 		a.srv.cache.flush("")
 	}
+	a.followAPI(changed)
 	if !c.On {
 		return
 	}
@@ -283,22 +291,30 @@ func (a *App) open() error {
 	return nil
 }
 func lanFirewall(on bool) error {
-	const name = "name=NetMonitor DNS"
+	if !on {
+		return allowIn("NetMonitor DNS", "lan-rule", nil, 0)
+	}
+	return allowIn("NetMonitor DNS", "lan-rule", []string{"UDP", "TCP"}, 53)
+}
+
+// allowIn öffnet einen Anschluss in der Windows-Firewall für das eigene Netz; ohne Protokolle nimmt es die Freigabe zurück.
+func allowIn(rule, mark string, protos []string, port int) error {
+	name := "name=" + rule
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	flag := filepath.Join(dataDir(), "lan-rule")
-	if _, e := os.Stat(flag); e == nil || on {
+	flag := filepath.Join(dataDir(), mark)
+	if _, e := os.Stat(flag); e == nil || len(protos) > 0 {
 		_ = netsh("advfirewall", "firewall", "delete", "rule", name)
 		os.Remove(flag)
 	}
-	if !on {
+	if len(protos) == 0 {
 		return nil
 	}
 	_ = os.WriteFile(flag, nil, 0o600)
-	for _, p := range []string{"UDP", "TCP"} {
-		if err = netsh("advfirewall", "firewall", "add", "rule", name, "dir=in", "action=allow", "program="+exe, "protocol="+p, "localport=53", "remoteip=localsubnet"); err != nil {
+	for _, p := range protos {
+		if err = netsh("advfirewall", "firewall", "add", "rule", name, "dir=in", "action=allow", "program="+exe, "protocol="+p, "localport="+strconv.Itoa(port), "remoteip=localsubnet"); err != nil {
 			return err
 		}
 	}
@@ -539,6 +555,7 @@ func (a *App) deactivate() error {
 func (a *App) close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.api.close()
 	_ = a.sw.restore()
 	a.stop()
 	if a.stopETW != nil {

@@ -67,6 +67,7 @@ On first start, programs that are online during the first minute count as allowe
 - Cache with prefetching, SafeSearch, and sharing with other devices on the home network
 - Adjustable block mode (default, null IP, NXDOMAIN, REFUSED or custom IP), TTL limits, optimistic caching, upstream timeout, bootstrap DNS servers and rate limit
 - Settings, block lists, allow lists and your own rules can be exported as a readable `adblock.json`, edited and imported again
+- API for dashboards such as [Homarr](https://homarr.dev/docs/integrations/adguard-home/): add it there as an “AdGuard Home” integration to see the ad blocker's figures and pause it. Off by default; you choose the user name and password in the DNS settings
 - Off by default. When you turn it off, Windows gets its previous DNS server back.
 
 **Limits:** A DNS filter can only block whole domains. Ads inside YouTube videos come from the same servers as the videos and stay. The number of blocks counts DNS queries, not individual ads. A DNS provider set in the browser has to be turned off there.

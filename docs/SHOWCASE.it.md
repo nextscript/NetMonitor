@@ -67,6 +67,7 @@ Al primo avvio i programmi online nel primo minuto sono considerati consentiti. 
 - Cache con precaricamento, SafeSearch e condivisione con altri dispositivi della rete domestica
 - Regolabili: modalità di blocco (standard, IP nullo, NXDOMAIN, REFUSED o IP personalizzato), limiti TTL, cache ottimistica, timeout, server DNS di bootstrap e limite di richieste
 - Impostazioni, liste di blocco, liste consentite e regole personali si possono esportare in un `adblock.json` leggibile, modificare e importare di nuovo
+- API per dashboard come [Homarr](https://homarr.dev/docs/integrations/adguard-home/): aggiungila lì come integrazione «AdGuard Home» per vedere i numeri del blocco pubblicità e metterlo in pausa. Disattivata di base; nome utente e password si scelgono nelle impostazioni DNS
 - Disattivata in origine. Disattivandola, Windows riottiene il suo vecchio server DNS.
 
 **Limiti:** un filtro DNS blocca solo domini interi. La pubblicità nei video di YouTube arriva dagli stessi server dei video e resta. Il numero di blocchi conta richieste DNS, non singoli annunci. Un provider DNS fissato nel browser va disattivato lì.

@@ -67,6 +67,7 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 - Cache cu preîncărcare, SafeSearch și partajare cu alte dispozitive din rețeaua de acasă
 - Se pot regla modul de blocare (standard, IP nul, NXDOMAIN, REFUSED sau IP propriu), limitele TTL, cache-ul optimist, timpul de așteptare, serverele DNS bootstrap și limita de interogări
 - Setările, listele de blocare, listele permise și regulile proprii pot fi exportate într-un `adblock.json` lizibil, editate și importate din nou
+- API pentru panouri precum [Homarr](https://homarr.dev/docs/integrations/adguard-home/): adaugă-l acolo ca integrare „AdGuard Home” pentru a vedea cifrele blocării reclamelor și a o pune în pauză. Dezactivat implicit; numele de utilizator și parola le alegi în setările DNS
 - Oprită din fabrică. La oprire, Windows își recapătă vechiul server DNS.
 
 **Limite:** un filtru DNS blochează doar domenii întregi. Reclamele din videoclipurile YouTube vin de pe aceleași servere ca videoclipurile și rămân. Numărul de blocări înseamnă interogări DNS, nu reclame. Un furnizor DNS fixat în browser trebuie oprit acolo.

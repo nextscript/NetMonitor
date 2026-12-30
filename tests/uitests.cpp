@@ -89,6 +89,26 @@ private slots:
         if (qEnvironmentVariableIsSet("SHOTDIR")) d->grab().save(qEnvironmentVariable("SHOTDIR") + "/dns-widget.png"); emit d->hideWanted(); QVERIFY(!d->isVisible() && !e->cfg.dnsWidget && !box->isChecked()); emit d->moved({33, 44}); Config n; QVERIFY(e->cfg.dnsWidgetPlaced && e->cfg.dnsWidgetX == 33 && e->cfg.dnsWidgetY == 44);
         DnsLink off; DnsWidget x(&off); x.show(); for (int i = 0; i < 4; ++i) QCOMPARE(x.value(i), QString("–")); // ohne Dienst keine Zahlen
     }
+    void widgetMoveKeepsOrder() // Verschieben sortiert die Fenster nicht um, sonst flackert das Widget; nach vorn holen geht trotzdem nicht
+    {
+        if (QGuiApplication::platformName() != "windows") QSKIP("braucht echte Fenster");
+        struct Order : QAbstractNativeEventFilter { HWND h = nullptr; int moves = 0, sorted = 0; bool nativeEventFilter(const QByteArray &, void *m, qintptr *) override { const auto *x = static_cast<MSG *>(m); if (x->hwnd == h && x->message == WM_WINDOWPOSCHANGED) { const UINT f = reinterpret_cast<WINDOWPOS *>(x->lParam)->flags; moves += !(f & SWP_NOMOVE); sorted += !(f & SWP_NOZORDER); } return false; } } o;
+        TrafficWidget x; x.move(100, 100); x.show(); o.h = HWND(x.winId()); qApp->installNativeEventFilter(&o);
+        for (int i = 1; i <= 50; ++i) SetWindowPos(o.h, nullptr, 100 + i * 3, 100 + i * 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); // so verschiebt auch Qt; hier von Hand, weil die Testfenster unsichtbar sind
+        QCOMPARE(o.moves, 50); QCOMPARE(o.sorted, 0);
+        SetWindowPos(o.h, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); qApp->removeNativeEventFilter(&o); int above = 0; for (HWND h = GetWindow(o.h, GW_HWNDPREV); h; h = GetWindow(h, GW_HWNDPREV)) above += h == HWND(w->winId()); QCOMPARE(above, 1);
+    }
+    void dnsApi() // Zugang für Homarr: Name und Passwort selbst wählen, später ändern, nichts Halbes speichern
+    {
+        Engine x; dnsDemo(x.dns); DnsSettings s(&x); s.resize(1300, 900); s.show(); QString said; bool bad = false; connect(&s, &DnsTab::message, this, [&](const QString &t, bool e) { said = t; bad = e; }); const auto api = [&] { return x.dns.fake("status", {})["result"].toObject()["api"].toObject(); }; const auto line = [&](const char *n) { return s.findChild<QLineEdit *>(n); }; const auto box = [&](const char *n) { return s.findChild<QCheckBox *>(n); }; auto *save = s.findChild<QPushButton *>("apiSave"); auto *port = s.findChild<QSpinBox *>("apiPort"); connect(&x.dns, &DnsLink::polled, &s, [&] { s.refresh(); });
+        QTRY_COMPARE(line("apiUser")->text(), QString("netmonitor")); QCOMPARE(port->value(), 3080); QCOMPARE(line("apiPass")->echoMode(), QLineEdit::Password); QVERIFY(!box("apiOn")->isChecked());
+        box("apiOn")->click(); QTRY_VERIFY(bad && said.contains("8 Zeichen")); QVERIFY(!box("apiOn")->isChecked() && !api()["on"].toBool()); // ohne Passwort bleibt sie aus
+        line("apiUser")->clear(); QTest::keyClicks(line("apiUser"), "anna"); QTest::keyClicks(line("apiPass"), "lang genug"); x.dns.poll(); QTest::qWait(60); QCOMPARE(line("apiUser")->text(), QString("anna")); QCOMPARE(line("apiPass")->text(), QString("lang genug")); // Nachfragen überschreibt keine Eingabe
+        said.clear(); box("apiOn")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(api()["on"].toBool() && api()["user"] == "anna" && box("apiOn")->isChecked() && line("apiPass")->text().isEmpty()); QVERIFY(shows(&s, "http://127.0.0.1:3080") && shows(&s, "host.docker.internal:3080"));
+        said.clear(); line("apiUser")->clear(); QTest::keyClicks(line("apiUser"), "otto"); port->setValue(3090); save->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(api()["user"] == "otto" && api()["port"] == 3090 && api()["on"].toBool()); // nur Name und Port, das Passwort bleibt
+        said.clear(); box("apiLan")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(shows(&s, "http://192.168.1.20:3090")); QVERIFY(!QString::fromUtf8(adblock::text(adblock::pack(x.dns.config))).contains("otto"));
+        said.clear(); box("apiOn")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(!api()["on"].toBool());
+    }
     void dnsDashboard()
     {
         Engine x; dnsDemo(x.dns); DnsPage p(&x); p.resize(1500, 900); p.show(); QString said; bool bad = false; connect(&p, &DnsPage::message, this, [&](const QString &t, bool e) { said = t; bad = e; }); QTRY_VERIFY(shows(&p, "Aktiviert")); QTRY_VERIFY(shows(&p, "ohne Doppelte")); DnsChart *c = nullptr; for (auto *x2 : p.findChildren<QWidget *>()) if (auto *y = dynamic_cast<DnsChart *>(x2)) c = y; QVERIFY(c && c->tip(3).contains("Zugelassen: ") && c->tip(3).contains("(") && c->tip(-1).isEmpty()); QCOMPARE(c->at(-50), -1);

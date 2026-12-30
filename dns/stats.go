@@ -390,6 +390,7 @@ type Summary struct {
 	Sum     Bucket         `json:"sum"`
 	Median  float64        `json:"median"`
 	P95     float64        `json:"p95"`
+	Mean    float64        `json:"mean"` // über alle Anfragen; was hier selbst beantwortet wird, zählt als 0
 	Cats    map[string]int `json:"cats"`
 	Domains int            `json:"domains"` // verschiedene, nur aus dem Verlauf; -1 unbekannt
 	Top     []top          `json:"top"`
@@ -421,6 +422,9 @@ func (s *Store) summary(hours int, now time.Time) *Summary {
 		p[1] += b.Blocked
 	}
 	r.Median, r.P95 = r.Sum.quantile(.5), r.Sum.quantile(.95)
+	for i, n := range r.Sum.Lat {
+		r.Mean += binMs(float64(i)) * float64(n) / float64(max(r.Sum.Total, 1))
+	}
 	r.Sum.Lat = nil
 	for i, c := range categories {
 		r.Cats[c] = r.Sum.Cats[i]

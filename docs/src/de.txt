@@ -46,6 +46,7 @@ Auf Wunsch für alle Programme und Browser erzwungen: Bekannte fremde DNS-Server
 Cache mit Vorabruf, SafeSearch und Freigabe für andere Geräte im Heimnetz
 Einstellbar sind Sperrmodus (Standard, Null-IP, NXDOMAIN, REFUSED oder eigene IP), TTL-Grenzen, optimistischer Cache, Upstream-Timeout, Bootstrap-DNS-Server und Ratenlimit
 Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln lassen sich als lesbare `adblock.json` exportieren, bearbeiten und wieder importieren
+API für Dashboards wie [Homarr](https://homarr.dev/docs/integrations/adguard-home/): Dort als Integration „AdGuard Home“ eintragen, dann zeigt es die Zahlen des Werbeblockers und kann ihn pausieren. Ab Werk aus, Benutzername und Passwort legst du unter *DNS & Adblocker → Einstellungen* fest
 Ab Werk ausgeschaltet. Beim Ausschalten bekommt Windows seinen alten DNS-Server zurück.
 **Grenzen:** Ein DNS-Filter sperrt nur ganze Domains. Werbung in YouTube-Videos kommt von denselben Servern wie die Videos und bleibt. Die Zahl der Sperrungen zählt DNS-Anfragen, nicht einzelne Anzeigen. Ein im Browser fest eingestellter DNS-Anbieter muss dort abgeschaltet werden.
 Reiter Eigene Regeln mit Textfeld und farbig markierten Regeln

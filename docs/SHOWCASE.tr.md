@@ -67,6 +67,7 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 - Ön yüklemeli önbellek, SafeSearch ve ev ağındaki diğer cihazlarla paylaşım
 - Engelleme kipi (standart, boş IP, NXDOMAIN, REFUSED veya özel IP), TTL sınırları, iyimser önbellek, zaman aşımı, önyükleme DNS sunucuları ve sorgu sınırı ayarlanabilir
 - Ayarlar, engelleme listeleri, izin listeleri ve kendi kuralların okunabilir bir `adblock.json` olarak dışa aktarılabilir, düzenlenip yeniden içe aktarılabilir
+- [Homarr](https://homarr.dev/docs/integrations/adguard-home/) gibi panolar için API: orada “AdGuard Home” entegrasyonu olarak ekle, reklam engelleyicinin sayılarını gör ve onu duraklat. Varsayılan olarak kapalı; kullanıcı adını ve parolayı DNS ayarlarında belirlersin
 - Varsayılan olarak kapalı. Kapatınca Windows eski DNS sunucusunu geri alır.
 
 **Sınırlar:** DNS filtresi yalnızca tüm alan adlarını engeller. YouTube videolarındaki reklamlar videolarla aynı sunuculardan gelir ve kalır. Engelleme sayısı DNS sorgularını sayar, tek tek reklamları değil. Tarayıcıda sabit ayarlı bir DNS sağlayıcısı orada kapatılmalıdır.

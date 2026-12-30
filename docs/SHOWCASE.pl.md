@@ -67,6 +67,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Pamięć podręczna z wstępnym pobieraniem, SafeSearch i udostępnianie innym urządzeniom w sieci domowej
 - Do ustawienia: tryb blokowania (standardowy, zerowy IP, NXDOMAIN, REFUSED lub własny IP), limity TTL, optymistyczna pamięć podręczna, limit czasu, serwery DNS bootstrap i limit zapytań
 - Ustawienia, listy blokad, listy dozwolonych i własne reguły można wyeksportować do czytelnego pliku `adblock.json`, zmienić i ponownie zaimportować
+- API dla pulpitów takich jak [Homarr](https://homarr.dev/docs/integrations/adguard-home/): dodaj je tam jako integrację „AdGuard Home”, aby widzieć liczby blokady reklam i ją wstrzymywać. Domyślnie wyłączone; nazwę użytkownika i hasło ustalasz w ustawieniach DNS
 - Domyślnie wyłączona. Po wyłączeniu Windows odzyskuje stary serwer DNS.
 
 **Ograniczenia:** filtr DNS blokuje tylko całe domeny. Reklamy w filmach YouTube pochodzą z tych samych serwerów co filmy i pozostają. Liczba blokad to zapytania DNS, a nie pojedyncze reklamy. Dostawcę DNS ustawionego na stałe w przeglądarce trzeba tam wyłączyć.

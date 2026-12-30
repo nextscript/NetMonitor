@@ -31,8 +31,8 @@ u nothingWithoutAsking sameFlowFromTableAndGraph severalConnectionsAsk graphCarr
 v silentTargetStaysOpen endedKeepsLastState closingStopsAndCacheHelps routeChangeMarksOutdated diagnosisKeepsPriority narrowAndWide
 w threatTab threatFirstTime dnsMotion askGeometry askAnswers
 x dnsWidget dnsWithoutService viewsRemembered
-y dnsDashboard dnsRulesAndLists dnsResolversAndRest dnsAdaptive dnsOwnChoice dnsNumbers dnsBackup
-A dnsWideAndNarrow:de dnsWideAndNarrow:cs dnsWideAndNarrow:el dnsWideAndNarrow:en headerWidth:de headerWidth:cs headerWidth:el
+y dnsDashboard dnsRulesAndLists dnsResolversAndRest dnsAdaptive dnsOwnChoice dnsNumbers dnsBackup dnsApi
+A widgetMoveKeepsOrder dnsWideAndNarrow:de dnsWideAndNarrow:cs dnsWideAndNarrow:el dnsWideAndNarrow:en headerWidth:de headerWidth:cs headerWidth:el
 B dnsWideAndNarrow:es dnsWideAndNarrow:fr dnsWideAndNarrow:it headerWidth:en headerWidth:es headerWidth:fr headerWidth:it
 C dnsWideAndNarrow:nl dnsWideAndNarrow:pl dnsWideAndNarrow:pt headerWidth:nl headerWidth:pl headerWidth:pt
 D dnsWideAndNarrow:ro dnsWideAndNarrow:ru dnsWideAndNarrow:tr headerWidth:ro headerWidth:ru headerWidth:tr

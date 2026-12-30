@@ -46,6 +46,7 @@ Na přání vynuceno pro všechny programy a prohlížeče: známé cizí DNS se
 Mezipaměť s předběžným načítáním, SafeSearch a sdílení s dalšími zařízeními v domácí síti
 Nastavit lze režim blokování (výchozí, nulová IP, NXDOMAIN, REFUSED nebo vlastní IP), limity TTL, optimistickou mezipaměť, časový limit, bootstrap DNS servery a limit dotazů
 Nastavení, seznamy blokování a povolených a vlastní pravidla lze exportovat do čitelného souboru `adblock.json`, upravit a znovu importovat
+API pro nástěnky jako [Homarr](https://homarr.dev/docs/integrations/adguard-home/): přidej ho tam jako integraci „AdGuard Home“, uvidíš čísla blokování reklam a můžeš ho pozastavit. Ve výchozím stavu vypnuté; jméno a heslo zvolíš v nastavení DNS
 Ve výchozím stavu vypnuto. Při vypnutí dostanou Windows zpět starý DNS server.
 **Omezení:** filtr DNS blokuje jen celé domény. Reklamy ve videích na YouTube přicházejí ze stejných serverů jako videa a zůstanou. Počet blokování znamená dotazy DNS, ne jednotlivé reklamy. Poskytovatele DNS pevně nastaveného v prohlížeči je nutné vypnout tam.
 Karta vlastních pravidel s textovým polem a barevně odlišenými pravidly

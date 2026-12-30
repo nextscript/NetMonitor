@@ -92,7 +92,14 @@ func (a *App) command(q request) (any, error) {
 	case "status":
 		return a.status(), nil
 	case "config.get":
-		return a.cfg(), nil
+		return a.shown(), nil
+	case "api.set": // Schnittstelle für Dashboards
+		var d apiWish
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		err := a.setAPI(d)
+		return a.status(), err
 	case "config.set": // nur genannte Felder; version schützt vor dem Überschreiben fremder Änderungen
 		var d struct {
 			Version uint64          `json:"version"`
@@ -105,7 +112,7 @@ func (a *App) command(q request) (any, error) {
 			if d.Version != 0 && d.Version != n.Version {
 				return fail("version", n.Version)
 			}
-			on, schema := n.On, n.Schema
+			on, schema, api := n.On, n.Schema, n.Api
 			var p map[string]json.RawMessage
 			if json.Unmarshal(d.Patch, &p) != nil {
 				return fail("request", "patch")
@@ -139,16 +146,17 @@ func (a *App) command(q request) (any, error) {
 			if err := json.Unmarshal(b, n); err != nil {
 				return fail("request", err)
 			}
-			n.On, n.Schema = on, schema // dafür gibt es activate und deactivate
+			n.On, n.Schema, n.Api = on, schema, api // dafür gibt es activate, deactivate und api.set
 			return nil
 		})
-		return a.cfg(), err
+		return a.shown(), err
 	case "profile":
 		var d struct{ Profile string }
 		if err := in(&d); err != nil {
 			return nil, err
 		}
-		return a.cfg(), a.change(func(n *Config) error { n.applyProfile(d.Profile); return nil })
+		err := a.change(func(n *Config) error { n.applyProfile(d.Profile); return nil })
+		return a.shown(), err
 	case "activate":
 		err := a.activate()
 		return a.status(), err
@@ -417,11 +425,12 @@ type Status struct {
 	Local     []string  `json:"local"`
 	Up        int64     `json:"up"` // Sekunden
 	Dry       bool      `json:"dry"`
+	Api       apiState  `json:"api"`
 }
 
 func (a *App) status() *Status {
 	c := a.cfg()
-	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != ""}
+	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != "", Api: a.api.state(c)}
 	s.Active = len(s.Addrs) > 0
 	if c.paused(time.Now()) {
 		s.Pause = c.PauseUntil

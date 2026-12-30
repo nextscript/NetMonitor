@@ -67,6 +67,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Cache avec préchargement, SafeSearch et partage avec d'autres appareils du réseau domestique
 - Réglages : mode de blocage (standard, IP nulle, NXDOMAIN, REFUSED ou IP personnalisée), limites de TTL, cache optimiste, délai d'attente, serveurs DNS d'amorçage et limite de requêtes
 - Paramètres, listes de blocage et d'autorisation et règles personnelles s'exportent dans un `adblock.json` lisible, à modifier puis réimporter
+- API pour des tableaux de bord comme [Homarr](https://homarr.dev/docs/integrations/adguard-home/) : ajoute-la comme intégration « AdGuard Home » pour voir les chiffres du bloqueur et le mettre en pause. Désactivée par défaut ; tu choisis le nom d'utilisateur et le mot de passe dans les réglages DNS
 - Désactivé par défaut. À la désactivation, Windows retrouve son ancien serveur DNS.
 
 **Limites :** un filtre DNS ne bloque que des domaines entiers. Les publicités dans les vidéos YouTube viennent des mêmes serveurs que les vidéos et restent. Le nombre de blocages compte des requêtes DNS, pas des publicités. Un fournisseur DNS fixé dans le navigateur doit être désactivé là-bas.

@@ -28,11 +28,11 @@ void GlassWidget::glass()
     const double s = devicePixelRatioF(); const int r = int(2 * Radius * s); // Unschärfe auf die runde Form begrenzen
     const HRGN all = CreateRectRgn(0, 0, 0, 0); for (const QRect &q : panes()) { const HRGN one = CreateRoundRectRgn(int(q.x() * s), int(q.y() * s), int((q.x() + q.width()) * s) + 1, int((q.y() + q.height()) * s) + 1, r, r); CombineRgn(all, all, one, RGN_OR); DeleteObject(one); } SetWindowRgn(h, all, TRUE);
 }
-/** Was auch immer das Fenster nach vorn holen will (Klick, Verschieben): es bleibt ganz hinten. */
+/** Was auch immer das Fenster nach vorn holen will (Klick, Verschieben): es bleibt ganz hinten. Reines Verschieben darf die Reihenfolge nicht anfassen: sonst rutscht das Fenster bei jeder Mausbewegung kurz hinter den Desktop und flackert. */
 bool GlassWidget::nativeEvent(const QByteArray &type, void *message, qintptr *result)
 {
     const auto *m = static_cast<MSG *>(message);
-    if (m->message == WM_WINDOWPOSCHANGING) { auto *p = reinterpret_cast<WINDOWPOS *>(m->lParam); p->hwndInsertAfter = HWND_BOTTOM; p->flags &= ~UINT(SWP_NOZORDER); }
+    if (m->message == WM_WINDOWPOSCHANGING) { if (auto *p = reinterpret_cast<WINDOWPOS *>(m->lParam); !(p->flags & SWP_NOZORDER)) p->hwndInsertAfter = HWND_BOTTOM; }
     if (m->message == WM_MOUSEACTIVATE) { *result = MA_NOACTIVATE; return true; }
     return QWidget::nativeEvent(type, message, result);
 }

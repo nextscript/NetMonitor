@@ -67,6 +67,7 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 - Cache met prefetch, SafeSearch en delen met andere apparaten in het thuisnetwerk
 - Instelbaar zijn blokkeermodus (standaard, null-IP, NXDOMAIN, REFUSED of eigen IP), TTL-grenzen, optimistische cache, time-out, bootstrap-DNS-servers en vraaglimiet
 - Instellingen, blokkeerlijsten, toestaanlijsten en eigen regels zijn als leesbare `adblock.json` te exporteren, te bewerken en weer te importeren
+- API voor dashboards zoals [Homarr](https://homarr.dev/docs/integrations/adguard-home/): voeg hem daar toe als integratie ‘AdGuard Home’ om de cijfers van de advertentieblokker te zien en hem te pauzeren. Standaard uit; gebruikersnaam en wachtwoord kies je in de DNS-instellingen
 - Standaard uitgeschakeld. Bij uitschakelen krijgt Windows de oude DNS-server terug.
 
 **Grenzen:** een DNS-filter blokkeert alleen hele domeinen. Reclame in YouTube-video's komt van dezelfde servers als de video's en blijft. Het aantal blokkeringen telt DNS-vragen, geen losse advertenties. Een in de browser vast ingestelde DNS-aanbieder moet je daar uitschakelen.
