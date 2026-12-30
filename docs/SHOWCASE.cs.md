@@ -59,6 +59,8 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 
 - Samostatná služba Windows odpovídá na dotazy DNS celého počítače a blokuje reklamy, sledování a nebezpečné domény podle seznamů filtrů (HaGeZi, OISD, AdGuard, StevenBlack nebo vlastních)
 - DNS servery z katalogu nebo zadané ručně, i šifrovaně přes DoH, DoT, DoQ a DNSCrypt, s měřením rychlosti a automatickým přepnutím při výpadku
+- **Adaptivně – nízká latence**, doporučeno pro běžná připojení: upřednostňuje rychlé a stabilní DNS servery a druhého se ptá, jen když je první neobvykle pomalý
+- **Adaptivně plus – nestálá připojení**, doporučeno při častých výpadcích nebo ztrátě paketů: pomáhají až tři DNS servery a čekací doby i limity se přizpůsobují. Na stabilním připojení nepřináší měřitelnou výhodu.
 - Vlastní pravidla jako text v syntaxi AdGuard, seznamy blokování a povolených, pevné odpovědi DNS pro jednotlivé názvy a tester, který ukáže, které pravidlo platí a proč
 - Historie dotazů a přehled podle programů, pokud Windows program prozradí. Ukládá se jen na vašem počítači a lze ji vypnout.
 - Na přání vynuceno pro všechny programy a prohlížeče: známé cizí DNS servery jsou pak blokované, dokud běží NetMonitor

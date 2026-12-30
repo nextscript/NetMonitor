@@ -59,6 +59,8 @@ La prima pornire, programele care sunt online în primul minut sunt considerate 
 
 - Un serviciu Windows separat răspunde la interogările DNS ale întregului PC și blochează reclame, urmărire și domenii periculoase după liste de filtre (HaGeZi, OISD, AdGuard, StevenBlack sau proprii)
 - Servere DNS dintr-un catalog sau introduse manual, și criptate prin DoH, DoT, DoQ și DNSCrypt, cu măsurarea vitezei și comutare automată la defecțiune
+- **Adaptiv – latență redusă**, recomandat pentru conexiuni normale: preferă servere DNS rapide și stabile și întreabă un al doilea doar când primul este neobișnuit de lent
+- **Adaptiv Plus – conexiuni instabile**, recomandat la întreruperi frecvente sau pierderi de pachete: ajută până la trei servere DNS, iar timpii de așteptare și limitele se adaptează. Pe o conexiune stabilă nu aduce un avantaj măsurabil.
 - Reguli proprii ca text în sintaxa AdGuard, liste de blocare și liste permise, răspunsuri DNS fixe pentru anumite nume și un tester care arată ce regulă se aplică și de ce
 - Istoricul interogărilor și o privire pe programe, în măsura în care Windows dezvăluie programul. Se salvează doar pe PC-ul tău și poate fi oprit.
 - La cerere, impusă tuturor programelor și browserelor: serverele DNS străine cunoscute sunt atunci blocate cât timp rulează NetMonitor

@@ -38,6 +38,8 @@ Pulpit ochrony DNS z zapytaniami, blokadami i aktywnymi resolverami
 Pulpit ochrony DNS, tutaj z przykładowymi wartościami.
 Osobna usługa Windows odpowiada na zapytania DNS całego komputera i blokuje reklamy, śledzenie i niebezpieczne domeny według list filtrów (HaGeZi, OISD, AdGuard, StevenBlack lub własnych)
 Resolvery DNS z katalogu lub wpisane ręcznie, także szyfrowane przez DoH, DoT, DoQ i DNSCrypt, z pomiarem szybkości i automatycznym przełączaniem przy awarii
+**Adaptacyjnie – małe opóźnienia**, zalecane dla zwykłych łączy: preferuje szybkie, stabilne resolvery i pyta drugi tylko wtedy, gdy pierwszy jest wyjątkowo wolny
+**Adaptacyjnie Plus – niestabilne łącza**, zalecane przy częstych przerwach lub utracie pakietów: pomagają maksymalnie trzy resolvery, a czasy oczekiwania i limity się dostosowują. Na stabilnym łączu nie daje mierzalnej korzyści.
 Własne reguły jako tekst w składni AdGuard, listy blokad i listy dozwolonych, stałe odpowiedzi DNS dla wybranych nazw oraz tester pokazujący, która reguła obowiązuje i dlaczego
 Historia zapytań i przegląd według programów, o ile Windows ujawnia program. Zapis tylko na twoim komputerze, można go wyłączyć.
 Na życzenie wymuszana dla wszystkich programów i przeglądarek: znane obce serwery DNS są wtedy blokowane, dopóki działa NetMonitor

@@ -59,6 +59,8 @@ Yerler birlikte gelen bir veritabanından alınır. Bunun için internette hiçb
 
 - Ayrı bir Windows hizmeti tüm bilgisayarın DNS sorgularını yanıtlar ve reklamları, izlemeyi ve tehlikeli alan adlarını filtre listelerine göre engeller (HaGeZi, OISD, AdGuard, StevenBlack veya kendi listelerin)
 - Katalogdan veya elle girilen DNS sunucuları, DoH, DoT, DoQ ve DNSCrypt ile şifreli de olabilir; hız ölçümü ve arızada otomatik geçiş
+- **Uyarlanabilir – düşük gecikme**, normal bağlantılar için önerilir: hızlı ve kararlı DNS sunucularını tercih eder, ikincisine yalnızca ilki alışılmadık derecede yavaşsa sorar
+- **Uyarlanabilir Plus – dengesiz bağlantılar**, sık kesinti veya paket kaybında önerilir: en fazla üç DNS sunucusu yardımcı olur, bekleme süreleri ve sınırlar uyum sağlar. Kararlı bir bağlantıda ölçülebilir bir yararı yoktur.
 - AdGuard yazımıyla metin olarak kendi kuralların, engelleme ve izin listeleri, belirli adlar için sabit DNS yanıtları ve hangi kuralın neden geçerli olduğunu gösteren bir deneme aracı
 - Windows programı bildirdiği ölçüde sorgu geçmişi ve program özeti. Yalnızca bilgisayarında saklanır, kapatılabilir.
 - İstersen tüm programlar ve tarayıcılar için zorunlu: bilinen yabancı DNS sunucuları NetMonitor çalıştığı sürece engellenir

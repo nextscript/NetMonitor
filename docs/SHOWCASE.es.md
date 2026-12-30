@@ -59,6 +59,8 @@ En el primer inicio, los programas que estén en línea durante el primer minuto
 
 - Un servicio propio de Windows responde a las consultas DNS de todo el PC y bloquea publicidad, rastreo y dominios peligrosos según listas de filtros (HaGeZi, OISD, AdGuard, StevenBlack o propias)
 - Servidores DNS de un catálogo o a mano, también cifrados con DoH, DoT, DoQ y DNSCrypt, con medición de velocidad y cambio automático si uno falla
+- **Adaptativo – baja latencia**, recomendado para conexiones normales: prefiere servidores DNS rápidos y estables y consulta un segundo solo cuando el primero es inusualmente lento
+- **Adaptativo Plus – conexiones inestables**, recomendado si hay cortes frecuentes o pérdida de paquetes: ayudan hasta tres servidores DNS y los tiempos de espera se adaptan. En una conexión estable no aporta ninguna ventaja medible.
 - Reglas propias como texto con la sintaxis de AdGuard, listas de bloqueo y de permitidos, respuestas DNS fijas para nombres concretos y un probador que muestra qué regla se aplica y por qué
 - Historial de consultas y resumen por programa, siempre que Windows revele el programa. Se guarda solo en tu PC y se puede desactivar.
 - Si quieres, se impone a todos los programas y navegadores: los servidores DNS ajenos conocidos quedan bloqueados mientras NetMonitor está en marcha

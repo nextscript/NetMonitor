@@ -38,6 +38,8 @@ Tableau de bord de la protection DNS avec requêtes, blocages et résolveurs act
 Le tableau de bord de la protection DNS, ici avec des valeurs d'exemple.
 Un service Windows séparé répond aux requêtes DNS de tout le PC et bloque publicité, pistage et domaines dangereux selon des listes de filtres (HaGeZi, OISD, AdGuard, StevenBlack ou les tiennes)
 Résolveurs DNS d'un catalogue ou saisis à la main, aussi chiffrés par DoH, DoT, DoQ et DNSCrypt, avec mesure de vitesse et basculement automatique en cas de panne
+**Adaptatif – faible latence**, recommandé pour les connexions normales : préfère les résolveurs rapides et stables et n'en interroge un second que si le premier est anormalement lent
+**Adaptatif Plus – connexions instables**, recommandé en cas de coupures fréquentes ou de perte de paquets : jusqu'à trois résolveurs aident et les délais s'adaptent. Sur une connexion stable, il n'apporte aucun avantage mesurable.
 Tes propres règles en texte avec la syntaxe AdGuard, listes de blocage et d'autorisation, réponses DNS fixes pour certains noms et un testeur qui montre quelle règle s'applique et pourquoi
 Historique des requêtes et aperçu par programme, dans la mesure où Windows révèle le programme. Enregistré uniquement sur ton PC, désactivable.
 Peut être imposé à tous les programmes et navigateurs : les serveurs DNS tiers connus sont alors bloqués tant que NetMonitor tourne

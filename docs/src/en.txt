@@ -38,6 +38,8 @@ DNS protection dashboard with queries, blocks and active resolvers
 The DNS protection dashboard, shown with sample values.
 A separate Windows service answers the DNS queries of the whole PC and blocks ads, tracking and dangerous domains using filter lists (HaGeZi, OISD, AdGuard, StevenBlack or your own)
 DNS resolvers from a catalog or entered by hand, also encrypted via DoH, DoT, DoQ and DNSCrypt, with speed measurement and automatic failover
+**Adaptive – low latency**, recommended for normal connections: prefers fast, stable resolvers and asks a second one only when the first is unusually slow
+**Adaptive Plus – unsteady connections**, recommended for frequent dropouts or packet loss: up to three resolvers help, and delays and time limits adapt. On a stable connection it brings no measurable benefit.
 Your own rules as text in AdGuard syntax, block and allow lists, fixed DNS answers for individual names, and a tester that shows which rule applies and why
 Query log and overview per program, as far as Windows reveals the program. Stored only on your PC, can be turned off.
 Can be enforced for all programs and browsers: known third-party DNS servers are then blocked while NetMonitor is running

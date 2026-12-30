@@ -38,6 +38,8 @@ Dashboard della protezione DNS con richieste, blocchi e resolver attivi
 La dashboard della protezione DNS, qui con valori di esempio.
 Un servizio Windows separato risponde alle richieste DNS di tutto il PC e blocca pubblicità, tracciamento e domini pericolosi in base a liste di filtri (HaGeZi, OISD, AdGuard, StevenBlack o tue)
 Resolver DNS da un catalogo o inseriti a mano, anche cifrati con DoH, DoT, DoQ e DNSCrypt, con misura della velocità e passaggio automatico in caso di guasto
+**Adattivo – bassa latenza**, consigliato per connessioni normali: preferisce resolver veloci e stabili e ne interroga un secondo solo quando il primo è insolitamente lento
+**Adattivo Plus – connessioni instabili**, consigliato in caso di interruzioni frequenti o perdita di pacchetti: aiutano fino a tre resolver e i tempi di attesa si adattano. Su una connessione stabile non porta vantaggi misurabili.
 Regole personali come testo con la sintassi AdGuard, liste di blocco e liste consentite, risposte DNS fisse per singoli nomi e una prova che mostra quale regola vale e perché
 Cronologia delle richieste e panoramica per programma, per quanto Windows riveli il programma. Salvata solo sul tuo PC, disattivabile.
 Su richiesta imposta a tutti i programmi e browser: i server DNS estranei noti vengono allora bloccati finché NetMonitor è in esecuzione

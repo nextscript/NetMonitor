@@ -59,6 +59,8 @@ Bij de eerste start gelden programma's die in de eerste minuut online zijn als t
 
 - Een aparte Windows-service beantwoordt de DNS-vragen van de hele pc en blokkeert reclame, tracking en gevaarlijke domeinen met filterlijsten (HaGeZi, OISD, AdGuard, StevenBlack of eigen lijsten)
 - DNS-resolvers uit een catalogus of handmatig ingevoerd, ook versleuteld via DoH, DoT, DoQ en DNSCrypt, met snelheidsmeting en automatisch overschakelen bij uitval
+- **Adaptief – lage latentie**, aanbevolen voor normale verbindingen: geeft de voorkeur aan snelle, stabiele resolvers en vraagt een tweede alleen als de eerste ongewoon traag is
+- **Adaptief Plus – wisselvallige verbindingen**, aanbevolen bij veel onderbrekingen of pakketverlies: tot drie resolvers helpen en wachttijden en limieten passen zich aan. Op een stabiele verbinding levert het geen meetbaar voordeel op.
 - Eigen regels als tekst in AdGuard-schrijfwijze, blokkeer- en toestaanlijsten, vaste DNS-antwoorden voor losse namen en een tester die toont welke regel geldt en waarom
 - Vraaggeschiedenis en overzicht per programma, voor zover Windows het programma prijsgeeft. Alleen op je pc opgeslagen, uit te schakelen.
 - Op verzoek afgedwongen voor alle programma's en browsers: bekende andere DNS-servers worden dan geblokkeerd zolang NetMonitor draait

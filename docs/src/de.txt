@@ -38,6 +38,8 @@ Dashboard des DNS-Schutzes mit Anfragen, Sperrungen und aktiven Resolvern
 Das Dashboard des DNS-Schutzes, hier mit Beispielwerten.
 Ein eigener Windows-Dienst beantwortet die DNS-Anfragen des ganzen PCs und sperrt Werbung, Tracking und gefährliche Domains nach Filterlisten (HaGeZi, OISD, AdGuard, StevenBlack oder eigene)
 DNS-Resolver aus einem Katalog oder von Hand, auch verschlüsselt über DoH, DoT, DoQ und DNSCrypt, mit Geschwindigkeitsmessung und automatischem Wechsel bei Ausfall
+**Adaptiv – Niedrige Latenz**, empfohlen für normale Leitungen: bevorzugt schnelle, stabile Resolver und fragt einen zweiten nur, wenn der erste ungewöhnlich langsam ist
+**Adaptiv Plus – Wechselhafte Leitungen**, empfohlen bei häufigen Aussetzern oder Paketverlust: bis zu drei Resolver helfen, Wartezeiten und Fristen passen sich an. Auf einer stabilen Leitung bringt es keinen messbaren Vorteil.
 Eigene Regeln als Text in AdGuard-Schreibweise, Sperr- und Erlaubnislisten, feste DNS-Antworten für einzelne Namen und ein Tester, der zeigt, welche Regel gilt und warum
 Abfrageverlauf und Übersicht je Programm, soweit Windows das Programm verrät. Gespeichert wird nur auf deinem PC, abschaltbar.
 Auf Wunsch für alle Programme und Browser erzwungen: Bekannte fremde DNS-Server werden dann gesperrt, solange NetMonitor läuft
