@@ -50,7 +50,7 @@ Updater::Updater(QObject *p) : QObject(p)
 }
 void Updater::setAuto(bool on) { m_auto = on; if (on) m_timer.start(60000 + QRandomGenerator::global()->bounded(60000)); else m_timer.stop(); } // die erste Minute gehört dem Start
 void Updater::say(const QString &t, bool busy) { if (!busy && m_auto && m_busy && !m_ready && m_timer.remainingTime() > 3600000 && !t.contains(current())) m_timer.start(3600000); /* misslungen: in einer Stunde noch einmal */ m_state = t; m_busy = busy; emit changed(); }
-static QNetworkRequest request(const QUrl &u) { QNetworkRequest q(u); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); q.setTransferTimeout(30000); q.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy); q.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual); return q; }
+static QNetworkRequest request(const QUrl &u) { QNetworkRequest q(u); q.setAttribute(QNetworkRequest::Http2AllowedAttribute, false); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); q.setTransferTimeout(30000); q.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy); q.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual); return q; }
 static int status(QNetworkReply *r) { return r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(); }
 static bool worthRetry(int code) { return !code || code == 200 || code == 206 || code == 403 || code == 408 || code == 429 || code >= 500; } // abgerissen, überlastet oder begrenzt
 int Updater::pause(int tries, const QByteArray &after) const { bool ok; const int s = after.toInt(&ok); return ok && s > 0 ? std::min(s, 120) * 1000 : wait << std::min(tries, 5); }

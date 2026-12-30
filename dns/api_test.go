@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -194,7 +195,9 @@ func TestAPIAccess(t *testing.T) {
 	eq(t, a.cfg().Api.On && a.cfg().Api.User == "otto" && a.cfg().CacheMB == 16, true, "config.set ändert den Zugang nicht")
 	o, err := loadConfig(a.dir)
 	eq(t, err, nil)
-	eq(t, o.Api, a.cfg().Api, "übersteht einen Neustart")
+	if !reflect.DeepEqual(o.Api, a.cfg().Api) {
+		t.Fatal("API-Zugang übersteht einen Neustart nicht")
+	}
 
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	eq(t, err, nil)
@@ -216,5 +219,101 @@ func TestAPISettingsFromBefore(t *testing.T) { // Einstellungen aus 1.1.0 kennen
 	c.Api = Api{}
 	c.fill()
 	eq(t, c.check(), nil)
-	eq(t, c.Api, Api{Port: apiPort, User: apiUser})
+	if !reflect.DeepEqual(c.Api, Api{Port: apiPort, User: apiUser}) {
+		t.Fatal("API-Standardwerte geändert")
+	}
+}
+
+func TestAPILoginLimit(t *testing.T) {
+	t.Parallel()
+	a, port := apiApp(t)
+	if err := a.setAPI(apiWish{On: true, Port: port, User: "anna", Password: "a secure password"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 30; i++ {
+		code, _ := apiCall(t, port, "GET", "/control/status", "anna", "wrong password", "")
+		if code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d: HTTP %d", i, code)
+		}
+	}
+	code, _ := apiCall(t, port, "GET", "/control/status", "anna", "a secure password", "")
+	if code != http.StatusTooManyRequests {
+		t.Fatalf("login limit: HTTP %d", code)
+	}
+	a.api.authMu.Lock()
+	delete(a.api.auth, "127.0.0.1")
+	a.api.authMu.Unlock()
+	code, _ = apiCall(t, port, "GET", "/control/status", "anna", "a secure password", "")
+	if code != http.StatusOK {
+		t.Fatalf("login after reset: HTTP %d", code)
+	}
+}
+
+func TestAPITokenRolesAndRevocation(t *testing.T) {
+	t.Parallel()
+	a, port := apiApp(t)
+	if err := a.setAPI(apiWish{On: true, Port: port, User: "anna", Password: "a secure password"}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := a.createAPIToken("dashboard", "read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := a.createAPIToken("management", "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read["token"] == admin["token"] || !strings.HasPrefix(read["token"], "nm1_") {
+		t.Fatal("tokens not random")
+	}
+	call := func(method, token string) int {
+		t.Helper()
+		path, body := "/control/status", ""
+		if method == http.MethodPost {
+			path, body = "/control/protection", `{"enabled":false}`
+		}
+		req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d%s", port, path), strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		response, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		return response.StatusCode
+	}
+	if got := call(http.MethodGet, read["token"]); got != http.StatusOK {
+		t.Fatalf("read token GET: %d", got)
+	}
+	if got := call(http.MethodPost, read["token"]); got != http.StatusForbidden {
+		t.Fatalf("read token POST: %d", got)
+	}
+	if got := call(http.MethodPost, admin["token"]); got != http.StatusOK {
+		t.Fatalf("admin token POST: %d", got)
+	}
+	if got := call(http.MethodGet, read["token"]+"bad"); got != http.StatusUnauthorized {
+		t.Fatalf("altered token GET: %d", got)
+	}
+	if err := a.revokeAPIToken(read["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(http.MethodGet, read["token"]); got != http.StatusUnauthorized {
+		t.Fatalf("revoked token GET: %d", got)
+	}
+	if got := call(http.MethodGet, admin["token"]); got != http.StatusOK {
+		t.Fatalf("remaining token GET: %d", got)
+	}
+	if len(a.status().Api.Tokens) != 1 || a.status().Api.Tokens[0].ID != admin["id"] {
+		t.Fatal("status leaked or retained revoked token")
+	}
+	b, _ := json.Marshal(a.status())
+	if strings.Contains(string(b), admin["token"]) || strings.Contains(string(b), a.cfg().Api.Tokens[0].Hash) {
+		t.Fatal("token secret in status")
+	}
+	if err := a.setAPI(apiWish{On: true, Port: port, User: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := call(http.MethodGet, admin["token"]); got != http.StatusOK {
+		t.Fatalf("token lost after user change: %d", got)
+	}
 }

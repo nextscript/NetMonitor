@@ -5,6 +5,7 @@
 #include "adblock.h"
 #include "dnsui.h"
 #include "lang.h"
+#include "boxlink.h"
 #define NOMINMAX
 #include <QPlainTextEdit>
 #include <QtTest>
@@ -55,6 +56,29 @@ private slots:
         QSet<int> programSelection; for (const auto &index : programs->selectionModel()->selectedIndexes()) programSelection.insert(index.row()); QCOMPARE(programSelection.size(), 2);
         auto *removePrograms = button(programs->parentWidget(), "Aus Liste entfernen"); QVERIFY(removePrograms); removePrograms->click();
         QVERIFY2(!e->cfg.programs().contains(Config::key(old)) && !e->cfg.programs().contains(Config::key(moved)), qPrintable(e->cfg.programs().join(";"))); w->showPage(0);
+    }
+
+    void dnsResolverStatusDetails()
+    {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        const QJsonObject row{{"state", "limited"}, {"checking", true}, {"lastRttMs", 18.0}, {"lastSuccessAt", double(now - 12000)}, {"nextCheckAt", double(now + 5000)}, {"source", "check"}, {"reasonCode", "timeout"}};
+        const QString detail = dnsui::resolverDetail(row);
+        QVERIFY(detail.contains("Eingeschränkt") && detail.contains("Wird geprüft") && detail.contains("18 ms") && detail.contains("Letzter Erfolg") && detail.contains("Direkte Prüfung") && detail.contains("Zeitüberschreitung") && detail.contains("Nächste Prüfung"));
+        QCOMPARE(dnsui::health("waiting"), QString("Wartet auf Netzwerk"));
+    }
+
+    void routerXmlDepthLimit()
+    {
+        const auto normal = home::description("<root><modelName>FRITZ!Box</modelName></root>");
+        QVERIFY(normal.valid); QCOMPARE(normal.model, QString("FRITZ!Box"));
+        const QByteArray deep = "<root><modelName>" + QByteArray("<a>").repeated(100) + "x" + QByteArray("</a>").repeated(100) + "</modelName></root>";
+        QVERIFY(!home::description(deep).valid);
+    }
+
+    void dnsFilterIntegrityMessage()
+    {
+        Engine x; dnsDemo(x.dns); x.dns.status["on"] = true; x.dns.status["filter"] = true; x.dns.status["filterReady"] = false; x.dns.status["filterError"] = "integrity";
+        QCOMPARE(DnsLink::filterProblem(x.dns.status), QString("Filterstand beschädigt. Bitte Filter aktualisieren."));
     }
 
     void threatTab() // Seite mit Beispieldaten: Aufbau, Schalter, Details, leere Liste
@@ -132,7 +156,14 @@ private slots:
         line("apiUser")->clear(); QTest::keyClicks(line("apiUser"), "anna"); QTest::keyClicks(line("apiPass"), "lang genug"); x.dns.poll(); QTest::qWait(60); QCOMPARE(line("apiUser")->text(), QString("anna")); QCOMPARE(line("apiPass")->text(), QString("lang genug")); // Nachfragen überschreibt keine Eingabe
         said.clear(); box("apiOn")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(api()["on"].toBool() && api()["user"] == "anna" && box("apiOn")->isChecked() && line("apiPass")->text().isEmpty()); QVERIFY(shows(&s, "http://127.0.0.1:3080") && shows(&s, "host.docker.internal:3080"));
         said.clear(); line("apiUser")->clear(); QTest::keyClicks(line("apiUser"), "otto"); port->setValue(3090); save->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(api()["user"] == "otto" && api()["port"] == 3090 && api()["on"].toBool()); // nur Name und Port, das Passwort bleibt
-        said.clear(); box("apiLan")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(shows(&s, "http://192.168.1.20:3090")); QVERIFY(!QString::fromUtf8(adblock::text(adblock::pack(x.dns.config))).contains("otto"));
+        said.clear(); box("apiLan")->click(); QTRY_VERIFY(!said.isEmpty() && bad); QVERIFY(!box("apiLan")->isChecked());
+        QVERIFY(x.dns.fake("api.tls.set", {{"cert", "example"}, {"key", "example"}})["ok"].toBool()); x.dns.poll(); QTRY_VERIFY(!api()["cert"].toString().isEmpty());
+        said.clear(); box("apiLan")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(shows(&s, "https://192.168.1.20:3090")); QVERIFY(!QString::fromUtf8(adblock::text(adblock::pack(x.dns.config))).contains("otto"));
+        said.clear(); box("apiClientCert")->click(); QTRY_VERIFY(!said.isEmpty() && bad); QVERIFY(!box("apiClientCert")->isChecked());
+        QVERIFY(x.dns.fake("api.clientca.set", {{"cert", "example"}})["ok"].toBool()); x.dns.status = x.dns.fake("status", {})["result"].toObject(); s.refresh();
+        said.clear(); box("apiClientCert")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(api()["clientCert"].toBool() && shows(&s, "Client-CA (SHA-256)"));
+        QVERIFY(x.dns.fake("api.token.create", {{"name", "Dashboard"}, {"role", "read"}})["ok"].toBool()); x.dns.status = x.dns.fake("status", {})["result"].toObject(); s.refresh(); auto *tokens = s.findChild<QComboBox *>("apiTokens"); QVERIFY(tokens); QCOMPARE(tokens->count(), 1); QVERIFY(tokens->itemText(0).contains("Nur lesen"));
+        QVERIFY(x.dns.fake("api.token.revoke", {{"id", tokens->itemData(0).toString()}})["ok"].toBool()); x.dns.status = x.dns.fake("status", {})["result"].toObject(); s.refresh(); QCOMPARE(tokens->count(), 0);
         said.clear(); box("apiOn")->click(); QTRY_VERIFY(!said.isEmpty() && !bad); QVERIFY(!api()["on"].toBool());
     }
     void dnsDashboard()

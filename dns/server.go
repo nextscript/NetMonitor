@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/netip"
 	"strings"
 	"sync"
@@ -34,23 +35,27 @@ type flight struct {
 	err  error
 }
 type Server struct {
-	cfg     atomic.Pointer[Config]
-	res     *Resolvers
-	cache   *Cache
-	lists   *Lists
-	store   *Store
-	hits    *Hits
-	apps    *Apps
-	zones   func() []string // Zusatz: DNS-Suffixe der Adapter
-	mu      sync.Mutex
-	flights map[cacheKey]*flight
-	listen  []*dns.Server
-	addrs   []string
-	pre     chan cacheKey
-	busy    chan struct{}
-	seen    sync.Map // Prüfnamen
-	rate    map[string]*bucket
-	saving  func() bool // Energiesparmodus
+	cfg      atomic.Pointer[Config]
+	res      *Resolvers
+	cache    *Cache
+	lists    *Lists
+	store    *Store
+	hits     *Hits
+	apps     *Apps
+	zones    func() []string // Zusatz: DNS-Suffixe der Adapter
+	mu       sync.Mutex
+	flights  map[cacheKey]*flight
+	listen   []*dns.Server
+	dot      []*dns.Server
+	addrs    []string
+	web      []*http.Server
+	dotAddrs []string
+	dohAddrs []string
+	pre      chan cacheKey
+	busy     chan struct{}
+	seen     sync.Map // Prüfnamen
+	rate     map[string]*bucket
+	saving   func() bool // Energiesparmodus
 }
 type bucket struct {
 	n  float64
@@ -106,6 +111,7 @@ func accept(h dns.Header) dns.MsgAcceptAction {
 	return dns.MsgAccept
 }
 func (s *Server) stop() {
+	s.stopEncrypted()
 	s.mu.Lock()
 	l := s.listen
 	s.listen, s.addrs = nil, nil
@@ -116,10 +122,31 @@ func (s *Server) stop() {
 		c()
 	}
 }
+
+func (s *Server) stopEncrypted() {
+	s.mu.Lock()
+	dot, web := s.dot, s.web
+	s.dot, s.web, s.dotAddrs, s.dohAddrs = nil, nil, nil, nil
+	s.mu.Unlock()
+	for _, x := range dot {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		_ = x.ShutdownContext(ctx)
+		cancel()
+	}
+	for _, x := range web {
+		_ = x.Close()
+	}
+}
 func (s *Server) listening() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]string{}, s.addrs...)
+}
+
+func (s *Server) encryptedListening() ([]string, []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string{}, s.dotAddrs...), append([]string{}, s.dohAddrs...)
 }
 
 // allowedClient: ohne LAN-Modus nur dieser PC, sonst zusätzlich das gewählte Netz, mit Begrenzung je Gerät.
@@ -178,15 +205,19 @@ func (s *Server) serve(w dns.ResponseWriter, q *dns.Msg, lan []netip.Prefix) {
 		return
 	}
 	_, udp := w.RemoteAddr().(*net.UDPAddr)
-	var who *client
-	if ap.Addr().Unmap().IsLoopback() && s.apps != nil && s.cfg.Load().Apps {
-		who = s.apps.sender(ap, udp)
-	}
 	e := &Entry{T: now.UnixMilli()}
+	var attribution func(bool)
+	if ap.Addr().Unmap().IsLoopback() && s.apps != nil && s.cfg.Load().Apps {
+		attribution = s.apps.capture(s.store, e, ap, udp)
+	}
 	if !ap.Addr().Unmap().IsLoopback() {
 		e.Client = ap.Addr().Unmap().String()
 	}
-	ctx, stop := context.WithTimeout(context.Background(), max(8*time.Second, 2*s.cfg.Load().wait()+time.Second))
+	base := context.Background()
+	if caller, ok := w.(interface{ Context() context.Context }); ok {
+		base = caller.Context()
+	}
+	ctx, stop := context.WithTimeout(base, max(8*time.Second, 2*s.cfg.Load().wait()+time.Second))
 	defer stop()
 	r, note := s.reply(ctx, q, e, now)
 	size := 512
@@ -217,14 +248,15 @@ func (s *Server) serve(w dns.ResponseWriter, q *dns.Msg, lan []netip.Prefix) {
 	}
 	_ = w.WriteMsg(r)
 	if note.count {
-		e.Ms = float64(time.Since(now).Microseconds()) / 1000
+		e.Ms = float64(time.Since(now).Nanoseconds()) / 1e6
+		e.LocalMs = e.Ms
 		if note.up > 0 {
 			e.Ms = note.up
 		}
 		s.store.add(e, now, note.cachable, note.pre)
-		if who != nil {
-			s.apps.assign(s.store, e, who)
-		}
+	}
+	if attribution != nil {
+		attribution(note.count)
 	}
 }
 func dropOpt(m *dns.Msg) {
@@ -256,9 +288,7 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 		m.Response, m.RecursionDesired, m.RecursionAvailable = true, q.RecursionDesired, true
 		m.Question = q.Question // Groß- und Kleinschreibung der Frage bleibt
 		m.CheckingDisabled = q.CheckingDisabled
-		if o := q.IsEdns0(); !q.AuthenticatedData && (o == nil || !o.Do()) {
-			m.AuthenticatedData = false
-		}
+		m.AuthenticatedData = false // keine lokale DNSSEC-Validierung; das AD-Bit eines fremden Resolvers ist kein Nachweis
 		e.Result, e.Rcode = result, dns.RcodeToString[m.Rcode]
 		return m, n
 	}
@@ -358,6 +388,10 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 	}
 	n.cachable = true
 	m, how, err := s.lookup(ctx, c, a, now, e, &n)
+	if s.cfg.Load() != c || s.lists.cur.Load() != f {
+		n.cachable, n.up = false, 0
+		return done(empty(q, dns.RcodeServerFailure), "filter-changed")
+	}
 	if err != nil {
 		n.cachable = true
 		result := "failure"
@@ -367,6 +401,11 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 		x := empty(q, dns.RcodeServerFailure)
 		x.Ns = nil
 		return done(x, result)
+	}
+	if e.Client != "" && len(prefix) == 0 && !s.rebindingException(c, a.name) && rebindingAnswer(m) {
+		n.cachable, n.up = false, 0
+		e.Reason = "rebinding"
+		return done(empty(q, dns.RcodeServerFailure), "blocked")
 	}
 	if active && !allowed { // Alias-Ketten: Werbeserver verstecken sich gern hinter eigenen Subdomains
 		if v := s.chain(f, m, e.Client, now); v.Blocked {
@@ -382,6 +421,93 @@ func (s *Server) reply(ctx context.Context, q *dns.Msg, e *Entry, now time.Time)
 	}
 	return done(m, how)
 }
+
+func (s *Server) rebindingException(c *Config, name string) bool {
+	for _, z := range c.Zones {
+		if under(name, z.Domain) {
+			return true
+		}
+	}
+	for _, z := range localZones {
+		if under(name, z) {
+			return true
+		}
+	}
+	for _, z := range s.zones() {
+		if under(name, z) {
+			return true
+		}
+	}
+	return false
+}
+
+// Rebinding can hide a private destination behind a public name, a CNAME, or
+// an SVCB/HTTPS address hint. This check is applied to LAN answers including
+// cache hits, so a response cached by another client cannot bypass it.
+func rebindingAnswer(m *dns.Msg) bool {
+	if m == nil {
+		return false
+	}
+	unsafeIP := func(ip net.IP) bool {
+		a, ok := netip.AddrFromSlice(ip)
+		return !ok || !public(a)
+	}
+	unsafeName := func(name string) bool {
+		name = strings.ToLower(strings.TrimSuffix(name, "."))
+		for _, z := range localZones {
+			if under(name, z) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, rr := range m.Answer {
+		switch x := rr.(type) {
+		case *dns.A:
+			if unsafeIP(x.A) {
+				return true
+			}
+		case *dns.AAAA:
+			if unsafeIP(x.AAAA) {
+				return true
+			}
+		case *dns.CNAME:
+			if unsafeName(x.Target) {
+				return true
+			}
+		case *dns.HTTPS:
+			if unsafeName(x.Target) || rebindingHints(x.Value, unsafeIP) {
+				return true
+			}
+		case *dns.SVCB:
+			if unsafeName(x.Target) || rebindingHints(x.Value, unsafeIP) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func rebindingHints(values []dns.SVCBKeyValue, unsafeIP func(net.IP) bool) bool {
+	for _, v := range values {
+		switch x := v.(type) {
+		case *dns.SVCBIPv4Hint:
+			for _, ip := range x.Hint {
+				if unsafeIP(ip) {
+					return true
+				}
+			}
+		case *dns.SVCBIPv6Hint:
+			for _, ip := range x.Hint {
+				if unsafeIP(ip) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func (s *Server) note(e *Entry, v Verdict) {
 	e.Reason, e.Rule, e.RuleID, e.List, e.Cat, e.Via = v.Reason, v.Rule, v.RuleID, v.List, v.Cat, v.Via
 	if v.RuleID != "" {
@@ -665,11 +791,21 @@ func (s *Server) fetch(ctx context.Context, k cacheKey, prefetch bool) (*answer,
 	s.flights[k] = f
 	s.mu.Unlock()
 	rev := s.cfg.Load()
+	var filterRev *Filter
+	if s.lists != nil {
+		filterRev = s.lists.cur.Load()
+	}
+	epoch := s.res.epoch.Load()
 	f.a, f.err = s.res.ask(ctx, s.outgoing(asked{k.name, k.typ, k.do, k.cd}))
+	if s.res.epoch.Load() != epoch {
+		f.a, f.err = nil, context.Canceled
+	}
 	if f.err == nil {
+		f.a.m.AuthenticatedData = false
 		limitTTL(f.a.m, rev.TTLMin, rev.TTLMax)
 	}
-	if f.err == nil && !f.a.fell && s.cfg.Load() == rev { // nach einem Wechsel der Einstellungen nichts Altes aufheben
+	filterUnchanged := s.lists == nil || s.lists.cur.Load() == filterRev
+	if f.err == nil && !f.a.fell && s.cfg.Load() == rev && filterUnchanged { // nach einem Wechsel der Einstellungen oder Filter nichts Altes aufheben
 		s.cache.put(k, f.a.m, f.a.up, time.Now(), prefetch)
 	}
 	s.mu.Lock()

@@ -34,7 +34,7 @@ func testName(input string) string {
 func (a *App) testResult(n string, f *Filter) map[string]any {
 	c := a.cfg()
 	now := time.Now()
-	active := c.On && c.Filter && !c.paused(now)
+	active := c.On && c.Filter && a.lists.ready.Load() && !c.paused(now)
 	v, only := Verdict{}, ""
 	var m *dns.Msg
 	to, rule := "", ""
@@ -140,6 +140,51 @@ func (a *App) command(q request) (any, error) {
 		}
 		err := a.setAPI(d)
 		return a.status(), err
+	case "api.tls.set": // Zertifikat und Schlüssel nur über die lokale Verwaltungs-Pipe
+		var d struct {
+			Cert string `json:"cert"`
+			Key  string `json:"key"`
+		}
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		fingerprint, err := a.importAPITLS(d.Cert, d.Key)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"fingerprint": fingerprint}, nil
+	case "api.clientca.set":
+		var d struct {
+			Cert string `json:"cert"`
+		}
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		fingerprint, err := a.importAPIClientCA(d.Cert)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]string{"fingerprint": fingerprint}, nil
+	case "api.token.create":
+		var d struct {
+			Name string `json:"name"`
+			Role string `json:"role"`
+		}
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		return a.createAPIToken(d.Name, d.Role)
+	case "api.token.revoke":
+		var d struct {
+			ID string `json:"id"`
+		}
+		if err := in(&d); err != nil {
+			return nil, err
+		}
+		if err := a.revokeAPIToken(d.ID); err != nil {
+			return nil, err
+		}
+		return a.status(), nil
 	case "config.set": // nur genannte Felder; version schützt vor dem Überschreiben fremder Änderungen
 		var d struct {
 			Version uint64          `json:"version"`
@@ -230,7 +275,13 @@ func (a *App) command(q request) (any, error) {
 		for _, i := range d.IDs {
 			ids[i] = true
 		}
-		a.lists.update(ctx, ids, len(ids) == 0)
+		if !a.lists.trusted.Load() {
+			if err := a.lists.recover(ctx); err != nil {
+				return nil, fail("list", err)
+			}
+		} else {
+			a.lists.update(ctx, ids, len(ids) == 0)
+		}
 		r, _ := a.lists.rows()
 		return r, nil
 	case "lists.import":
@@ -289,7 +340,7 @@ func (a *App) command(q request) (any, error) {
 			return map[string]any{"big": true}, nil
 		}
 		return map[string]any{"text": string(b)}, nil
-	case "test": // welche Regel würde greifen?
+	case "test": // für ältere Clients; die Oberfläche verwendet nur noch lists.find
 		var d struct{ Name string }
 		if err := in(&d); err != nil {
 			return nil, err
@@ -312,6 +363,7 @@ func (a *App) command(q request) (any, error) {
 		result := a.testResult(n, f)
 		result["matches"] = f.findLists(n)
 		result["filterReady"] = a.lists.ready.Load()
+		result["filterError"] = a.lists.failure.Load().(string)
 		return result, nil
 	case "old.clean": // auf Wunsch: alte JSON-Dateien nach der Umstellung löschen
 		if err := cleanOld(a.dir); err != nil {
@@ -442,44 +494,65 @@ func (a *App) command(q request) (any, error) {
 }
 
 type Status struct {
-	Version     string    `json:"version"`
-	Config      uint64    `json:"config"`
-	On          bool      `json:"on"`
-	Active      bool      `json:"active"` // nimmt Anfragen an
-	Filter      bool      `json:"filter"`
-	FilterReady bool      `json:"filterReady"`
-	Pause       int64     `json:"pause"` // 0 keine, -1 bis auf Weiteres, sonst Ende
-	Addrs       []string  `json:"addrs"`
-	Owned       int       `json:"owned"`
-	Foreign     []string  `json:"foreign"`
-	Bypass      bool      `json:"bypass"`
-	Nrpt        int       `json:"nrpt"`
-	V6          bool      `json:"v6"`
-	LanError    string    `json:"lanError,omitempty"`
-	Damaged     string    `json:"damaged,omitempty"`
-	Previous    bool      `json:"previous,omitempty"`
-	Storage     string    `json:"storage,omitempty"`
-	Old         int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
-	Resolvers   []peerRow `json:"resolvers"`
-	Degraded    bool      `json:"degraded"`
-	Swing       bool      `json:"swing"` // adaptive-plus wählt gerade vorübergehend automatisch
-	Cache       int       `json:"cache"`
-	CacheSize   int       `json:"cacheSize"`
-	Rules       int       `json:"rules"`
-	Updated     int64     `json:"updated"`
-	ListsBusy   bool      `json:"listsBusy"`
-	ListsBad    int       `json:"listsBad"`
-	Etw         bool      `json:"etw"`
-	Auto        bool      `json:"auto"`
-	Local       []string  `json:"local"`
-	Up          int64     `json:"up"` // Sekunden
-	Dry         bool      `json:"dry"`
-	Api         apiState  `json:"api"`
+	Version               string    `json:"version"`
+	Config                uint64    `json:"config"`
+	On                    bool      `json:"on"`
+	Active                bool      `json:"active"` // nimmt Anfragen an
+	Filter                bool      `json:"filter"`
+	FilterReady           bool      `json:"filterReady"`
+	FilterError           string    `json:"filterError,omitempty"`
+	Pause                 int64     `json:"pause"` // 0 keine, -1 bis auf Weiteres, sonst Ende
+	Addrs                 []string  `json:"addrs"`
+	Owned                 int       `json:"owned"`
+	Foreign               []string  `json:"foreign"`
+	Bypass                bool      `json:"bypass"`
+	Nrpt                  int       `json:"nrpt"`
+	V6                    bool      `json:"v6"`
+	LanError              string    `json:"lanError,omitempty"`
+	Damaged               string    `json:"damaged,omitempty"`
+	Previous              bool      `json:"previous,omitempty"`
+	Storage               string    `json:"storage,omitempty"`
+	Old                   int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
+	Resolvers             []peerRow `json:"resolvers"`
+	Degraded              bool      `json:"degraded"`
+	Swing                 bool      `json:"swing"` // adaptive-plus wählt gerade vorübergehend automatisch
+	Cache                 int       `json:"cache"`
+	CacheSize             int       `json:"cacheSize"`
+	Rules                 int       `json:"rules"`
+	Updated               int64     `json:"updated"`
+	ListsBusy             bool      `json:"listsBusy"`
+	ListsBad              int       `json:"listsBad"`
+	Etw                   bool      `json:"etw"`
+	AppAttributionDropped uint64    `json:"appAttributionDropped,omitempty"`
+	Auto                  bool      `json:"auto"`
+	Local                 []string  `json:"local"`
+	LanDoT                []string  `json:"lanDoT,omitempty"`
+	LanDoH                []string  `json:"lanDoH,omitempty"`
+	Up                    int64     `json:"up"` // Sekunden
+	Dry                   bool      `json:"dry"`
+	Api                   apiState  `json:"api"`
 }
 
 func (a *App) status() *Status {
 	c := a.cfg()
 	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, FilterReady: a.lists.ready.Load(), Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != "", Api: a.api.state(c)}
+	s.LanDoT, s.LanDoH = a.srv.encryptedListening()
+	if _, fingerprint, err := a.loadAPITLS(); err == nil {
+		s.Api.Cert = fingerprint
+	} else {
+		if c.Api.On && c.Api.Lan && s.Api.Error == "" {
+			s.Api.Error = err.Error()
+		}
+		if len(s.LanDoT)+len(s.LanDoH) > 0 && s.LanError == "" {
+			s.LanError = err.Error()
+		}
+	}
+	if _, fingerprint, err := a.loadAPIClientCA(); err == nil {
+		s.Api.ClientCA = fingerprint
+	} else if c.Api.On && c.Api.Lan && c.Api.ClientCert && s.Api.Error == "" {
+		s.Api.Error = err.Error()
+	}
+	s.FilterError = a.lists.failure.Load().(string)
 	s.Active = len(s.Addrs) > 0
 	if c.paused(time.Now()) {
 		s.Pause = c.PauseUntil
@@ -494,6 +567,27 @@ func (a *App) status() *Status {
 	}
 	_, s.Nrpt = policy()
 	s.Resolvers, s.Degraded = a.res.rows()
+	if !c.On {
+		for i := range s.Resolvers {
+			r := &s.Resolvers[i]
+			if r.State != "disabled" && r.State != "invalid" {
+				r.State, r.Health, r.SelectionReason = "disabled", "disabled", "service-off"
+			}
+		}
+	} else {
+		network := false
+		for _, x := range a.net.Load().list {
+			network = network || x.Up && !x.Virtual
+		}
+		if !network {
+			for i := range s.Resolvers {
+				r := &s.Resolvers[i]
+				if r.State != "disabled" && r.State != "unused" && r.State != "invalid" {
+					r.State, r.Health, r.SelectionReason = "waiting", "waiting", "network"
+				}
+			}
+		}
+	}
 	s.Swing = a.res.swinging()
 	s.Cache, s.CacheSize = a.srv.cache.state()
 	rows, last := a.lists.rows()
@@ -507,6 +601,7 @@ func (a *App) status() *Status {
 	a.apps.mu.Lock()
 	s.Etw = a.apps.etw
 	a.apps.mu.Unlock()
+	s.AppAttributionDropped = a.apps.missed.Load()
 	return s
 }
 

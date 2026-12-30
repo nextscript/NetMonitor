@@ -16,9 +16,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  QT_VERSION: 6.10.3
+  QT_VERSION: 6.12.1
   AQT_VERSION: 3.3.0
-  QT_DIR: C:\Qt\6.10.3\msvc2022_64
+  QT_DIR: C:\Qt\6.12.1\msvc2022_64
 
 jobs:
   build:
@@ -50,7 +50,7 @@ jobs:
         id: qt
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: C:\Qt\6.10.3
+          path: C:\Qt\6.12.1
           key: qt-${{ env.QT_VERSION }}-msvc2022_64-aqt${{ env.AQT_VERSION }}
 
       - name: Install Qt
@@ -69,7 +69,7 @@ jobs:
 
       - name: Build tests
         shell: cmd
-        run: build.bat tests
+        run: build.bat tests uitests
 
       # Nur Tests ohne echtes Netz: Ping und Adapter gibt es auf dem Build-Rechner nicht verlässlich.
       - name: Run tests
@@ -88,7 +88,25 @@ jobs:
         run: |
           go mod verify; if ($LASTEXITCODE) { exit $LASTEXITCODE }
           go vet .; if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -count=1 .
+          go test -count=1 .; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -race -count=1 .
+          exit $LASTEXITCODE
+
+      - name: Test DNS interface
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:QT_DIR\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          build\uitests.exe routerXmlDepthLimit dnsFilterIntegrityMessage dnsResolverStatusDetails dnsResolversAndRest dnsRulesAndLists dnsWithoutService firewallPathsAndMultiSelection dnsDashboard dnsAdaptive dnsApi -o uitests.txt,txt
+          $code = $LASTEXITCODE
+          Get-Content uitests.txt
+          exit $code
+
+      - name: Check Go vulnerabilities
+        shell: pwsh
+        working-directory: dns
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           exit $LASTEXITCODE
 
       - name: Build installer

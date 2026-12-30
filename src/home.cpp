@@ -5,6 +5,7 @@
 #include "home.h"
 #include "store.h"
 #include "line.h"
+#include "xmltext.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -79,12 +80,28 @@ void Book::load(const QJsonObject &o)
 // ---- Antworten der Router
 QHash<QString, QString> soapValues(const QByteArray &xml)
 {
-    QHash<QString, QString> r; QXmlStreamReader x(xml); QString name, text; while (!x.atEnd()) { switch (x.readNext()) { case QXmlStreamReader::StartElement: name = x.name().toString(); text.clear(); break; case QXmlStreamReader::Characters: text += x.text(); break; case QXmlStreamReader::EndElement: if (x.name() == name) { r[name] = text.trimmed(); name.clear(); } break; default: break; } } return r;
+    QHash<QString, QString> r; QXmlStreamReader x(xml); QString name, text; int depth = 0;
+    while (!x.atEnd()) {
+        switch (x.readNext()) {
+        case QXmlStreamReader::StartElement:
+            if (++depth > 64) { x.raiseError("XML nesting limit"); break; }
+            name = x.name().toString(); text.clear(); break;
+        case QXmlStreamReader::Characters:
+            if (text.size() + x.text().size() > 1 << 16) x.raiseError("XML text limit");
+            else text += x.text();
+            break;
+        case QXmlStreamReader::EndElement:
+            if (x.name() == name) { r[name] = text.trimmed(); name.clear(); }
+            --depth; break;
+        default: break;
+        }
+    }
+    return x.hasError() ? QHash<QString, QString>{} : r;
 }
 std::vector<Seen> hostList(const QByteArray &xml)
 {
-    std::vector<Seen> r; QXmlStreamReader x(xml); QHash<QString, QString> v; while (!x.atEnd()) { const auto t = x.readNext(); if (t == QXmlStreamReader::StartElement) { const QString n = x.name().toString(); if (n == "Item") v.clear(); else if (n != "List") v[n] = x.readElementText(QXmlStreamReader::SkipChildElements).trimmed(); }
-        else if (t == QXmlStreamReader::EndElement && x.name() == u"Item") { const QString nice = v.value("X_AVM-DE_FriendlyName"), i = v.value("InterfaceType"); if (!normalMac(v.value("MACAddress")).isEmpty()) r.push_back({v["MACAddress"], v.value("IPAddress"), nice.isEmpty() ? v.value("HostName") : nice, i == "802.11" ? QString("WLAN") : i == "Ethernet" ? QString("LAN") : i, v.value("Active") == "1"}); } } return r;
+    std::vector<Seen> r; QXmlStreamReader x(xml); QHash<QString, QString> v; while (!x.atEnd()) { const auto t = x.readNext(); if (t == QXmlStreamReader::StartElement) { const QString n = x.name().toString(); if (n == "Item") v.clear(); else if (n != "List") v[n] = xmltext::shallow(x); }
+        else if (t == QXmlStreamReader::EndElement && x.name() == u"Item") { const QString nice = v.value("X_AVM-DE_FriendlyName"), i = v.value("InterfaceType"); if (!normalMac(v.value("MACAddress")).isEmpty()) r.push_back({v["MACAddress"], v.value("IPAddress"), nice.isEmpty() ? v.value("HostName") : nice, i == "802.11" ? QString("WLAN") : i == "Ethernet" ? QString("LAN") : i, v.value("Active") == "1"}); } } return x.hasError() ? std::vector<Seen>{} : r;
 }
 /** Die FRITZ!Box nennt Knoten und ihre Verbindungen; vom Master aus ergibt sich, wer an wem hängt. */
 QHash<QString, Hop> meshList(const QByteArray &json)

@@ -157,6 +157,20 @@ func (a *App) run() {
 			}
 		}
 	}()
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-a.ctx.Done():
+				return
+			case now := <-t.C:
+				if a.online() {
+					a.res.maintain(a.ctx, now)
+				}
+			}
+		}
+	}()
 }
 
 // online: Darf der Dienst jetzt von sich aus Resolver nachmessen?
@@ -270,8 +284,12 @@ func (a *App) open() error {
 				continue
 			}
 			for i, ip := range x.V4 {
+				if i >= len(x.Net) {
+					continue
+				}
 				p, e := netip.ParsePrefix(x.Net[i])
-				if e != nil || !p.Addr().IsPrivate() { // nie an einer öffentlichen Adresse
+				address, parseErr := netip.ParseAddr(ip)
+				if e != nil || parseErr != nil || !privateLANPrefix(p, address) { // nie an einer öffentlichen Adresse
 					continue
 				}
 				if e = a.srv.start(net.JoinHostPort(ip, port), []netip.Prefix{p}); e != nil {
@@ -285,19 +303,96 @@ func (a *App) open() error {
 			if e := lanFirewall(true); e != nil {
 				a.lanBad = e.Error()
 			}
-		} else if a.lanBad == "" {
-			a.lanBad = "no private address"
+			a.refreshLANEncryption()
+		} else {
+			if a.lanBad == "" {
+				a.lanBad = "no private address"
+			}
+			a.refreshLANEncryption()
 		}
 	} else if !a.dry {
 		_ = lanFirewall(false)
 	}
 	return nil
 }
+
+// refreshLANEncryption replaces only DoT/DoH listeners. Importing or rotating
+// a certificate never interrupts the port-53 listener used by Windows.
+func (a *App) refreshLANEncryption() {
+	a.srv.stopEncrypted()
+	if a.dry {
+		return
+	}
+	c := a.cfg()
+	if !c.Lan {
+		_ = lanSecureFirewall(false, false)
+		return
+	}
+	cert, _, err := a.loadAPITLS()
+	if err != nil {
+		_ = lanSecureFirewall(false, false)
+		return
+	}
+	plain := map[string]bool{}
+	for _, addr := range a.srv.listening() {
+		plain[addr] = true
+	}
+	dot, doh := false, false
+	for _, adapter := range a.net.Load().list {
+		if !adapter.Up || !has(c.LanAdapters, adapter.GUID) {
+			continue
+		}
+		for i, ip := range adapter.V4 {
+			if i >= len(adapter.Net) {
+				continue
+			}
+			address, err := netip.ParseAddr(ip)
+			if err != nil || !address.Is4() || !address.IsPrivate() || !plain[net.JoinHostPort(ip, "53")] {
+				continue
+			}
+			prefix, err := netip.ParsePrefix(adapter.Net[i])
+			if err != nil || !privateLANPrefix(prefix, address) {
+				continue
+			}
+			if cert.Leaf.VerifyHostname(ip) != nil {
+				a.lanBad = "TLS certificate does not cover LAN address"
+				continue
+			}
+			if e := a.srv.startDoT(net.JoinHostPort(ip, "853"), prefix, cert); e == nil {
+				dot = true
+			} else {
+				a.lanBad = e.Error()
+			}
+			if e := a.srv.startDoH(net.JoinHostPort(ip, "8053"), prefix, cert); e == nil {
+				doh = true
+			} else {
+				a.lanBad = e.Error()
+			}
+		}
+	}
+	if e := lanSecureFirewall(dot, doh); e != nil {
+		a.lanBad = e.Error()
+	}
+}
 func lanFirewall(on bool) error {
 	if !on {
-		return allowIn("NetMonitor DNS", "lan-rule", nil, 0)
+		return errors.Join(allowIn("NetMonitor DNS", "lan-rule", nil, 0), lanSecureFirewall(false, false))
 	}
 	return allowIn("NetMonitor DNS", "lan-rule", []string{"UDP", "TCP"}, 53)
+}
+func lanSecureFirewall(dot, doh bool) error {
+	var result error
+	if dot {
+		result = errors.Join(result, allowIn("NetMonitor DNS over TLS", "dot-rule", []string{"TCP"}, 853))
+	} else {
+		result = errors.Join(result, allowIn("NetMonitor DNS over TLS", "dot-rule", nil, 0))
+	}
+	if doh {
+		result = errors.Join(result, allowIn("NetMonitor DNS over HTTPS", "doh-rule", []string{"TCP"}, 8053))
+	} else {
+		result = errors.Join(result, allowIn("NetMonitor DNS over HTTPS", "doh-rule", nil, 0))
+	}
+	return result
 }
 
 // allowIn öffnet einen Anschluss in der Windows-Firewall für das eigene Netz; ohne Protokolle nimmt es die Freigabe zurück.
@@ -317,7 +412,7 @@ func allowIn(rule, mark string, protos []string, port int) error {
 	}
 	_ = os.WriteFile(flag, nil, 0o600)
 	for _, p := range protos {
-		if err = netsh("advfirewall", "firewall", "add", "rule", name, "dir=in", "action=allow", "program="+exe, "protocol="+p, "localport="+strconv.Itoa(port), "remoteip=localsubnet"); err != nil {
+		if err = netsh("advfirewall", "firewall", "add", "rule", name, "dir=in", "action=allow", "program="+exe, "protocol="+p, "localport="+strconv.Itoa(port), "remoteip=localsubnet", "profile=private"); err != nil {
 			return err
 		}
 	}
@@ -453,6 +548,9 @@ func (a *App) changeLocked(f func(n *Config) error) error {
 		}
 		a.look()
 	}
+	if n.Api.On && n.Api.Lan && !same(o.LanAdapters, n.LanAdapters) {
+		_ = a.openAPI() // ungültige Auswahl lässt nur Loopback offen und erscheint im API-Status
+	}
 	return nil
 }
 func (a *App) watchApps(c *Config) {
@@ -548,6 +646,7 @@ func (a *App) deactivate() error {
 		return err
 	}
 	a.res.ad.halt()
+	a.res.pauseChecks()
 	a.srv.stop()
 	if !a.dry {
 		_ = lanFirewall(false)

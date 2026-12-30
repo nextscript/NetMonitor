@@ -127,6 +127,7 @@ type listMeta struct {
 	Hash     string `json:"hash,omitempty"`
 	URL      string `json:"url,omitempty"`
 	Size     int    `json:"size"`
+	Rules    int    `json:"rules,omitempty"`
 	Updated  int64  `json:"updated"` // zuletzt erfolgreich geprüft
 	Changed  int64  `json:"changed"`
 	Next     int64  `json:"next"`
@@ -134,21 +135,24 @@ type listMeta struct {
 	Error    string `json:"error,omitempty"`
 }
 type Lists struct {
-	dir    string
-	mu     sync.Mutex
-	meta   map[string]*listMeta
-	busy   map[string]bool
-	client *http.Client
-	cur    atomic.Pointer[Filter]
-	ready  atomic.Bool // gültiger, vollständig aufgebauter Filterstand
-	built  atomic.Bool
-	base   *Filter // ohne eigene Regeln
-	build  sync.Mutex
-	wake   chan struct{}
-	hits   *Hits
-	config func() *Config
-	change func()
-	open   bool // nur Tests: auch der eigene PC und http
+	dir      string
+	mu       sync.Mutex
+	meta     map[string]*listMeta
+	busy     map[string]bool
+	client   *http.Client
+	cur      atomic.Pointer[Filter]
+	ready    atomic.Bool  // gültiger, vollständig aufgebauter Filterstand
+	failure  atomic.Value // sicherer Fehlercode für den Zustand
+	built    atomic.Bool
+	trusted  atomic.Bool // Listenmanifest wurde mit dem Dienstkonto authentifiziert
+	base     *Filter     // ohne eigene Regeln
+	build    sync.Mutex
+	updateMu sync.Mutex
+	wake     chan struct{}
+	hits     *Hits
+	config   func() *Config
+	change   func()
+	open     bool // nur Tests: auch der eigene PC und http
 }
 
 const maxList = 80 << 20
@@ -161,6 +165,11 @@ func newLists(dir string, dial func(ctx context.Context, network, addr string) (
 	}
 	if l.meta == nil {
 		l.meta = map[string]*listMeta{}
+	}
+	l.trusted.Store(l.verifyManifest())
+	l.failure.Store("")
+	if !l.trusted.Load() {
+		l.failure.Store("integrity")
 	}
 	for _, m := range l.meta { // nach einem Neustart gleich noch einmal versuchen; eine neue Fassung liest vielleicht mehr
 		if m != nil && m.Error != "" {
@@ -195,7 +204,18 @@ func public(a netip.Addr) bool {
 }
 func (l *Lists) file(id string) string { return filepath.Join(l.dir, id+".txt") }
 func (l *Lists) save() {
-	_ = put(filepath.Join(l.dir, "meta"+ext), kindMeta, l.meta)
+	if !l.trusted.Load() {
+		return
+	}
+	if err := put(filepath.Join(l.dir, "meta"+ext), kindMeta, l.meta); err == nil {
+		err = l.sealManifest()
+		if err == nil {
+			return
+		}
+	}
+	l.trusted.Store(false)
+	l.ready.Store(false)
+	l.failure.Store("integrity")
 }
 
 // validate liest eine Liste probeweise; eine leere oder überwiegend unlesbare gilt nie als Erfolg.
@@ -229,6 +249,7 @@ func (l *Lists) fetch(ctx context.Context, li List) (bool, error) {
 	old := *m
 	l.mu.Unlock()
 	_, miss := os.Stat(l.file(li.ID))
+	newRules := old.Rules
 	changed, size, etag, mod, sum, err := func() (bool, int, string, string, string, error) {
 		q, err := http.NewRequestWithContext(ctx, "GET", li.URL, nil)
 		if err != nil {
@@ -264,8 +285,13 @@ func (l *Lists) fetch(ctx context.Context, li List) (bool, error) {
 		if len(b) > maxList {
 			return false, 0, "", "", "", errors.New("too large")
 		}
-		if _, err = validate(b, li.Allow); err != nil {
+		stat, err := validate(b, li.Allow)
+		if err != nil {
 			return false, 0, "", "", "", err
+		}
+		newRules = stat.Used
+		if old.Rules >= 100 && stat.Used*2 < old.Rules {
+			return false, 0, "", "", "", errors.New("unexpected rule loss")
 		}
 		h := sha256.Sum256(b)
 		s := hex.EncodeToString(h[:])
@@ -283,7 +309,7 @@ func (l *Lists) fetch(ctx context.Context, li List) (bool, error) {
 		m.Error = err.Error()
 		m.Next = now.Add(min(time.Duration(m.Fails)*30*time.Minute, time.Duration(hours)*time.Hour)).UnixMilli()
 	} else {
-		*m = listMeta{ETag: etag, Modified: mod, Hash: sum, URL: li.URL, Size: size, Updated: now.UnixMilli(), Changed: old.Changed}
+		*m = listMeta{ETag: etag, Modified: mod, Hash: sum, URL: li.URL, Size: size, Rules: newRules, Updated: now.UnixMilli(), Changed: old.Changed}
 		if changed {
 			m.Changed = m.Updated
 		}
@@ -308,7 +334,8 @@ func (l *Lists) importText(id, text string, allow bool) (listStat, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now().UnixMilli()
-	l.meta[id] = &listMeta{Size: len(text), Updated: now, Changed: now}
+	sum := sha256.Sum256([]byte(text))
+	l.meta[id] = &listMeta{Size: len(text), Hash: hex.EncodeToString(sum[:]), Rules: s.Used, Updated: now, Changed: now}
 	l.save()
 	return s, nil
 }
@@ -344,6 +371,17 @@ func (l *Lists) rebuild() {
 	l.build.Lock()
 	defer l.build.Unlock()
 	c := l.config()
+	if !l.trusted.Load() {
+		l.ready.Store(false)
+		l.failure.Store("integrity")
+		return
+	}
+	if !l.built.Load() {
+		if f := l.loadIndex(c); f != nil {
+			l.install(c, f)
+			return
+		}
+	}
 	f := newFilter()
 	valid := true
 	for _, li := range c.Lists {
@@ -355,22 +393,46 @@ func (l *Lists) rebuild() {
 			valid = false
 			continue
 		}
-		if err = f.load(li, h); err != nil {
+		info, err := h.Stat()
+		if err != nil || info.Size() > maxList {
+			valid = false
+			h.Close()
+			continue
+		}
+		digest := sha256.New()
+		if err = f.load(li, io.TeeReader(h, digest)); err != nil {
 			valid = false
 		}
+		st := f.stats[len(f.stats)-1]
+		if st.Used == 0 || st.Invalid > st.Used+st.Repeated+20 {
+			valid = false
+		}
+		l.mu.Lock()
+		meta := l.meta[li.ID]
+		if meta != nil && meta.Hash != "" && (meta.Hash != hex.EncodeToString(digest.Sum(nil)) || meta.Size != int(info.Size())) {
+			valid = false
+		}
+		l.mu.Unlock()
 		h.Close()
 	}
 	if !valid {
 		if !l.built.Load() {
 			l.ready.Store(false)
+			l.failure.Store("list")
 		}
 		return // der letzte vollständige Stand bleibt aktiv
 	}
 	f.finish()
+	_ = l.saveIndex(c, f) // ein nicht schreibbarer Index darf keinen gültigen Filter verhindern
+	l.install(c, f)
+}
+
+func (l *Lists) install(c *Config, f *Filter) {
 	l.base = f
 	l.cur.Store(f.withRules(c.Rules, l.hits.of).withOwn(c.Own, c.BlockMode == "default").withWalls(c.Walls))
 	l.built.Store(true)
 	l.ready.Store(true)
+	l.failure.Store("")
 	l.change()
 }
 
@@ -385,6 +447,11 @@ func (l *Lists) rules() {
 
 // update lädt, was fällig ist; ids erzwingt bestimmte Listen, all alle eingeschalteten.
 func (l *Lists) update(ctx context.Context, ids map[string]bool, all bool) {
+	l.updateMu.Lock()
+	defer l.updateMu.Unlock()
+	if !l.trusted.Load() {
+		return
+	}
 	c := l.config()
 	now := time.Now().UnixMilli()
 	any := false
@@ -420,6 +487,62 @@ func (l *Lists) update(ctx context.Context, ids map[string]bool, all bool) {
 }
 
 // clean entfernt Dateien gelöschter Listen.
+// recover obtains every remote list afresh and validates local imports before
+// establishing a new DPAPI trust record. Only explicit local IPC may call it.
+func (l *Lists) recover(ctx context.Context) error {
+	l.updateMu.Lock()
+	defer l.updateMu.Unlock()
+	c := l.config()
+	l.mu.Lock()
+	previous := l.meta
+	l.meta = map[string]*listMeta{}
+	l.mu.Unlock()
+	keep := false
+	defer func() {
+		if !keep {
+			l.mu.Lock()
+			l.meta = previous
+			l.mu.Unlock()
+		}
+	}()
+	for _, li := range c.Lists {
+		if !li.On {
+			continue
+		}
+		if li.URL != "" {
+			if _, err := l.fetch(ctx, li); err != nil {
+				return err
+			}
+			continue
+		}
+		b, err := os.ReadFile(l.file(li.ID))
+		if err != nil || len(b) > maxList {
+			return errors.New("local list unavailable")
+		}
+		st, err := validate(b, li.Allow)
+		if err != nil {
+			return err
+		}
+		digest := sha256.Sum256(b)
+		now := time.Now().UnixMilli()
+		l.meta[li.ID] = &listMeta{Hash: hex.EncodeToString(digest[:]), Size: len(b), Rules: st.Used, Updated: now, Changed: now}
+	}
+	l.mu.Lock()
+	l.trusted.Store(true)
+	l.save()
+	trusted := l.trusted.Load()
+	l.mu.Unlock()
+	if !trusted {
+		return errors.New("could not protect list manifest")
+	}
+	keep = true
+	l.rebuild()
+	if !l.ready.Load() {
+		return errors.New("filter still unavailable")
+	}
+	return nil
+}
+
 func (l *Lists) clean() {
 	keep := map[string]bool{}
 	for _, li := range l.config().Lists {

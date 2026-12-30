@@ -45,24 +45,25 @@ func (h *Hits) all() map[string]int64 {
 }
 
 type Entry struct {
-	ID     uint64  `json:"id"`
-	T      int64   `json:"t"`
-	Name   string  `json:"name"`
-	Type   string  `json:"type"`
-	App    string  `json:"app,omitempty"`
-	Path   string  `json:"path,omitempty"`
-	Pid    uint32  `json:"pid,omitempty"`
-	Client string  `json:"client,omitempty"` // nur im LAN-Modus
-	Result string  `json:"result"`           // allowed, blocked, cache, stale, rewrite, local, timeout, failure
-	Ms     float64 `json:"ms"`
-	Up     string  `json:"up,omitempty"`
-	List   string  `json:"list,omitempty"`
-	Rule   string  `json:"rule,omitempty"`
-	RuleID string  `json:"ruleId,omitempty"`
-	Cat    string  `json:"cat,omitempty"`
-	Via    string  `json:"via,omitempty"`
-	Reason string  `json:"reason,omitempty"`
-	Rcode  string  `json:"rcode,omitempty"`
+	ID      uint64  `json:"id"`
+	T       int64   `json:"t"`
+	Name    string  `json:"name"`
+	Type    string  `json:"type"`
+	App     string  `json:"app,omitempty"`
+	Path    string  `json:"path,omitempty"`
+	Pid     uint32  `json:"pid,omitempty"`
+	Client  string  `json:"client,omitempty"` // nur im LAN-Modus
+	Result  string  `json:"result"`           // allowed, blocked, cache, stale, rewrite, local, timeout, failure
+	Ms      float64 `json:"ms"`
+	LocalMs float64 `json:"localMs,omitempty"` // lokale Annahme bis zur fertigen Antwort
+	Up      string  `json:"up,omitempty"`
+	List    string  `json:"list,omitempty"`
+	Rule    string  `json:"rule,omitempty"`
+	RuleID  string  `json:"ruleId,omitempty"`
+	Cat     string  `json:"cat,omitempty"`
+	Via     string  `json:"via,omitempty"`
+	Reason  string  `json:"reason,omitempty"`
+	Rcode   string  `json:"rcode,omitempty"`
 }
 
 const bins = 128 // Antwortzeiten in Stufen von 9 %, von 0,1 ms bis etwa 6 s

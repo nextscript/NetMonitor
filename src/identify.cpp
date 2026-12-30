@@ -1,4 +1,5 @@
 #include "identify.h"
+#include "xmltext.h"
 #include <QJsonArray>
 #include <QNetworkInterface>
 #include <QNetworkProxy>
@@ -65,7 +66,7 @@ bool readMdns(const QByteArray &d, Clues *c, QStringList *types)
 // ---- UPnP und NetBIOS
 void readDescription(const QByteArray &xml, Clues *c)
 {
-    QXmlStreamReader x(xml); bool first = true; while (!x.atEnd()) { if (x.readNext() != QXmlStreamReader::StartElement) continue; const auto n = x.name(); if (n == u"deviceType") { const QString t = x.readElementText().section(':', -2, -2); if (!t.isEmpty()) c->services.insert("upnp:" + t); } else if (first && n == u"friendlyName") c->friendly = clean(x.readElementText()); else if (first && n == u"manufacturer") c->maker = clean(x.readElementText()); else if (first && n == u"modelName") c->model = clean(x.readElementText()); else if (n == u"deviceList") first = false; }
+    QXmlStreamReader x(xml); bool first = true; while (!x.atEnd()) { if (x.readNext() != QXmlStreamReader::StartElement) continue; const auto n = x.name(); if (n == u"deviceType") { const QString t = xmltext::shallow(x).section(':', -2, -2); if (!t.isEmpty()) c->services.insert("upnp:" + t); } else if (first && n == u"friendlyName") c->friendly = clean(xmltext::shallow(x)); else if (first && n == u"manufacturer") c->maker = clean(xmltext::shallow(x)); else if (first && n == u"modelName") c->model = clean(xmltext::shallow(x)); else if (n == u"deviceList") first = false; } if (x.hasError()) *c = {};
 }
 QByteArray netbiosQuery(quint16 id) { QByteArray q; q += char(id >> 8); q += char(id); q += QByteArray("\0\0\0\x01\0\0\0\0\0\0\x20" "CK", 13); q += QByteArray(30, 'A'); q += QByteArray("\0\0\x21\0\x01", 5); return q; }
 QString readNetbios(const QByteArray &d)
@@ -84,7 +85,7 @@ Scanner::Scanner(QObject *p) : QObject(p)
 void Scanner::ask(const QStringList &names) { for (qsizetype i = 0; i < names.size(); i += 12) { QStringList q; for (const auto &n : names.mid(i, 12)) { m_asked.insert(n); q << n + ".local"; } m_mdns.writeDatagram(mdnsQuery(q), QHostAddress("224.0.0.251"), 5353); } }
 void Scanner::describe(const QString &ip, const QUrl &u) // nur beim Gerät selbst nachfragen
 {
-    if (m_urls.contains(u.toString()) || ++m_perIp[ip] > 4) return; m_urls.insert(u.toString()); QNetworkRequest q(u); q.setTransferTimeout(4000); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); auto *r = m_net.get(q); connect(r, &QNetworkReply::readyRead, r, [r] { if (r->bytesAvailable() > 1 << 19) r->abort(); }); connect(r, &QNetworkReply::finished, this, [this, r, ip] { r->deleteLater(); if (r->error()) return; Clues c; readDescription(r->readAll(), &c); if (!c.empty()) emit found(ip, c); });
+    if (m_urls.contains(u.toString()) || ++m_perIp[ip] > 4) return; m_urls.insert(u.toString()); QNetworkRequest q(u); q.setAttribute(QNetworkRequest::Http2AllowedAttribute, false); q.setTransferTimeout(4000); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); auto *r = m_net.get(q); connect(r, &QNetworkReply::readyRead, r, [r] { if (r->bytesAvailable() > 1 << 19) r->abort(); }); connect(r, &QNetworkReply::finished, this, [this, r, ip] { r->deleteLater(); if (r->error()) return; Clues c; readDescription(r->readAll(), &c); if (!c.empty()) emit found(ip, c); });
 }
 void Scanner::scan(const QString &own, const QStringList &devices)
 {

@@ -25,17 +25,18 @@ const askTimeout = 2500 * time.Millisecond
 
 // peer ist ein eingerichteter Resolver mit seinen Messwerten.
 type peer struct {
-	u    Upstream
-	x    upstream.Upstream
-	mu   sync.Mutex
-	ewma float64 // ms
-	errs float64 // 0..1
-	n    int
-	fail int // hintereinander
-	last string
-	cool time.Time
-	ring []float64
-	pos  int
+	u     Upstream
+	x     upstream.Upstream
+	epoch atomic.Uint64
+	mu    sync.Mutex
+	ewma  float64 // ms
+	errs  float64 // 0..1
+	n     int
+	fail  int // hintereinander
+	last  string
+	cool  time.Time
+	ring  []float64
+	pos   int
 
 	// nur für die Strategie adaptive ausgewertet
 	jitter  float64 // geglättete Differenz aufeinanderfolgender Erfolge, ms
@@ -68,8 +69,10 @@ type peer struct {
 type healthObservation struct {
 	state, source, reason    string
 	lastAttempt, lastSuccess time.Time
+	nextCheck                time.Time
 	lastRTT                  float64
 	failures                 int
+	sequence                 uint64
 	checking                 bool
 	done                     chan struct{}
 }
@@ -82,10 +85,11 @@ func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, sourc
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	h := &p.health
-	if start.Before(h.lastAttempt) && (err != nil || m == nil || source == "benchmark" || h.state == "security") {
+	if start.Before(h.lastAttempt) {
 		return
 	}
 	previous := h.lastAttempt
+	h.sequence++
 	if start.After(h.lastAttempt) {
 		h.lastAttempt = start
 	}
@@ -93,6 +97,7 @@ func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, sourc
 	if err == nil && m != nil && (m.Rcode == dns.RcodeSuccess || m.Rcode == dns.RcodeNameError) {
 		h.state, h.reason, h.failures = "ok", "", 0
 		h.lastSuccess, h.lastRTT = time.Now(), ms
+		h.nextCheck = h.lastSuccess.Add(10 * time.Minute)
 		return
 	}
 	if previous.IsZero() || start.Sub(previous) >= time.Second {
@@ -104,9 +109,12 @@ func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, sourc
 	switch {
 	case errors.As(err, &invalid) || errors.As(err, &host) || errors.As(err, &authority):
 		h.state, h.reason = "security", "certificate"
+		h.nextCheck = time.Now().Add(5 * time.Minute)
 		return
 	case err != nil && timedOut(err):
 		h.reason = "timeout"
+	case errors.Is(err, errWrong):
+		h.reason = "wrong-answer"
 	case err != nil:
 		h.reason = "transport"
 	case m != nil && m.Rcode == dns.RcodeRefused:
@@ -119,6 +127,9 @@ func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, sourc
 	} else {
 		h.state = "limited"
 	}
+	delays := [...]time.Duration{2, 5, 15, 30, 60, 300}
+	base := delays[min(max(h.failures, 1)-1, len(delays)-1)] * time.Second
+	h.nextCheck = time.Now().Add(base - base/10 + time.Duration(rand.Int64N(int64(base/5))))
 }
 
 func safeReason(err error) string {
@@ -205,17 +216,24 @@ func median(v []float64) float64 {
 
 // Resolvers wählt aus, wen eine Anfrage erreicht.
 type Resolvers struct {
-	mu         sync.RWMutex
-	peers      []*peer
-	router     *peer
-	c          *Config
-	current    *peer // Automatik: bisherige Wahl
-	local      func() []string
-	wait       atomic.Int64
-	degraded   time.Time // zuletzt Ausweg über Router-DNS
-	ad         adaptive
-	invalid    map[string]string
-	generation uint64
+	mu          sync.RWMutex
+	peers       []*peer
+	router      *peer
+	c           *Config
+	current     *peer // Automatik: bisherige Wahl
+	local       func() []string
+	wait        atomic.Int64
+	degraded    time.Time // zuletzt Ausweg über Router-DNS
+	ad          adaptive
+	invalid     map[string]string
+	generation  uint64
+	epoch       atomic.Uint64
+	checkCtx    context.Context
+	checkStop   context.CancelFunc
+	maintaining atomic.Bool
+	checkSem    chan struct{}
+	startMu     sync.Mutex
+	nextStart   time.Time
 }
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -444,6 +462,8 @@ func hasV6() bool { // fragt nur die Routentabelle, schickt nichts
 }
 func newResolvers(local func() []string) *Resolvers {
 	r := &Resolvers{local: local, c: defaults(), ad: adaptive{credit: creditCost}, invalid: map[string]string{}}
+	r.checkCtx, r.checkStop = context.WithCancel(context.Background())
+	r.checkSem = make(chan struct{}, 4)
 	r.router = &peer{u: Upstream{ID: "router", Name: "Router", Addr: "dhcp", Policy: "none"}, x: &routerUp{local: local, up: map[string]upstream.Upstream{}}}
 	return r
 }
@@ -451,6 +471,11 @@ func (r *Resolvers) boot() *bootNames {
 	return &bootNames{r: r.router.x.(*routerUp), first: r.c.Bootstrap, m: map[string]bootEntry{}}
 }
 func (r *Resolvers) make(u Upstream) (*peer, error) {
+	if strings.HasPrefix(u.Addr, "sdns://") {
+		if err := u.check(); err != nil {
+			return nil, err
+		}
+	}
 	if r.c.EncryptedOnly && !u.encrypted() {
 		return nil, fail("encryption", "upstream")
 	}
@@ -496,6 +521,33 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	defer r.ad.halt()
+	previous := map[string]*peer{}
+	for _, p := range r.peers {
+		previous[p.u.ID] = p
+	}
+	invalidate := fresh || r.c.Timeout != c.Timeout || r.c.EncryptedOnly != c.EncryptedOnly || strings.Join(r.c.Bootstrap, ",") != strings.Join(c.Bootstrap, ",")
+	for _, u := range c.Upstreams {
+		if !u.On {
+			continue
+		}
+		p := previous[u.ID]
+		if p == nil || p.u.Addr != u.Addr || strings.Join(p.u.Bootstrap, ",") != strings.Join(u.Bootstrap, ",") {
+			invalidate = true
+		}
+		delete(previous, u.ID)
+	}
+	if len(previous) > 0 {
+		invalidate = true
+	}
+	// An activation after pauseChecks also needs a live check context.
+	// Cancel old health probes on every apply without invalidating productive
+	// requests when only display order or names changed.
+	r.resetChecksLocked()
+	if invalidate {
+		r.epoch.Add(1)
+	}
+	epoch := r.epoch.Load()
+	r.router.epoch.Store(epoch)
 	r.c = c
 	if fresh {
 		r.generation++
@@ -514,10 +566,12 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 		if p := old[u.ID]; p != nil && !fresh && p.u.Addr == u.Addr && strings.Join(p.u.Bootstrap, ",") == strings.Join(u.Bootstrap, ",") {
 			delete(old, u.ID)
 			p.u = u
+			p.epoch.Store(epoch)
 			l = append(l, p)
 			continue
 		}
 		if p, err := r.make(u); err == nil {
+			p.epoch.Store(epoch)
 			l = append(l, p)
 		} else {
 			var f *Fail
@@ -533,6 +587,27 @@ func (r *Resolvers) apply(c *Config, fresh bool) {
 		time.AfterFunc(2*max(c.wait(), askTimeout), func() { _ = x.Close() })
 	}
 	r.peers, r.c, r.current = l, c, nil
+}
+
+func (r *Resolvers) resetChecksLocked() {
+	if r.checkStop != nil {
+		r.checkStop()
+	}
+	r.checkCtx, r.checkStop = context.WithCancel(context.Background())
+}
+
+func (r *Resolvers) pauseChecks() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.checkStop != nil {
+		r.checkStop()
+	}
+}
+
+func (r *Resolvers) resumeChecks() {
+	r.mu.Lock()
+	r.resetChecksLocked()
+	r.mu.Unlock()
 }
 
 // eligible: Wer darf antworten? Der erste gibt Filterpolitik und Verschlüsselung vor.
@@ -574,6 +649,35 @@ func matches(q, m *dns.Msg) bool {
 	return q != nil && len(q.Question) == 1 && m != nil && m.Response && m.Id == q.Id && len(m.Question) == 1 && strings.EqualFold(m.Question[0].Name, q.Question[0].Name) && m.Question[0].Qtype == q.Question[0].Qtype && m.Question[0].Qclass == q.Question[0].Qclass
 }
 
+// checkAnswer verlangt für den positiven Testnamen tatsächlich eine passende A-Antwort.
+func checkAnswer(q, m *dns.Msg) bool {
+	if !matches(q, m) || m.Rcode != dns.RcodeSuccess {
+		return false
+	}
+	name := strings.ToLower(q.Question[0].Name)
+	for range 8 {
+		alias := ""
+		for _, rr := range m.Answer {
+			if !strings.EqualFold(rr.Header().Name, name) {
+				continue
+			}
+			switch x := rr.(type) {
+			case *dns.A:
+				if x.A.To4() != nil {
+					return true
+				}
+			case *dns.CNAME:
+				alias = strings.ToLower(x.Target)
+			}
+		}
+		if alias == "" || alias == name {
+			return false
+		}
+		name = alias
+	}
+	return false
+}
+
 // final: Eine ausdrückliche Ablehnung (gesperrt oder DNSSEC-Prüfung gescheitert) wird nicht durch Weiterfragen umgangen.
 func final(m *dns.Msg) bool {
 	if m.Rcode != dns.RcodeServerFailure && m.Rcode != dns.RcodeRefused && m.Rcode != dns.RcodeNotImplemented {
@@ -589,6 +693,10 @@ func final(m *dns.Msg) bool {
 	return false
 }
 func (r *Resolvers) one(ctx context.Context, p *peer, q *dns.Msg) (*dns.Msg, float64, error) {
+	epoch := r.epoch.Load()
+	if used := p.epoch.Load(); used != 0 && used != epoch {
+		return nil, 0, context.Canceled
+	}
 	wait := time.Duration(r.wait.Load())
 	if wait == 0 {
 		wait = askTimeout
@@ -598,6 +706,9 @@ func (r *Resolvers) one(ctx context.Context, p *peer, q *dns.Msg) (*dns.Msg, flo
 	t := time.Now()
 	m, err := p.x.Exchange(ctx, q)
 	ms := float64(time.Since(t).Microseconds()) / 1000
+	if r.epoch.Load() != epoch {
+		return nil, ms, context.Canceled
+	}
 	if err == nil && !matches(q, m) {
 		err = errWrong
 	}
@@ -620,6 +731,7 @@ type answer struct {
 func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 	r.mu.RLock()
 	c, l := r.c, r.eligible()
+	epoch := r.epoch.Load()
 	var fast []cand
 	if c.Strategy == "adaptive" || c.Strategy == plus {
 		fast = candidates(l)
@@ -638,6 +750,9 @@ func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 			race = r.steer
 		}
 		if a, weak, err = race(ctx, c, fast, q); a != nil {
+			if r.epoch.Load() != epoch {
+				return nil, context.Canceled
+			}
 			return a, nil
 		}
 	} else if l = r.order(c, append([]*peer{}, l...), now); c.Strategy == "parallel" && len(l) > 1 {
@@ -651,6 +766,9 @@ func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 			var ms float64
 			if m, ms, err = r.one(ctx, p, q); err == nil {
 				if a := (&answer{m: m, up: p.u.Name, ms: ms}); final(m) {
+					if r.epoch.Load() != epoch {
+						return nil, context.Canceled
+					}
 					return a, nil
 				} else if weak == nil {
 					weak = a
@@ -660,6 +778,9 @@ func (r *Resolvers) ask(ctx context.Context, q *dns.Msg) (*answer, error) {
 				break
 			}
 		}
+	}
+	if r.epoch.Load() != epoch {
+		return nil, context.Canceled
 	}
 	if weak != nil {
 		return weak, nil
@@ -772,8 +893,11 @@ type peerRow struct {
 	LastRttMs           float64 `json:"lastRttMs,omitempty"`
 	ConsecutiveFailures int     `json:"consecutiveFailures,omitempty"`
 	Checking            bool    `json:"checking,omitempty"`
+	NextCheckAt         int64   `json:"nextCheckAt,omitempty"`
+	SelectionReason     string  `json:"selectionReason,omitempty"`
 	Revision            uint64  `json:"revision,omitempty"`
 	NetworkGeneration   uint64  `json:"networkGeneration,omitempty"`
+	ObservationSequence uint64  `json:"observationSequence,omitempty"`
 }
 
 func (p *peer) row(now time.Time) peerRow {
@@ -790,6 +914,10 @@ func (p *peer) row(now time.Time) peerRow {
 	}
 	h := p.health
 	w.Health, w.Source, w.ReasonCode, w.LastAttemptAt, w.LastSuccessAt, w.LastRttMs, w.ConsecutiveFailures, w.Checking = h.state, h.source, h.reason, h.lastAttempt.UnixMilli(), h.lastSuccess.UnixMilli(), h.lastRTT, h.failures, h.checking
+	w.ObservationSequence = h.sequence
+	if !h.nextCheck.IsZero() {
+		w.NextCheckAt = h.nextCheck.UnixMilli()
+	}
 	if h.lastAttempt.IsZero() {
 		w.LastAttemptAt = 0
 	}
@@ -837,8 +965,10 @@ func (r *Resolvers) rows() (l []peerRow, degraded bool) {
 			w := peerRow{ID: u.ID, Name: u.Name, Addr: u.Addr, Proto: u.proto(), State: "unused", Health: "unused", Ms: -1, P95: -1}
 			if !u.On {
 				w.State, w.Health = "disabled", "disabled"
+				w.SelectionReason = "disabled"
 			} else if r.invalid[u.ID] != "" {
 				w.State, w.Health, w.ReasonCode = "invalid", "invalid", r.invalid[u.ID]
+				w.SelectionReason = "configuration"
 			}
 			w.Revision, w.NetworkGeneration = r.c.Version, r.generation
 			l = append(l, w)
@@ -851,6 +981,10 @@ func (r *Resolvers) rows() (l []peerRow, degraded bool) {
 		}
 		if !use[p] {
 			w.State, w.Health = "unused", "unused"
+			w.SelectionReason = "filter-policy"
+			if !r.c.Custom {
+				w.SelectionReason = "router-mode"
+			}
 		}
 		l = append(l, w)
 	}
@@ -864,18 +998,30 @@ func (r *Resolvers) probe(ctx context.Context) int {
 
 // check prüft den ausgewählten Transport direkt und verändert keine Strategiemesswerte.
 func (r *Resolvers) check(ctx context.Context, id string) int {
+	return r.checkMode(ctx, id, false)
+}
+
+func (r *Resolvers) checkMode(ctx context.Context, id string, dueOnly bool) int {
 	r.mu.RLock()
-	l, c := r.eligible(), r.c
+	l, c, generation := r.eligible(), r.c, r.checkCtx
 	r.mu.RUnlock()
+	ctx, cancel := context.WithCancel(ctx)
+	stopGeneration := context.AfterFunc(generation, cancel)
+	defer func() { stopGeneration(); cancel() }()
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	sem := make(chan struct{}, 4)
-	pace := time.NewTicker(500 * time.Millisecond)
-	defer pace.Stop()
 	n := 0
 	for _, p := range l {
 		if id != "" && p.u.ID != id {
 			continue
+		}
+		if dueOnly {
+			p.mu.Lock()
+			due := !p.health.checking && !time.Now().Before(p.health.nextCheck)
+			p.mu.Unlock()
+			if !due {
+				continue
+			}
 		}
 		wg.Add(1)
 		go func() {
@@ -903,26 +1049,50 @@ func (r *Resolvers) check(ctx context.Context, id string) int {
 			p.mu.Unlock()
 			defer func() { p.mu.Lock(); p.health.checking = false; close(p.health.done); p.mu.Unlock() }()
 			select {
-			case <-pace.C:
+			case r.checkSem <- struct{}{}:
 			case <-ctx.Done():
 				return
 			}
+			defer func() { <-r.checkSem }()
+			r.startMu.Lock()
+			startAt := time.Now()
+			if r.nextStart.After(startAt) {
+				startAt = r.nextStart
+			}
+			r.nextStart = startAt.Add(500 * time.Millisecond)
+			r.startMu.Unlock()
+			pause := time.NewTimer(time.Until(startAt))
+			defer pause.Stop()
 			select {
-			case sem <- struct{}{}:
+			case <-pause.C:
 			case <-ctx.Done():
 				return
 			}
-			defer func() { <-sem }()
+			if dueOnly {
+				p.mu.Lock()
+				fresh := time.Now().Before(p.health.nextCheck)
+				p.mu.Unlock()
+				if fresh {
+					return
+				}
+			}
 			q := question("example.com.", dns.TypeA)
 			start := time.Now()
 			x, stop := context.WithTimeout(ctx, max(c.wait(), 4*time.Second))
 			m, err := p.x.Exchange(x, q)
+			if err == nil && matches(q, m) && (m.Rcode == dns.RcodeSuccess || m.Rcode == dns.RcodeNameError) && !checkAnswer(q, m) {
+				q = question("example.net.", dns.TypeA)
+				m, err = p.x.Exchange(x, q)
+			}
+			if x.Err() != nil {
+				m, err = nil, x.Err()
+			}
 			stop()
-			if err == nil && !matches(q, m) {
+			if err == nil && (!matches(q, m) || m.Rcode == dns.RcodeNameError || m.Rcode == dns.RcodeSuccess && !checkAnswer(q, m)) {
 				err = errWrong
 			}
 			p.observe(start, float64(time.Since(start).Microseconds())/1000, m, err, "check")
-			if err == nil && m.Rcode == dns.RcodeSuccess {
+			if err == nil && checkAnswer(q, m) {
 				mu.Lock()
 				n++
 				mu.Unlock()
@@ -931,6 +1101,32 @@ func (r *Resolvers) check(ctx context.Context, id string) int {
 	}
 	wg.Wait()
 	return n
+}
+
+// maintain plant nur fällige Statusprüfungen ein. Produktive Erfolge schieben die nächste Probe hinaus.
+func (r *Resolvers) maintain(ctx context.Context, now time.Time) {
+	if !r.maintaining.CompareAndSwap(false, true) {
+		return
+	}
+	r.mu.RLock()
+	l := r.eligible()
+	r.mu.RUnlock()
+	due := false
+	for _, p := range l {
+		p.mu.Lock()
+		if !p.health.checking && !now.Before(p.health.nextCheck) {
+			due = true
+		}
+		p.mu.Unlock()
+		if due {
+			break
+		}
+	}
+	if !due {
+		r.maintaining.Store(false)
+		return
+	}
+	go func() { defer r.maintaining.Store(false); r.checkMode(ctx, "", true) }()
 }
 func question(name string, t uint16) *dns.Msg {
 	q := new(dns.Msg)

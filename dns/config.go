@@ -286,13 +286,13 @@ func (u *Upstream) check() error {
 	if strings.HasPrefix(u.Addr, "sdns://") {
 		s, err := dnsstamps.NewServerStampFromString(u.Addr)
 		if err != nil {
-			return bad(err.Error())
+			return fail("stamp", "invalid DNS stamp")
 		}
 		switch s.Proto {
 		case dnsstamps.StampProtoTypeDNSCrypt, dnsstamps.StampProtoTypeDoH, dnsstamps.StampProtoTypeTLS, dnsstamps.StampProtoTypeDoQ, dnsstamps.StampProtoTypePlain:
 			return nil
 		}
-		return bad(u.Addr)
+		return fail("stamp", "unsupported DNS stamp")
 	}
 	host := u.Addr
 	if strings.Contains(host, "://") {

@@ -26,6 +26,7 @@ type cacheItem struct {
 	cool    time.Time
 	el      *list.Element
 	usedPre bool
+	signed  bool // abgelaufene DNSSEC-Antworten nicht optimistisch ausliefern
 }
 
 // Cache hält gepackte Antworten, begrenzt nach Speicher, verdrängt wird das am längsten Ungenutzte.
@@ -81,23 +82,50 @@ func ttlOf(m *dns.Msg) time.Duration {
 
 // limitTTL hebt zu kurze Gültigkeiten an und kürzt zu lange; Fehler bleiben, wie sie sind.
 func limitTTL(m *dns.Msg, low, high uint32) {
-	if low == 0 && high == 0 || m == nil || m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
+	if m == nil || m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
+		return
+	}
+	sigLimit, signed := signatureTTL(m, time.Now())
+	if low == 0 && high == 0 && !signed {
 		return
 	}
 	fit := func(t uint32) uint32 {
 		if t = max(t, low); high > 0 {
 			t = min(t, high)
 		}
+		if signed {
+			t = min(t, sigLimit)
+		}
 		return t
 	}
-	for _, s := range [][]dns.RR{m.Answer, m.Ns} {
+	for _, s := range [][]dns.RR{m.Answer, m.Ns, m.Extra} {
 		for _, r := range s {
+			if r.Header().Rrtype == dns.TypeOPT {
+				continue // das TTL-Feld von OPT enthält EDNS-Flags
+			}
 			r.Header().Ttl = fit(r.Header().Ttl)
 			if x, ok := r.(*dns.SOA); ok {
 				x.Minttl = fit(x.Minttl)
 			}
 		}
 	}
+}
+
+func signatureTTL(m *dns.Msg, now time.Time) (uint32, bool) {
+	var limit uint32
+	found := false
+	for _, section := range [][]dns.RR{m.Answer, m.Ns, m.Extra} {
+		for _, rr := range section {
+			if sig, ok := rr.(*dns.RRSIG); ok {
+				remaining := max(int64(sig.Expiration)-now.Unix(), 0)
+				if !found || uint32(remaining) < limit {
+					limit = uint32(remaining)
+				}
+				found = true
+			}
+		}
+	}
+	return limit, found
 }
 
 // again: Darf dieser abgelaufene Eintrag jetzt erneuert werden? Höchstens alle fünf Sekunden, auch wenn niemand antwortet.
@@ -128,7 +156,8 @@ func (c *Cache) put(k cacheKey, m *dns.Msg, up string, now time.Time, prefetched
 	if err != nil {
 		return
 	}
-	it := &cacheItem{key: k, msg: b, at: now, ttl: ttl, up: up}
+	_, signed := signatureTTL(m, now)
+	it := &cacheItem{key: k, msg: b, at: now, ttl: ttl, up: up, signed: signed}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if o := c.m[k]; o != nil {
@@ -170,7 +199,7 @@ func (c *Cache) get(k cacheKey, now time.Time, stale time.Duration) *cached {
 	}
 	left := it.ttl - now.Sub(it.at)
 	if left <= 0 {
-		if stale <= 0 || -left > stale {
+		if it.signed || stale <= 0 || -left > stale {
 			if stale <= 0 && -left > 24*time.Hour {
 				c.drop(it)
 			}

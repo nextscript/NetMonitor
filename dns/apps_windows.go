@@ -4,6 +4,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
@@ -24,7 +25,22 @@ var (
 	openTrace    = advapi.NewProc("OpenTraceW")
 	processTrace = advapi.NewProc("ProcessTrace")
 	closeTrace   = advapi.NewProc("CloseTrace")
+	portBuffers  = sync.Pool{New: func() any { return make([]byte, 32<<10) }}
 )
+
+func portBuffer(size uint32) []byte {
+	b := portBuffers.Get().([]byte)
+	if cap(b) < int(size) {
+		portBuffers.Put(b)
+		return make([]byte, size)
+	}
+	return b[:size]
+}
+func releasePortBuffer(b []byte) {
+	if cap(b) <= 128<<10 {
+		portBuffers.Put(b)
+	}
+}
 
 type client struct{ pid uint32 }
 type lookupEvent struct {
@@ -36,6 +52,8 @@ type lookupEvent struct {
 }
 type Apps struct {
 	mu     sync.Mutex
+	lookup chan struct{} // begrenzte parallele Porttabellen-Abfragen
+	missed atomic.Uint64
 	events []lookupEvent
 	paths  map[uint32]pathAt
 	cache  uint32 // PID des DNS-Clients von Windows
@@ -47,7 +65,27 @@ type pathAt struct {
 	at time.Time
 }
 
-func newApps() *Apps { return &Apps{paths: map[uint32]pathAt{}} }
+func newApps() *Apps { return &Apps{paths: map[uint32]pathAt{}, lookup: make(chan struct{}, 4)} }
+
+// capture starts attribution while the client socket is still open. The DNS
+// answer never waits for the Windows port table; overload stays unknown.
+func (a *Apps) capture(s *Store, e *Entry, from netip.AddrPort, udp bool) func(bool) {
+	select {
+	case a.lookup <- struct{}{}:
+	default:
+		a.missed.Add(1)
+		return nil
+	}
+	done := make(chan bool, 1)
+	go func() {
+		defer func() { <-a.lookup }()
+		who := a.sender(from, udp)
+		if <-done {
+			a.assign(s, e, who)
+		}
+	}()
+	return func(count bool) { done <- count }
+}
 
 // tableOwner sucht die PID zu einem lokalen Port. addrOff/portOff/pidOff beschreiben den Aufbau einer Zeile.
 func tableOwner(proc *windows.LazyProc, class uintptr, v6 bool, row, addr, port, pid int, want netip.AddrPort) (uint32, bool) {
@@ -57,13 +95,18 @@ func tableOwner(proc *windows.LazyProc, class uintptr, v6 bool, row, addr, port,
 	}
 	size := uint32(32 << 10)
 	for range 4 {
-		b := make([]byte, size)
+		if size > 1<<20 {
+			return 0, false
+		}
+		b := portBuffer(size)
 		r, _, _ := proc.Call(uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&size)), 0, af, class, 0)
 		if r == uintptr(windows.ERROR_INSUFFICIENT_BUFFER) {
+			releasePortBuffer(b)
 			size += 8 << 10
 			continue
 		}
 		if r != 0 {
+			releasePortBuffer(b)
 			return 0, false
 		}
 		n := int(*(*uint32)(unsafe.Pointer(&b[0])))
@@ -81,12 +124,14 @@ func tableOwner(proc *windows.LazyProc, class uintptr, v6 bool, row, addr, port,
 			}
 			p := *(*uint32)(unsafe.Pointer(&x[pid]))
 			if a.Unmap() == want.Addr().Unmap() {
+				releasePortBuffer(b)
 				return p, true
 			}
 			if a.IsUnspecified() {
 				any = p
 			}
 		}
+		releasePortBuffer(b)
 		return any, any != 0
 	}
 	return 0, false

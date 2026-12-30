@@ -30,7 +30,7 @@ public:
 
     State state() const { return m_state; } bool on() const { return m_state == Online && status["on"].toBool(); } bool filtering() const { return on() && status["filter"].toBool() && status["pause"].toDouble() == 0; } bool strict() const { return filtering() && config["strict"].toBool(); } bool busy() const { return m_busy; }
     QStringList troubles() const;                   // was gerade nicht stimmt, in Worten
-    static QString explain(const QString &code, const QString &detail); static QString exe();
+    static QString explain(const QString &code, const QString &detail); static QString filterProblem(const QJsonObject &status); static QString exe();
     QJsonObject status, config; QString place; /* Stelle in den Einstellungen, die der letzte Fehler meint */ QStringList strictAddrs; // bekannte DNS-Server, die andere Programme nicht erreichen sollen
     std::function<QJsonObject(const QString &cmd, const QJsonObject &data)> fake; // Tests und Beispieldaten: Antwort ohne Dienst
 signals:

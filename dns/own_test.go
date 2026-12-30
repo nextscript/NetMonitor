@@ -178,10 +178,16 @@ func TestTTLLimits(t *testing.T) {
 		m.Answer = []dns.RR{r}
 		return m
 	}
-	for _, x := range [][4]uint32{{0, 60, 0, 60}, {30, 60, 0, 60}, {90, 60, 100, 90}, {900, 60, 100, 100}, {900, 0, 0, 900}, {5, 0, 100, 5}} {
+	for _, x := range [][4]uint32{{0, 0, 0, 0}, {0, 60, 0, 60}, {30, 60, 0, 60}, {90, 60, 100, 90}, {900, 60, 100, 100}, {900, 0, 0, 900}, {5, 0, 100, 5}} {
 		m := mk(x[0])
 		limitTTL(m, x[1], x[2])
 		eq(t, m.Answer[0].Header().Ttl, x[3], x)
+	}
+	c := newCache(1 << 20)
+	k := cacheKey{name: "a.example", typ: dns.TypeA}
+	c.put(k, mk(0), "u", time.Now(), false)
+	if c.get(k, time.Now(), 0) != nil {
+		t.Fatal("TTL 0 answer was cached")
 	}
 	m := new(dns.Msg)
 	m.SetQuestion("a.example.", 1)
@@ -190,6 +196,29 @@ func TestTTLLimits(t *testing.T) {
 	m.Ns = []dns.RR{r}
 	limitTTL(m, 60, 0)
 	eq(t, ttlOf(m), time.Minute, "auch „gibt es nicht“")
+}
+func TestSignedTTLNoStale(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	m := new(dns.Msg)
+	m.SetQuestion("a.example.", dns.TypeA)
+	m.Answer = []dns.RR{
+		rr("a.example. 600 IN A 192.0.2.1"),
+		&dns.RRSIG{Hdr: dns.RR_Header{Name: "a.example.", Rrtype: dns.TypeRRSIG, Class: dns.ClassINET, Ttl: 600}, TypeCovered: dns.TypeA, Algorithm: 13, Labels: 2, OrigTtl: 600, Expiration: uint32(now.Add(20 * time.Second).Unix()), Inception: uint32(now.Add(-time.Hour).Unix()), KeyTag: 1, SignerName: "example.", Signature: "AA=="},
+	}
+	limitTTL(m, 300, 0)
+	if got := ttlOf(m); got <= 0 || got > 20*time.Second {
+		t.Fatalf("signed response TTL %s", got)
+	}
+	c := newCache(1 << 20)
+	k := cacheKey{name: "a.example", typ: dns.TypeA, do: true}
+	c.put(k, m, "u", now, false)
+	if c.get(k, now, 0) == nil {
+		t.Fatal("fresh signed answer missing")
+	}
+	if c.get(k, now.Add(30*time.Second), time.Hour) != nil {
+		t.Fatal("expired signed answer returned stale")
+	}
 }
 func TestOptimistic(t *testing.T) { // abgelaufen: sofort antworten, im Hintergrund erneuern
 	t.Parallel()

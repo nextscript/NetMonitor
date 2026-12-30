@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -35,37 +36,111 @@ const (
 
 // Api steht in den Einstellungen; vom Passwort nur ein langsamer, gesalzener Hash.
 type Api struct {
-	On   bool   `json:"on"`
-	Port int    `json:"port"`
-	Lan  bool   `json:"lan"`
-	User string `json:"user"`
-	Salt string `json:"salt,omitempty"`
-	Hash string `json:"hash,omitempty"`
+	On         bool       `json:"on"`
+	Port       int        `json:"port"`
+	Lan        bool       `json:"lan"`
+	ClientCert bool       `json:"clientCert,omitempty"`
+	User       string     `json:"user"`
+	Salt       string     `json:"salt,omitempty"`
+	Hash       string     `json:"hash,omitempty"`
+	Tokens     []apiToken `json:"tokens,omitempty"`
+}
+type apiToken struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Role    string `json:"role"` // read oder admin
+	Hash    string `json:"hash"`
+	Created int64  `json:"created"`
+}
+type apiTokenShown struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Role    string `json:"role"`
+	Created int64  `json:"created"`
 }
 type apiState struct {
-	On    bool     `json:"on"`
-	Port  int      `json:"port"`
-	Lan   bool     `json:"lan"`
-	User  string   `json:"user"`
-	Pass  bool     `json:"pass"` // ein Passwort ist gesetzt
-	URLs  []string `json:"urls"`
-	Error string   `json:"error,omitempty"`
+	On         bool            `json:"on"`
+	Port       int             `json:"port"`
+	Lan        bool            `json:"lan"`
+	ClientCert bool            `json:"clientCert,omitempty"`
+	ClientCA   string          `json:"clientCA,omitempty"`
+	User       string          `json:"user"`
+	Pass       bool            `json:"pass"` // ein Passwort ist gesetzt
+	URLs       []string        `json:"urls"`
+	Cert       string          `json:"cert,omitempty"` // SHA-256-Fingerabdruck des TLS-Zertifikats
+	Tokens     []apiTokenShown `json:"tokens,omitempty"`
+	Error      string          `json:"error,omitempty"`
 }
 type apiServer struct {
-	mu    sync.Mutex
-	open  []*http.Server
-	urls  []string
-	bad   string
-	retry bool // eine Adresse ließ sich nicht öffnen
-	salt  string
-	good  atomic.Pointer[[32]byte]
-	slow  sync.Mutex
+	mu     sync.Mutex
+	open   []*http.Server
+	urls   []string
+	bad    string
+	retry  bool // eine Adresse ließ sich nicht öffnen
+	salt   string
+	good   atomic.Pointer[[32]byte]
+	slow   sync.Mutex
+	authMu sync.Mutex
+	auth   map[string]apiAuthWindow
+}
+
+type apiAuthWindow struct {
+	attempts            int
+	start, blockedUntil time.Time
+}
+
+func (s *apiServer) loginBlocked(ip string, now time.Time) bool {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	w := s.auth[ip]
+	if now.After(w.blockedUntil) && now.Sub(w.start) > time.Minute {
+		delete(s.auth, ip)
+		return false
+	}
+	return now.Before(w.blockedUntil)
+}
+func (s *apiServer) loginResult(ip string, ok bool, now time.Time) {
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if ok {
+		delete(s.auth, ip)
+		return
+	}
+	if s.auth == nil {
+		s.auth = map[string]apiAuthWindow{}
+	}
+	if len(s.auth) > 512 { // bounded state even on a large private subnet
+		for key, w := range s.auth {
+			if now.Sub(w.start) > time.Minute {
+				delete(s.auth, key)
+			}
+		}
+		if len(s.auth) > 512 {
+			for key := range s.auth {
+				delete(s.auth, key)
+				break
+			}
+		}
+	}
+	w := s.auth[ip]
+	if now.Sub(w.start) > time.Minute {
+		w = apiAuthWindow{start: now}
+	}
+	w.attempts++
+	if w.attempts >= 30 {
+		w.blockedUntil = now.Add(time.Minute)
+	}
+	s.auth[ip] = w
 }
 
 func (s *apiServer) state(c *Config) apiState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return apiState{c.Api.On, c.Api.Port, c.Api.Lan, c.Api.User, c.Api.Hash != "", append([]string{}, s.urls...), s.bad}
+	state := apiState{On: c.Api.On, Port: c.Api.Port, Lan: c.Api.Lan, ClientCert: c.Api.ClientCert, User: c.Api.User, Pass: c.Api.Hash != "", URLs: append([]string{}, s.urls...), Error: s.bad}
+	for _, token := range c.Api.Tokens {
+		state.Tokens = append(state.Tokens, apiTokenShown{token.ID, token.Name, token.Role, token.Created})
+	}
+	return state
 }
 func (s *apiServer) close() {
 	s.mu.Lock()
@@ -93,11 +168,11 @@ func (s *apiServer) listen(addr string, h http.Handler) error {
 // openAPI öffnet die Schnittstelle neu, wie es die Einstellungen sagen. a.mu ist dabei gesperrt.
 func (a *App) openAPI() error {
 	a.api.close()
+	if !a.dry {
+		_ = allowIn(apiRule, "api-rule", nil, 0)
+	}
 	c := a.cfg().Api
 	if !c.On {
-		if !a.dry {
-			_ = allowIn(apiRule, "api-rule", nil, 0)
-		}
 		return nil
 	}
 	port := fmt.Sprint(c.Port)
@@ -107,19 +182,47 @@ func (a *App) openAPI() error {
 		a.api.mu.Unlock()
 		return fail("apiport", err)
 	}
-	if a.dry {
-		return nil
+	if c.Lan && !a.dry {
+		cert, _, err := a.loadAPITLS()
+		if err != nil {
+			return a.apiProblem(err)
+		}
+		endpoints, err := a.apiLANEndpoints(cert)
+		if err != nil {
+			return a.apiProblem(err)
+		}
+		var clientCAs *x509.CertPool
+		if c.ClientCert {
+			clientCAs, _, err = a.loadAPIClientCA()
+			if err != nil {
+				return a.apiProblem(err)
+			}
+		}
+		for _, endpoint := range endpoints {
+			if err = a.api.listenTLS(net.JoinHostPort(endpoint.ip, port), a.apiHandler(endpoint.subnet), cert, clientCAs); err != nil {
+				return a.apiProblem(err)
+			}
+		}
+		if err := allowIn(apiRule, "api-rule", []string{"TCP"}, c.Port); err != nil {
+			return a.apiProblem(err)
+		}
 	}
-	bad := ""
-	if c.Lan {
-		// Basic Auth über HTTP darf keine Zugangsdaten ins LAN senden.
-		bad = "LAN API requires HTTPS"
-	}
-	_ = allowIn(apiRule, "api-rule", nil, 0)
 	a.api.mu.Lock()
-	a.api.bad, a.api.retry = bad, false
+	a.api.bad, a.api.retry = "", false
 	a.api.mu.Unlock()
 	return nil
+}
+
+func (a *App) apiProblem(err error) error {
+	a.api.close()
+	if !a.dry {
+		_ = allowIn(apiRule, "api-rule", nil, 0)
+	}
+	_ = a.api.listen(net.JoinHostPort("127.0.0.1", fmt.Sprint(a.cfg().Api.Port)), a.apiHandler(netip.MustParsePrefix("127.0.0.0/8")))
+	a.api.mu.Lock()
+	a.api.bad, a.api.retry = err.Error(), true
+	a.api.mu.Unlock()
+	return fail("apitls", err)
 }
 
 // followAPI: anderes Netz oder vorher belegter Anschluss.
@@ -136,6 +239,7 @@ func (a *App) followAPI(changed bool) {
 // apiWish: was die Oberfläche einstellen will. Ein leeres Passwort lässt das alte gelten.
 type apiWish struct {
 	On, Lan        bool
+	ClientCert     *bool
 	Port           int
 	User, Password string
 }
@@ -145,9 +249,19 @@ func (a *App) setAPI(d apiWish) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	old := a.cfg().Api
-	n := Api{d.On, d.Port, d.Lan, strings.TrimSpace(d.User), old.Salt, old.Hash}
+	n := Api{On: d.On, Port: d.Port, Lan: d.Lan, ClientCert: old.ClientCert, User: strings.TrimSpace(d.User), Salt: old.Salt, Hash: old.Hash, Tokens: append([]apiToken(nil), old.Tokens...)}
+	if d.ClientCert != nil {
+		n.ClientCert = *d.ClientCert
+	}
 	if n.On && n.Lan {
-		return fail("apitls", "LAN API requires HTTPS")
+		if _, _, err := a.loadAPITLS(); err != nil {
+			return fail("apitls", err)
+		}
+		if n.ClientCert {
+			if _, _, err := a.loadAPIClientCA(); err != nil {
+				return fail("apitls", err)
+			}
+		}
 	}
 	if err := n.check(); err != nil {
 		return err
@@ -166,7 +280,7 @@ func (a *App) setAPI(d apiWish) error {
 	if err := set(n); err != nil {
 		return err
 	}
-	if n.On == old.On && n.Lan == old.Lan && n.Port == old.Port {
+	if n.On == old.On && n.Lan == old.Lan && n.Port == old.Port && n.ClientCert == old.ClientCert {
 		return nil // nur der Zugang ist neu, die Anschlüsse bleiben offen
 	}
 	if err := a.openAPI(); err != nil {
@@ -182,6 +296,19 @@ func (p *Api) check() error {
 	}
 	if p.User == "" || len(p.User) > 64 || strings.ContainsFunc(p.User, func(r rune) bool { return r == ':' || !unicode.IsPrint(r) }) { // der Doppelpunkt trennt Name und Passwort
 		return fail("apiuser", p.User)
+	}
+	if len(p.Tokens) > 32 {
+		return fail("token", "too many tokens")
+	}
+	ids := map[string]bool{}
+	for _, token := range p.Tokens {
+		if token.ID == "" || len(token.ID) > 32 || ids[token.ID] || token.Name == "" || len(token.Name) > 64 || strings.ContainsFunc(token.Name, func(r rune) bool { return !unicode.IsPrint(r) }) || token.Role != "read" && token.Role != "admin" || len(token.Hash) != 64 || token.Created <= 0 {
+			return fail("token", "invalid token")
+		}
+		if _, err := hex.DecodeString(token.Hash); err != nil {
+			return fail("token", "invalid token hash")
+		}
+		ids[token.ID] = true
 	}
 	return nil
 }
@@ -230,17 +357,30 @@ func (a *App) apiHandler(from netip.Prefix) http.Handler {
 	m.HandleFunc("GET /control/filtering/status", func(w http.ResponseWriter, _ *http.Request) { send(w, a.apiFilters()) })
 	m.HandleFunc("POST /control/protection", a.apiProtect)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if p, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !from.Contains(p.Addr().Unmap()) {
+		p, err := netip.ParseAddrPort(r.RemoteAddr)
+		if err != nil || !from.Contains(p.Addr().Unmap()) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("X-Content-Type-Options", "nosniff")
-		u, p, _ := r.BasicAuth()
-		if !a.api.allowed(a.cfg().Api, u, p) {
+		ip := p.Addr().Unmap().String()
+		if a.api.loginBlocked(ip, time.Now()) {
+			h.Set("Retry-After", "60")
+			http.Error(w, "too many login attempts", http.StatusTooManyRequests)
+			return
+		}
+		role := a.api.authorize(a.cfg().Api, r)
+		ok := role != ""
+		a.api.loginResult(ip, ok, time.Now())
+		if !ok {
 			h.Set("WWW-Authenticate", `Basic realm="NetMonitor"`)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.Method != http.MethodGet && role != "admin" {
+			http.Error(w, "read-only token", http.StatusForbidden)
 			return
 		}
 		m.ServeHTTP(w, r)

@@ -15,7 +15,7 @@ inline QString ms(double v) { return v < 0 ? QString("–") : QLocale().toString
 inline QString number(double v) { return QLocale().toString(qlonglong(v)); }
 inline QString percent(double part, double all) { return all > 0 ? QLocale().toString(100 * part / all, 'f', 1) + " %" : QString("–"); }
 QString when(double t, bool seconds = false);        // heute nur die Uhrzeit, 0 = –
-QString protocol(const QString &p); QString category(const QString &c); QString result(const QString &r); QString policy(const QString &p); QString health(const QString &s); QString listName(const DnsLink *l, const QString &id); QString verdict(const DnsLink &l, const QJsonObject &answer);
+QString protocol(const QString &p); QString category(const QString &c); QString result(const QString &r); QString policy(const QString &p); QString health(const QString &s); QString resolverDetail(const QJsonObject &row); QString listName(const DnsLink *l, const QString &id); QString verdict(const DnsLink &l, const QJsonObject &answer);
 QColor resultColor(const QString &r); QColor healthColor(const QString &s);
 QString id();
 

@@ -1,5 +1,6 @@
 #include "boxlink.h"
 #include "dnstest.h"
+#include "xmltext.h"
 #include <QAuthenticator>
 #include <QHostInfo>
 #include <QJsonDocument>
@@ -20,7 +21,7 @@ Description description(const QByteArray &xml)
         const auto t = x.readNext(); const auto n = x.name();
         if (t == QXmlStreamReader::EndElement) { if (n == u"service") { if (!s.type.isEmpty() && !s.control.isEmpty()) d.services.push_back(s); s = {}; } else if (n == u"systemVersion") system = false; }
         if (t != QXmlStreamReader::StartElement) continue;
-        const auto text = [&x] { return x.readElementText(QXmlStreamReader::SkipChildElements).trimmed(); };
+        const auto text = [&x] { return xmltext::shallow(x); };
         if (n == u"serviceType") s.type = text(); else if (n == u"controlURL") s.control = text(); else if (n == u"SCPDURL") s.scpd = text(); else if (n == u"systemVersion") system = true;
         else if (system && n == u"Display") d.firmware = text(); else if (d.model.isEmpty() && n == u"modelName") d.model = text(); else if (d.id.isEmpty() && n == u"UDN") d.id = text(); }
     d.valid = !x.hasError() && !xml.isEmpty(); return d;
@@ -29,12 +30,12 @@ std::vector<Service> services(const QByteArray &xml, QString *model) { const aut
 QStringList actions(const QByteArray &scpd)
 {
     QStringList r; QXmlStreamReader x(scpd); bool open = false; // auch Argumente haben einen Namen, gemeint ist nur der erste je Aktion
-    while (!x.atEnd()) if (x.readNext() == QXmlStreamReader::StartElement) { if (x.name() == u"action") open = true; else if (open && x.name() == u"name") { r << x.readElementText(QXmlStreamReader::SkipChildElements).trimmed(); open = false; } }
+    while (!x.atEnd()) if (x.readNext() == QXmlStreamReader::StartElement) { if (x.name() == u"action") open = true; else if (open && x.name() == u"name") { r << xmltext::shallow(x); open = false; } }
     return x.hasError() ? QStringList() : r;
 }
 QString lastUser(const QByteArray &xml)
 {
-    QString first; QXmlStreamReader x(xml); while (!x.atEnd()) if (x.readNext() == QXmlStreamReader::StartElement && x.name() == u"Username") { const bool last = x.attributes().value("last_user") == u"1"; const QString n = x.readElementText(QXmlStreamReader::SkipChildElements).trimmed(); if (last) return n; if (first.isEmpty()) first = n; } return x.hasError() ? QString() : first;
+    QString first; QXmlStreamReader x(xml); while (!x.atEnd()) if (x.readNext() == QXmlStreamReader::StartElement && x.name() == u"Username") { const bool last = x.attributes().value("last_user") == u"1"; const QString n = xmltext::shallow(x); if (last) return n; if (first.isEmpty()) first = n; } return x.hasError() ? QString() : first;
 }
 QString targetHost(const QString &input, int port, QString *error)
 {
@@ -99,7 +100,7 @@ void RouterLink::note(const QString &service, const QString &action, const Reply
 void RouterLink::send(const QUrl &base, const QString &path, const QByteArray &body, const QString &service, const QString &action, bool login, Done done)
 {
     const QUrl u = base.resolved(QUrl(path)); if (u.scheme() != "http" || u.host() != base.host() || u.port() != base.port() || !u.userInfo().isEmpty()) { Reply r; r.error = tr("Der Router nennt eine fremde Adresse. NetMonitor fragt dort nicht nach."); note(service, action, r); return done(r); }
-    QNetworkRequest q(u); q.setTransferTimeout(timeout); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); q.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual); if (!body.isEmpty()) { q.setHeader(QNetworkRequest::ContentTypeHeader, "text/xml; charset=\"utf-8\""); q.setRawHeader("SOAPAction", '"' + (service + '#' + action).toUtf8() + '"'); }
+    QNetworkRequest q(u); q.setAttribute(QNetworkRequest::Http2AllowedAttribute, false); q.setTransferTimeout(timeout); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor"); q.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual); if (!body.isEmpty()) { q.setHeader(QNetworkRequest::ContentTypeHeader, "text/xml; charset=\"utf-8\""); q.setRawHeader("SOAPAction", '"' + (service + '#' + action).toUtf8() + '"'); }
     auto *r = body.isEmpty() ? m_net->get(q) : m_net->post(q, body); r->setProperty("login", login); m_active.push_back(r); connect(r, &QNetworkReply::readyRead, r, [r] { if (r->bytesAvailable() > 4 << 20) { r->setProperty("big", true); r->abort(); } });
     connect(r, &QNetworkReply::finished, this, [this, r, done, gen = m_gen, soap = !body.isEmpty(), service, action, where = u.host() + ':' + QString::number(u.port())] {
         r->deleteLater(); if (gen != m_gen) return; std::erase(m_active, r); Reply x; x.http = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(); if (r->isOpen()) x.data = r->readAll(); const auto e = r->error();

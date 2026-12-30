@@ -156,7 +156,7 @@ DnsTest::DnsTest(QObject *p) : QObject(p)
 {
     m_total.setSingleShot(true); connect(&m_total, &QTimer::timeout, this, &DnsTest::end); m_watch.setInterval(1000); connect(&m_watch, &QTimer::timeout, this, &DnsTest::look);
     fetch = [this](int family, std::function<void(const QString &, const QString &)> done) {
-        if (!m_net) { m_net = new QNetworkAccessManager(this); m_net->setProxy(QNetworkProxy::NoProxy); } QNetworkRequest q(QUrl(provider.ipUrls.value(family))); q.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor/1.0"); q.setTransferTimeout(5000); auto *r = m_net->get(q);
+        if (!m_net) { m_net = new QNetworkAccessManager(this); m_net->setProxy(QNetworkProxy::NoProxy); } QNetworkRequest q(QUrl(provider.ipUrls.value(family))); q.setAttribute(QNetworkRequest::Http2AllowedAttribute, false); q.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork); q.setHeader(QNetworkRequest::UserAgentHeader, "NetMonitor/1.0"); q.setTransferTimeout(5000); auto *r = m_net->get(q);
         connect(r, &QNetworkReply::finished, this, [r, done, family] { r->deleteLater(); const QByteArray d = r->read(200).trimmed(); const Ip ip = Ip::parse(QString::fromLatin1(d)); if (r->error() != QNetworkReply::NoError) done({}, r->errorString()); else if (ip.isNull() || ip.v6 != (family == 1)) done({}, tr("Antwortformat nicht unterstützt")); else done(ip.str(), {}); });
     };
 }

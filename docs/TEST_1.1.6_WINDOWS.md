@@ -1,0 +1,14 @@
+# NetMonitor 1.1.6 – Laufzeitprüfung auf Windows 10 und 11
+
+Diese Prüfung verwendet den lokal gebauten Kandidaten `dist/NetMonitor-Setup.exe`. Je Betriebssystem die Ergebnisse und sichtbare Fehlermeldungen notieren. Einstellungen vorab exportieren.
+
+1. Über eine bestehende 1.1.5-Installation installieren. Prüfen, ob Regeln, Listen, Resolverstrategie und API-Einstellungen erhalten bleiben. Dienst und Oberfläche neu starten und Versionsanzeige prüfen.
+2. Im DNS & Adblocker die Crypto-Liste aktivieren und aktualisieren. Unter **In Listen suchen** `https://www.nicehash.com/` eingeben. Die geladene Crypto-Liste und ihre passende Regel müssen erscheinen. Dasselbe mit einer eigenen Hosts-Regel für `0.0.0.0` und `127.0.0.1` sowie einer Subdomain testen.
+3. `nslookup -type=A www.nicehash.com 127.0.0.1` und `nslookup -type=AAAA www.nicehash.com 127.0.0.1` ausführen. Die Antworten müssen blockiert sein. Falls der Browser die Webseite trotzdem lädt, Browser-DNS-Einstellung und DNS-Cache dokumentieren; danach mit abgeschaltetem Browser-DoH erneut testen.
+4. Strikt verschlüsseltes Upstream-DNS einschalten. Mit gültigem DoH/DoT-Resolver prüfen; danach diesen Resolver testweise deaktivieren. Externe Anfragen müssen kontrolliert fehlschlagen und der Status muss die Ursache zeigen. DHCP-/Router-DNS darf in diesem Modus keine Ersatzantwort liefern.
+5. In den Firewall-Regeln gleiche EXE mehrfach erlauben oder sperren: sie darf nur einmal erscheinen. Eine Regel per Doppelklick öffnen und nur den Programmpfad ändern. Mit Shift mehrere Regeln markieren und gemeinsam entfernen. Gleichnamige EXE-Dateien in verschiedenen Ordnern getrennt lassen.
+6. LAN-DNS nur auf einem gewählten privaten Adapter einschalten. Von einem Gerät im selben Subnetz Port 53 prüfen. In der Oberfläche muss der unverschlüsselte Zugang erkennbar sein. Zertifikat mit der LAN-IP im SAN importieren; DoT auf 853 und DoH auf `https://<LAN-IP>:8053/dns-query` prüfen. Von einem anderen Subnetz darf keine Antwort kommen. Nach Zertifikatswechsel müssen die verschlüsselten Zugänge das neue Zertifikat verwenden.
+7. LAN-API einschalten. Ohne gültiges Serverzertifikat darf sie nicht im LAN starten. Mit Zertifikat nur HTTPS/TLS 1.3 verwenden. Lese-Token darf keine Änderung ausführen; widerrufenes Token muss sofort ungültig sein. Bei aktivierter Clientzertifikat-Pflicht muss ein Aufruf ohne Clientzertifikat beim TLS-Handshake scheitern, mit gültigem Clientzertifikat und Anmeldung funktionieren.
+8. VPN verbinden und trennen, Standby und Aufwachen sowie DHCP-/Netzwechsel prüfen. Resolverstatus darf keine alten Ergebnisse als neue Erreichbarkeit ausgeben. Filter muss bei Listenfehlern geschlossen bleiben. Windows 10 und 11 separat protokollieren.
+
+Für jede Abweichung Betriebssystem, NetMonitor-Version, betroffene Einstellung, genaue Schritte und Fehlermeldung festhalten. Keine Lasttests gegen öffentliche Resolver durchführen.

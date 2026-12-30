@@ -54,7 +54,7 @@ void DnsTab::searcher(QVBoxLayout *to)
                 lines << (row["kind"].toString() == "allow" ? tr("Erlaubnisliste: %1") : tr("Sperrliste: %1")).arg(row["name"].toString());
             }
             if (matches.isEmpty()) lines << tr("Kein Eintrag in geladenen, eingeschalteten Listen.");
-            if (!result["filterReady"].toBool()) lines << tr("Filterstand nicht bereit.");
+            if (!result["filterReady"].toBool()) lines << (result["filterError"].toString() == "integrity" ? tr("Filterstand beschädigt. Bitte Filter aktualisieren.") : tr("Filterstand nicht bereit."));
             label->setText(lines.join('\n'));
             tint(label, result["verdict"].toObject()["blocked"].toBool() && result["active"].toBool() ? Coral : ui::Mute);
         });

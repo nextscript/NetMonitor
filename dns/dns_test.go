@@ -189,6 +189,25 @@ func ip(m *dns.Msg) string {
 	return ""
 }
 
+func TestUpstreamADNotTrusted(t *testing.T) {
+	t.Parallel()
+	up := newFake(t, func(q, m *dns.Msg) { normalAnswers(q, m); m.AuthenticatedData = true })
+	_, addr := server(t, nil, "", up)
+	c := &dns.Client{Timeout: 2 * time.Second}
+	q := new(dns.Msg)
+	q.SetQuestion("ad.example.", dns.TypeA)
+	q.SetEdns0(1232, true)
+	q.AuthenticatedData = true
+	for range 2 { // auch eine Antwort aus dem Cache darf keine ungeprüfte Bestätigung behaupten
+		m, _, err := c.Exchange(q, addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		eq(t, m.Rcode, dns.RcodeSuccess)
+		eq(t, m.AuthenticatedData, false)
+	}
+}
+
 func TestParse(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
