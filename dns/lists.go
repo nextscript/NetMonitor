@@ -39,8 +39,8 @@ var builtinLists = []List{
 	{ID: "stevenblack", Name: "StevenBlack Hosts", URL: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", Category: "other"},
 	{ID: "adguard", Name: "AdGuard DNS Filter", URL: "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", Category: "other"},
 	{ID: wallList, Name: "GetAdmiral (Anti-Adblock)", URL: "https://raw.githubusercontent.com/LanikSJ/ubo-filters/main/filters/getadmiral-domains.txt", Category: "ads"},
-	{ID: "kind-ads", Name: "AdGuard Ads (Firebog)", URL: "https://v.firebog.net/hosts/AdguardDNS.txt", Category: "ads", Classify: true},
-	{ID: "kind-tracking", Name: "EasyPrivacy (Firebog)", URL: "https://v.firebog.net/hosts/Easyprivacy.txt", Category: "tracking", Classify: true},
+	{ID: "kind-ads", Name: "AdGuard Ads (Firebog)", URL: "https://v.firebog.net/hosts/AdguardDNS.txt", Category: "ads"},
+	{ID: "kind-tracking", Name: "EasyPrivacy (Firebog)", URL: "https://v.firebog.net/hosts/Easyprivacy.txt", Category: "tracking"},
 }
 var profiles = map[string][]string{
 	"light":  {"hagezi-light", "hagezi-windows", wallList, "kind-ads", "kind-tracking"},
@@ -115,10 +115,10 @@ func listKey(s string) string {
 // mirrors: dieselben Listen im Verzeichnis von AdGuard Home.
 var mirrors = map[string]string{"adguard": "1", "oisd-small": "5", "oisd-big": "27", "stevenblack": "33", "hagezi-normal": "34", "hagezi-pro": "48", "hagezi-tif": "44", "hagezi-windows": "63"}
 
-// is: l ist die mitgelieferte Liste b unter eigenem Eintrag, auf derselben Seite und mit derselben Aufgabe.
+// is: l ist die mitgelieferte Liste b unter eigenem Eintrag und auf derselben Seite.
 func (l *List) is(b List) bool {
 	k := listKey(l.URL)
-	return k != "" && l.Allow == b.Allow && l.Classify == b.Classify && (k == listKey(b.URL) || mirrors[b.ID] != "" && k == "adguardteam.github.io/HostlistsRegistry/assets/filter_"+mirrors[b.ID]+".txt")
+	return k != "" && l.Allow == b.Allow && (k == listKey(b.URL) || mirrors[b.ID] != "" && k == "adguardteam.github.io/HostlistsRegistry/assets/filter_"+mirrors[b.ID]+".txt")
 }
 
 type listMeta struct {

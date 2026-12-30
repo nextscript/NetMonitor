@@ -321,3 +321,24 @@ func TestListOnce(t *testing.T) {
 		eq(t, c.list("own").On, true, "eigene Listen bleiben an")
 	}
 }
+
+// Bis 1.1.4 ordneten zwei Listen nur ein. Alte Einstellungen stellen sich von selbst um; ausgeschaltete bleiben aus.
+func TestKindListsBlock(t *testing.T) {
+	c := defaults()
+	c.applyProfile("normal")
+	c.list("kind-ads").Classify, c.list("kind-tracking").Classify = true, true
+	c.list("kind-tracking").On = false
+	eq(t, c.check(), nil)
+	eq(t, c.list("kind-ads").On && !c.list("kind-ads").Classify, true, "sperrt")
+	eq(t, c.list("kind-tracking").On || c.list("kind-tracking").Classify, false, "bleibt aus")
+	for p := range profiles {
+		c.applyProfile(p)
+		for _, l := range c.Lists {
+			eq(t, l.Classify, false, p, l.ID)
+		}
+	}
+	f := newFilter()
+	eq(t, f.load(*c.list("kind-ads"), strings.NewReader("0.0.0.0 werbung.example\n")), nil)
+	f.finish()
+	eq(t, f.Decide(askOf("werbung.example", 1, ""), time.Now()).Reason, "list")
+}

@@ -432,6 +432,7 @@ func (c *Config) check() error {
 	}
 	for i := range c.Lists {
 		l := &c.Lists[i]
+		l.Classify = false // bis 1.1.4 ordneten zwei Listen nur ein; jetzt sperrt jede eingeschaltete
 		if err := uniq(l.ID); err != nil {
 			return at(err, "lists", i)
 		}

@@ -311,9 +311,6 @@ func (a *App) apiFilters() map[string]any {
 	block, allow := []apiFilter{}, []apiFilter{}
 	rows, _ := a.lists.rows()
 	for i, r := range rows {
-		if r.Classify { // ordnet nur ein, sperrt nichts
-			continue
-		}
 		f := apiFilter{URL: r.URL, Name: r.Name, ID: i + 1, Rules: r.Share, On: r.On} // Dashboards addieren die Listen; Doppelte dürfen darum nur einmal zählen
 		if r.Allow {
 			f.Rules = r.Used
