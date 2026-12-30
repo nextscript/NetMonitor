@@ -45,7 +45,8 @@ public:
     void removeRule(int i);
     void removeRules(const QSet<int> &rows);
     void enableRule(int i, bool on);
-    enum Answer { Always, Once, Never, Later };
+    enum Answer { Always, Once, Never, Later, Pattern };
+    void wantPermission(Firewall::Drop d) const; // fragt höchstens einmal je Programm und Richtung
     void setAsk(bool on);
     void answer(const Firewall::Drop &d, Answer a);
     void setPermission(const QString &path, bool inbound, Config::Permission p);
@@ -113,7 +114,6 @@ private:
     fence::Guard m_fence; QString m_dataDir; mutable std::deque<Blocked> m_blocked; void noteBlocked(const QString &path, const QString &ip, const QString &host, bool inbound) const; QHash<QString, History::Contact> m_contacts;
     void threatDrop(const Firewall::Drop &d); QSet<quint64> m_checked, m_reported; qint64 m_checkedAt = 0; // geprüfte und schon gemeldete Verbindungen
     Quota m_quota; std::vector<FwRule> m_quotaRules; QTimer m_backup; quint64 m_lost = 0;
-    void wantPermission(Firewall::Drop d) const;
     bool mayConnect(const QString &path) const;
     void drain();
     void refreshNames();

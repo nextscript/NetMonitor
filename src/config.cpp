@@ -1,5 +1,6 @@
 #include "config.h"
 #include "store.h"
+#include <QRegularExpression>
 #include <QCborArray>
 #include "winsys.h"
 #include <QDateTime>
@@ -29,6 +30,13 @@ bool RouteRule::matches(const QString &e, const QString &h) const
     return domain.isEmpty() || h.compare(domain, Qt::CaseInsensitive) == 0 || h.endsWith('.' + domain, Qt::CaseInsensitive);
 }
 QString Config::key(const QString &p) { return p.trimmed().isEmpty() ? QString() : QDir::toNativeSeparators(QDir::cleanPath(p.trimmed())).toLower(); }
+QString Config::pattern(const QString &path)
+{
+    static const QRegularExpression change("\\{?[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\}?|[0-9]{4,}"); const QString k = key(path); qsizetype from = -1;
+    for (const char *t : {"\\appdata\\local\\temp\\", "\\windows\\temp\\"}) if (const auto i = k.indexOf(QLatin1String(t)); i > 0 && from < 0) from = i + qsizetype(strlen(t));
+    const auto name = k.lastIndexOf('\\'); if (from < 0 || name < from || k.contains('*')) return {}; // nur Ordner unterhalb von Temp, der Dateiname bleibt
+    QString dir = k.mid(from, name - from); const QString was = dir; dir.replace(change, "*"); return dir == was ? QString() : k.left(from) + dir + k.mid(name);
+}
 static bool wholeProgram(const FwRule &r, const QString &key) { return !r.allow && r.ip.isEmpty() && !r.port && !r.lport && !r.proto && Config::key(r.path) == key; }
 Config::Permission Config::permission(const QString &path, bool in) const
 {

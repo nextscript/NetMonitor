@@ -101,7 +101,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PATH = "$env:QT_DIR\bin;$env:PATH"
-          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions firewallRuleDuplicatesAndPathChange adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
+          build\tests.exe ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules changingFolder permissions firewallRuleDuplicatesAndPathChange adapterDiff rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt stabilityMath stabilityMetrics stabilityEvents stabilityExport dnsTestLogic dnsTestRun shaperQueues shaperDynamic shaperFilter updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates fenceRanges homeRouter pathStations pathVerdict pathJobs pathTrouble threatParser threatPlan threatLog threatUpdates threatFaults threatEngine threatEvents -o tests.txt,txt
           $code = $LASTEXITCODE
           Get-Content tests.txt
           exit $code
@@ -192,6 +192,14 @@ jobs:
             cat >> notes.md <<'NOTES'
 
           Version 1.1.8 allows the dashboard API on selected private LAN adapters over HTTP without a TLS certificate or client CA. Authentication, selected-adapter binding, private-subnet checks and login limits remain in place. HTTP does not encrypt credentials or responses on the LAN. The server certificate import remains optional for encrypted LAN DNS (DoT/DoH).
+          NOTES
+          fi
+          if [ "$TAG" = "v1.1.9" ]; then
+            cat >> notes.md <<'NOTES'
+
+          Version 1.1.9 makes DNSCrypt stamps with an IPv6 address work on networks without IPv6. NetMonitor uses the same server's IPv4 address, either one entered under the server IP addresses or a known one from the DNSCrypt catalog. The provider key from the stamp is still verified. If no IPv4 address is known, the resolver status says so instead of showing a general network error.
+
+          Programs that start from a differently numbered temporary folder each time no longer have to be confirmed every time: the question offers "Future ones too", which covers the same file name in folders of that kind. The entry appears in the program list with `*` and can be changed or removed there.
           NOTES
           fi
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then

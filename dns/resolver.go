@@ -111,6 +111,8 @@ func (p *peer) observe(start time.Time, ms float64, m *dns.Msg, err error, sourc
 		h.state, h.reason = "security", "certificate"
 		h.nextCheck = time.Now().Add(5 * time.Minute)
 		return
+	case safeReason(err) == "ipv6":
+		h.reason = "ipv6"
 	case err != nil && timedOut(err):
 		h.reason = "timeout"
 	case errors.Is(err, errWrong):
@@ -451,7 +453,8 @@ func addrs(m *dns.Msg) (a []netip.Addr) {
 	}
 	return
 }
-func hasV6() bool { // fragt nur die Routentabelle, schickt nichts
+
+var hasV6 = func() bool { // fragt nur die Routentabelle, schickt nichts
 	c, err := net.Dial("udp6", "[2001:db8::1]:53")
 	if err != nil {
 		return false
@@ -460,6 +463,7 @@ func hasV6() bool { // fragt nur die Routentabelle, schickt nichts
 	a, _ := netip.ParseAddrPort(c.LocalAddr().String())
 	return public(a.Addr())
 }
+
 func newResolvers(local func() []string) *Resolvers {
 	r := &Resolvers{local: local, c: defaults(), ad: adaptive{credit: creditCost}, invalid: map[string]string{}}
 	r.checkCtx, r.checkStop = context.WithCancel(context.Background())
@@ -505,6 +509,19 @@ func (r *Resolvers) make(u Upstream) (*peer, error) {
 	x, err := upstream.AddressToUpstream(u.Addr, o)
 	if err != nil {
 		return nil, fail("upstream", err)
+	}
+	if alt, six := dnscryptV6(u); six {
+		if alt == "" {
+			return &peer{u: u, x: onlyV6{x}}, nil
+		}
+		y, err := upstream.AddressToUpstream(alt, o)
+		if err != nil {
+			return nil, fail("upstream", err)
+		}
+		if !hasV6() { // die eingetragene Adresse bleibt der zweite Weg, etwa für IPv6 im VPN
+			x, y = y, x
+		}
+		return &peer{u: u, x: &pinned{fixed: x, named: y, wait: r.c.wait()}}, nil
 	}
 	if !r.c.EncryptedOnly && len(v4) > 0 && upstreamHost(u) != "" && !isIP(upstreamHost(u)) {
 		o = o.Clone()

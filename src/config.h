@@ -70,6 +70,7 @@ struct Config {
 
     enum Permission { Ask, Allowed, Blocked };
     static QString key(const QString &path);
+    static QString pattern(const QString &path); // Programm in einem Temp-Ordner mit wechselnder Nummer: Pfad mit * statt der Nummer, sonst leer. Steht wie ein Pfad in den Listen
     Permission permission(const QString &path, bool inbound) const;
     void setPermission(const QString &path, bool inbound, Permission p);
     bool moveProgramPath(const QString &oldPath, const QString &newPath);

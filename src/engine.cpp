@@ -108,6 +108,7 @@ void Engine::wantPermission(Firewall::Drop d) const
 /** Dasselbe Programm war an einem anderen Ort schon erlaubt: Erlaubnis übernehmen statt noch einmal zu fragen. */
 void Engine::askTwin(const Firewall::Drop &d)
 {
+    if (const QString p = Config::pattern(d.path); !p.isEmpty() && !cfg.apart.contains(keyOf(d.path))) if (const auto was = cfg.permission(p, d.inbound); was != Config::Ask) { setPermission(d.path, d.inbound, was); return; } // für alle Ordner dieser Art schon entschieden
     if (!cfg.mayInherit(d.path, d.inbound, twin::glance(d.path))) { emit permissionWanted(d); return; }
     m_twinReader.setMaxThreadCount(1); m_twinReader.start([this, d] { const auto id = twin::read(d.path); QMetaObject::invokeMethod(this, [this, d, id] {
         if (!m_running || cfg.permission(d.path, d.inbound) != Config::Ask || (d.inbound ? m_onceIn : m_onceOut).contains(keyOf(d.path))) return; if (!cfg.inherits(d.path, d.inbound, id)) { emit permissionWanted(d); return; }
@@ -119,7 +120,8 @@ void Engine::answer(const Firewall::Drop &d, Answer a)
     if (a == Later) return; // bleibt aufgehalten, nächste Frage nach dem Neustart
     m_asked.remove(k + (d.inbound ? "|in" : "|out"));
     if (a == Once) { (d.inbound ? m_onceIn : m_onceOut).insert(k); applyRules(); return; }
-    cfg.known.insert(d.path); setPermission(d.path, d.inbound, a == Always ? Config::Allowed : Config::Blocked);
+    if (a == Pattern) if (const QString p = Config::pattern(d.path); !p.isEmpty()) cfg.setPermission(p, d.inbound, Config::Allowed);
+    cfg.known.insert(d.path); setPermission(d.path, d.inbound, a == Always || a == Pattern ? Config::Allowed : Config::Blocked);
 }
 void Engine::setAsk(bool on) { cfg.ask = on; m_asked.clear(); applyRules(); }
 void Engine::setPermission(const QString &path, bool in, Config::Permission p)

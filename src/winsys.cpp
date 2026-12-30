@@ -130,7 +130,7 @@ QHash<int, Counters> interfaceCounters()
 bool fileAbsent(const QString &p) { if (GetFileAttributesW(w(p)) != INVALID_FILE_ATTRIBUTES) return false; const DWORD e = GetLastError(); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND || e == ERROR_NOT_READY || e == ERROR_BAD_NETPATH || e == ERROR_BAD_NET_NAME; }
 bool fileGone(const QString &path)
 {
-    const QString p = QDir::toNativeSeparators(path); if (p.size() < 4 || !p[0].isLetter() || p[1] != ':' || p[2] != '\\') return false; const QString root = p.left(3); // USB-Sticks und Netzlaufwerke können wiederkommen
+    const QString p = QDir::toNativeSeparators(path); if (p.size() < 4 || !p[0].isLetter() || p[1] != ':' || p[2] != '\\' || p.contains('*')) return false; /* * steht für wechselnde Ordner, siehe Config::pattern */ const QString root = p.left(3); // USB-Sticks und Netzlaufwerke können wiederkommen
     if (GetDriveTypeW(w(root)) != DRIVE_FIXED || GetFileAttributesW(w(root)) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(w(p)) != INVALID_FILE_ATTRIBUTES) return false; const DWORD e = GetLastError(); return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
 }
 bool driverRunning(const QString &n)

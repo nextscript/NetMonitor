@@ -45,8 +45,8 @@ void AskDialog::fit()
     // Ecke unten rechts bleibt, wo sie ist; danach ganz auf den Bildschirm
     const QSize all = z + frame; QPoint p = isVisible() ? QPoint(frameGeometry().right() + 1 - all.width(), frameGeometry().bottom() + 1 - all.height()) : QPoint(m_avail.right() - w - 24, m_avail.bottom() - z.height() - 56); p.setX(std::max(m_avail.left(), std::min(p.x(), m_avail.right() + 1 - all.width()))); p.setY(std::max(m_avail.top(), std::min(p.y(), m_avail.bottom() + 1 - all.height()))); if (p != pos()) move(p);
 }
-void AskDialog::place(const QRect &available) { m_avail = available; for (auto *x : findChildren<QWidget *>()) x->ensurePolished(); m_grid->invalidate(); fit(); }
-void AskDialog::later() { if (m_waiting) return; m_waiting = true; QTimer::singleShot(0, this, [this] { m_waiting = false; if (auto *s = screen(); s && isVisible() && !m_avail.isEmpty() && s->availableGeometry().contains(frameGeometry().center())) m_avail = s->availableGeometry(); m_grid->invalidate(); fit(); }); }
+void AskDialog::place(const QRect &available) { m_avail = available; for (auto *x : findChildren<QWidget *>()) x->ensurePolished(); m_grid->invalidate(); m_buttons->invalidate(); fit(); }
+void AskDialog::later() { if (m_waiting) return; m_waiting = true; QTimer::singleShot(0, this, [this] { m_waiting = false; if (auto *s = screen(); s && isVisible() && !m_avail.isEmpty() && s->availableGeometry().contains(frameGeometry().center())) m_avail = s->availableGeometry(); m_grid->invalidate(); m_buttons->invalidate(); fit(); }); }
 bool AskDialog::event(QEvent *e)
 {
     const bool r = QDialog::event(e); switch (e->type()) { case QEvent::Show: case QEvent::FontChange: case QEvent::StyleChange: case QEvent::ScreenChangeInternal: case QEvent::DevicePixelRatioChange: later(); break; default: break; } return r; // einmal nachmessen, dann ist Ruhe

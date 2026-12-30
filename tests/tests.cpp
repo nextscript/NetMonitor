@@ -234,6 +234,14 @@ private slots:
         QFile s(exe); QVERIFY(s.open(QIODevice::ReadOnly)); QByteArray raw = s.readAll(); const auto real = twin::read(exe); QVERIFY(!real.signer.isEmpty()); raw[raw.size() / 2] = char(raw[raw.size() / 2] ^ 1); QVERIFY(twin::signer(put("F/" + QFileInfo(exe).fileName(), raw)).isEmpty()); // verändert: Signatur zählt nicht mehr
         auto next = real; next.sha = "neuere Fassung"; next.size = 5; QVERIFY(twin::same(real, next)); next.name = "anders.exe"; QVERIFY(!twin::same(real, next)); next = real; next.sha = "x"; next.signer.clear(); QVERIFY(!twin::same(real, next)); qInfo() << real.signer;
     }
+    void changingFolder() // Temp-Ordner mit neuer Nummer bei jedem Start: nur mit eigener Erlaubnis, sichtbar in der Liste
+    {
+        const QString t = "C:\\Users\\X\\AppData\\Local\\Temp\\", a = t + "go-build1234567\\b001\\dns.test.exe", b = t + "go-build7654321\\b001\\dns.test.exe", p = Config::pattern(a); QCOMPARE(p, "c:\\users\\x\\appdata\\local\\temp\\go-build*\\b001\\dns.test.exe"); QCOMPARE(Config::pattern(b), p); QVERIFY(Config::pattern(p).isEmpty());
+        QCOMPARE(Config::pattern("C:\\Windows\\Temp\\{0A1B2C3D-0000-1111-2222-333344445555}\\s.exe"), "c:\\windows\\temp\\*\\s.exe"); QVERIFY(Config::pattern(t + "go-build1234567\\b001\\other.exe") != p);
+        for (const QString &n : {t + "a.exe", t + "app12345.exe", t + "b001\\a.exe", QString("C:\\Tools\\build12345\\a.exe"), QString("system"), QString(), t + "x12345\\..\\..\\a.exe"}) QVERIFY2(Config::pattern(n).isEmpty(), qPrintable(n));
+        Config c; c.setPermission(a, false, Config::Allowed); QCOMPARE(c.permission(p, false), Config::Ask); c.setPermission(p, false, Config::Allowed); QCOMPARE(c.permission(p, true), Config::Ask); QVERIFY(c.programs().contains(p)); QVERIFY(!winsys::fileGone(p)); // wird nicht als gelöschtes Programm aufgeräumt
+        Config n; n.load(c.json()); QCOMPARE(n.permission(p, false), Config::Allowed); Config s; s.setFirewallJson(c.firewallJson()); QCOMPARE(s.permission(p, false), Config::Allowed); n.forget({p}); QCOMPARE(n.permission(p, false), Config::Ask); c.setPermission(p, false, Config::Blocked); QCOMPARE(c.permission(p, false), Config::Blocked);
+    }
     void portRules()
     {
         int a = 0, b = 0; QVERIFY(FwRule::parsePorts("27015", a, b)); QCOMPARE(a, 27015); QCOMPARE(b, 27015); QVERIFY(FwRule::parsePorts(" 27000 - 27050 ", a, b)); QCOMPARE(b, 27050);

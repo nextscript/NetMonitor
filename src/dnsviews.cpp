@@ -11,6 +11,7 @@ QString dnsui::category(const QString &c) { return c == "ads" ? QObject::tr("Wer
 QString dnsui::result(const QString &r) { return r == "blocked" ? QObject::tr("Blockiert") : r == "cache" ? QObject::tr("Aus dem Cache") : r == "stale" ? QObject::tr("Alter Stand") : r == "rewrite" ? QObject::tr("Eigene Antwort") : r == "local" ? QObject::tr("Heimnetz") : r == "timeout" ? QObject::tr("Keine Antwort") : r == "failure" ? QObject::tr("Fehler") : QObject::tr("Zugelassen"); }
 QString dnsui::policy(const QString &p) { return p == "security" ? QObject::tr("Bedrohungsschutz") : p == "ads" ? QObject::tr("Werbung") : p == "family" ? QObject::tr("Familie") : QObject::tr("Ungefiltert"); }
 QString dnsui::health(const QString &s) { return s == "ok" ? QObject::tr("Erreichbar") : s == "down" ? QObject::tr("Antwortet nicht") : s == "limited" ? QObject::tr("Eingeschränkt") : s == "security" ? QObject::tr("Sicherheitsfehler") : s == "stale" ? QObject::tr("Veraltet") : s == "waiting" ? QObject::tr("Wartet auf Netzwerk") : s == "checking" ? QObject::tr("Wird geprüft") : s == "invalid" ? QObject::tr("Konfiguration fehlerhaft") : s == "disabled" ? QObject::tr("Deaktiviert") : s == "unused" ? QObject::tr("Nicht ausgewählt") : QObject::tr("Noch nicht geprüft"); }
+QString dnsui::reason(const QString &reason) { return reason == "timeout" ? QObject::tr("Zeitüberschreitung") : reason == "certificate" ? QObject::tr("Sicherheitsfehler") : reason == "refused" ? QObject::tr("Verbindung abgelehnt") : reason == "wrong-answer" ? QObject::tr("Antwort passt nicht zur Frage") : reason == "dns-error" ? QObject::tr("DNS-Fehler") : reason == "ipv6" ? QObject::tr("Nur über IPv6 erreichbar, dein Netz hat kein IPv6. Trage eine IPv4-Adresse des Servers ein.") : reason == "transport" ? QObject::tr("Netzwerkfehler") : QObject::tr("Konfiguration fehlerhaft"); }
 QString dnsui::resolverDetail(const QJsonObject &row)
 {
     QStringList lines; const QString state = row["state"].toString(); lines << health(state);
@@ -21,7 +22,7 @@ QString dnsui::resolverDetail(const QJsonObject &row)
     const QString source = row["source"].toString();
     if (!source.isEmpty()) lines << QObject::tr("Prüfquelle: %1").arg(source == "request" ? QObject::tr("Produktive Anfrage") : source == "adaptive" ? QObject::tr("Hintergrundprüfung") : source == "check" ? QObject::tr("Direkte Prüfung") : source == "benchmark" ? QObject::tr("Tempo messen") : QObject::tr("Unbekannt"));
     const QString reason = row["reasonCode"].toString();
-    if (!reason.isEmpty()) lines << (reason == "timeout" ? QObject::tr("Zeitüberschreitung") : reason == "certificate" ? QObject::tr("Sicherheitsfehler") : reason == "refused" ? QObject::tr("Verbindung abgelehnt") : reason == "wrong-answer" ? QObject::tr("Antwort passt nicht zur Frage") : reason == "dns-error" ? QObject::tr("DNS-Fehler") : reason == "transport" ? QObject::tr("Netzwerkfehler") : QObject::tr("Konfiguration fehlerhaft"));
+    if (!reason.isEmpty()) lines << dnsui::reason(reason);
     if (const qint64 next = qint64(row["nextCheckAt"].toDouble()); next > 0 && state != "disabled" && state != "unused") lines << QObject::tr("Nächste Prüfung: %1").arg(when(next, true));
     return lines.join('\n');
 }
