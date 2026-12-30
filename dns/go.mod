@@ -7,7 +7,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/ameshkov/dnsstamps v1.0.3
 	github.com/fxamacker/cbor/v2 v2.9.0
-	github.com/klauspost/compress v1.18.0
+	github.com/klauspost/compress v1.20.2
 	github.com/miekg/dns v1.1.73
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
