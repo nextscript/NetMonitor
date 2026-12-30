@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -136,7 +135,7 @@ func (s *apiServer) loginResult(ip string, ok bool, now time.Time) {
 func (s *apiServer) state(c *Config) apiState {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state := apiState{On: c.Api.On, Port: c.Api.Port, Lan: c.Api.Lan, ClientCert: c.Api.ClientCert, User: c.Api.User, Pass: c.Api.Hash != "", URLs: append([]string{}, s.urls...), Error: s.bad}
+	state := apiState{On: c.Api.On, Port: c.Api.Port, Lan: c.Api.Lan, User: c.Api.User, Pass: c.Api.Hash != "", URLs: append([]string{}, s.urls...), Error: s.bad}
 	for _, token := range c.Api.Tokens {
 		state.Tokens = append(state.Tokens, apiTokenShown{token.ID, token.Name, token.Role, token.Created})
 	}
@@ -183,23 +182,12 @@ func (a *App) openAPI() error {
 		return fail("apiport", err)
 	}
 	if c.Lan && !a.dry {
-		cert, _, err := a.loadAPITLS()
+		endpoints, err := a.apiLANAddresses()
 		if err != nil {
 			return a.apiProblem(err)
-		}
-		endpoints, err := a.apiLANEndpoints(cert)
-		if err != nil {
-			return a.apiProblem(err)
-		}
-		var clientCAs *x509.CertPool
-		if c.ClientCert {
-			clientCAs, _, err = a.loadAPIClientCA()
-			if err != nil {
-				return a.apiProblem(err)
-			}
 		}
 		for _, endpoint := range endpoints {
-			if err = a.api.listenTLS(net.JoinHostPort(endpoint.ip, port), a.apiHandler(endpoint.subnet), cert, clientCAs); err != nil {
+			if err = a.api.listen(net.JoinHostPort(endpoint.ip, port), a.apiHandler(endpoint.subnet)); err != nil {
 				return a.apiProblem(err)
 			}
 		}
@@ -222,7 +210,7 @@ func (a *App) apiProblem(err error) error {
 	a.api.mu.Lock()
 	a.api.bad, a.api.retry = err.Error(), true
 	a.api.mu.Unlock()
-	return fail("apitls", err)
+	return fail("apilan", err)
 }
 
 // followAPI: anderes Netz oder vorher belegter Anschluss.
@@ -249,20 +237,7 @@ func (a *App) setAPI(d apiWish) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	old := a.cfg().Api
-	n := Api{On: d.On, Port: d.Port, Lan: d.Lan, ClientCert: old.ClientCert, User: strings.TrimSpace(d.User), Salt: old.Salt, Hash: old.Hash, Tokens: append([]apiToken(nil), old.Tokens...)}
-	if d.ClientCert != nil {
-		n.ClientCert = *d.ClientCert
-	}
-	if n.On && n.Lan {
-		if _, _, err := a.loadAPITLS(); err != nil {
-			return fail("apitls", err)
-		}
-		if n.ClientCert {
-			if _, _, err := a.loadAPIClientCA(); err != nil {
-				return fail("apitls", err)
-			}
-		}
-	}
+	n := Api{On: d.On, Port: d.Port, Lan: d.Lan, User: strings.TrimSpace(d.User), Salt: old.Salt, Hash: old.Hash, Tokens: append([]apiToken(nil), old.Tokens...)}
 	if err := n.check(); err != nil {
 		return err
 	}

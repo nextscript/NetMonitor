@@ -60,20 +60,8 @@ func (a *App) importAPIClientCA(value string) (string, error) {
 	if err != nil {
 		return "", fail("apitls", err)
 	}
-	previous, oldErr := os.ReadFile(a.apiClientCAPath())
 	if err = writeFile(a.apiClientCAPath(), sealed); err != nil {
 		return "", fail("apitls", err)
-	}
-	if c := a.cfg().Api; c.On && c.Lan && c.ClientCert && !a.dry {
-		if err = a.openAPI(); err != nil {
-			if oldErr == nil {
-				_ = writeFile(a.apiClientCAPath(), previous)
-			} else {
-				_ = os.Remove(a.apiClientCAPath())
-			}
-			_ = a.openAPI()
-			return "", err
-		}
 	}
 	return fingerprint, nil
 }

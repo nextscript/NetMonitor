@@ -540,17 +540,9 @@ func (a *App) status() *Status {
 	if _, fingerprint, err := a.loadAPITLS(); err == nil {
 		s.Api.Cert = fingerprint
 	} else {
-		if c.Api.On && c.Api.Lan && s.Api.Error == "" {
-			s.Api.Error = err.Error()
-		}
 		if len(s.LanDoT)+len(s.LanDoH) > 0 && s.LanError == "" {
 			s.LanError = err.Error()
 		}
-	}
-	if _, fingerprint, err := a.loadAPIClientCA(); err == nil {
-		s.Api.ClientCA = fingerprint
-	} else if c.Api.On && c.Api.Lan && c.Api.ClientCert && s.Api.Error == "" {
-		s.Api.Error = err.Error()
 	}
 	s.FilterError = a.lists.failure.Load().(string)
 	s.Active = len(s.Addrs) > 0

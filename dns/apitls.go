@@ -48,7 +48,7 @@ func privateLANPrefix(prefix netip.Prefix, address netip.Addr) bool {
 	return false
 }
 
-func (a *App) apiLANEndpoints(cert tls.Certificate) ([]apiEndpoint, error) {
+func (a *App) apiLANAddresses() ([]apiEndpoint, error) {
 	c := a.cfg()
 	var endpoints []apiEndpoint
 	seen := map[string]bool{}
@@ -68,15 +68,25 @@ func (a *App) apiLANEndpoints(cert tls.Certificate) ([]apiEndpoint, error) {
 			if err != nil || !privateLANPrefix(prefix, address) {
 				continue
 			}
-			if cert.Leaf.VerifyHostname(ip) != nil {
-				return nil, errors.New("certificate does not cover selected LAN address")
-			}
 			endpoints = append(endpoints, apiEndpoint{ip, prefix})
 			seen[ip] = true
 		}
 	}
 	if len(endpoints) == 0 {
 		return nil, errors.New("no selected private LAN address")
+	}
+	return endpoints, nil
+}
+
+func (a *App) apiLANEndpoints(cert tls.Certificate) ([]apiEndpoint, error) {
+	endpoints, err := a.apiLANAddresses()
+	if err != nil {
+		return nil, err
+	}
+	for _, endpoint := range endpoints {
+		if cert.Leaf.VerifyHostname(endpoint.ip) != nil {
+			return nil, errors.New("certificate does not cover selected LAN address")
+		}
 	}
 	return endpoints, nil
 }
@@ -133,34 +143,17 @@ func (a *App) loadAPITLS() (tls.Certificate, string, error) {
 func (a *App) importAPITLS(certPEM, keyPEM string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	cert, fingerprint, err := checkedAPICertificate([]byte(certPEM), []byte(keyPEM))
+	_, fingerprint, err := checkedAPICertificate([]byte(certPEM), []byte(keyPEM))
 	if err != nil {
 		return "", fail("apitls", err)
-	}
-	if c := a.cfg(); c.Api.On && c.Api.Lan && !a.dry {
-		if _, err := a.apiLANEndpoints(cert); err != nil {
-			return "", fail("apitls", err)
-		}
 	}
 	b, _ := json.Marshal(apiTLSFiles{certPEM, keyPEM})
 	sealed, err := protectedDigest(b, true)
 	if err != nil {
 		return "", fail("apitls", err)
 	}
-	previous, oldErr := os.ReadFile(a.apiTLSPath())
 	if err = writeFile(a.apiTLSPath(), sealed); err != nil {
 		return "", fail("apitls", err)
-	}
-	if c := a.cfg(); c.Api.On && c.Api.Lan {
-		if err = a.openAPI(); err != nil {
-			if oldErr == nil {
-				_ = writeFile(a.apiTLSPath(), previous)
-			} else {
-				_ = os.Remove(a.apiTLSPath())
-			}
-			_ = a.openAPI()
-			return "", err
-		}
 	}
 	if c := a.cfg(); c.On && c.Lan && !a.dry {
 		a.lanBad = ""

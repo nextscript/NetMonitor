@@ -239,15 +239,13 @@ func TestFilterUnavailableFailsClosed(t *testing.T) {
 	}
 }
 
-func TestLanAPIRequiresHTTPS(t *testing.T) {
+func TestLanAPIWorksWithoutTLS(t *testing.T) {
 	a, port := apiApp(t)
-	err := a.setAPI(apiWish{On: true, Lan: true, Port: port, User: "test", Password: "long password"})
-	var f *Fail
-	if !errors.As(err, &f) || f.Code != "apitls" {
-		t.Fatalf("LAN API accepted without TLS: %v", err)
+	if err := a.setAPI(apiWish{On: true, Lan: true, Port: port, User: "test", Password: "long password"}); err != nil {
+		t.Fatalf("LAN API required TLS: %v", err)
 	}
-	if a.cfg().Api.On {
-		t.Fatal("rejected LAN configuration was saved")
+	if !a.cfg().Api.On || !a.cfg().Api.Lan || a.cfg().Api.ClientCert {
+		t.Fatal("LAN HTTP configuration was not saved")
 	}
 }
 

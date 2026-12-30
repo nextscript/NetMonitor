@@ -93,6 +93,10 @@ func TestAPITLSCertificateAndStorage(t *testing.T) {
 		{GUID: "chosen", Up: true, V4: []string{"192.168.1.5", "8.8.8.8"}, Net: []string{"192.168.1.5/24", "8.8.8.8/24"}},
 		{GUID: "other", Up: true, V4: []string{"192.168.1.6"}, Net: []string{"192.168.1.6/24"}},
 	}})
+	plain, err := a.apiLANAddresses()
+	if err != nil || len(plain) != 1 || plain[0].ip != "192.168.1.5" {
+		t.Fatalf("HTTP LAN endpoints: %v, %v", plain, err)
+	}
 	endpoints, err := a.apiLANEndpoints(cert)
 	if err != nil || len(endpoints) != 1 || endpoints[0].ip != "192.168.1.5" {
 		t.Fatalf("wrong LAN endpoints: %v, %v", endpoints, err)

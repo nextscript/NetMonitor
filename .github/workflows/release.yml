@@ -25,12 +25,15 @@ jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Check version
+        id: version
         shell: pwsh
         run: |
           $found = Select-String -Path setup/setup.nsi -Pattern '^!define VERSION "(.+)"'
@@ -39,6 +42,7 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME does not match version $version in setup/setup.nsi"
           }
           "VERSION=$version" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Find Visual Studio
         shell: pwsh
@@ -131,7 +135,7 @@ jobs:
           exit $LASTEXITCODE
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && (github.ref_type == 'tag' || github.ref_name == 'main')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -146,10 +150,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.build.outputs.version) }}
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
           (cd release && sha256sum -c <(tr -d '\r' < SHA256SUMS.txt))
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists: https://github.com/$GH_REPO/releases/tag/$TAG"
+            exit 0
+          fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ] && gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists without a release"
+            exit 1
+          fi
           # NetMonitor nimmt nur Updates an, deren Beschreibung mit diesem Schlüssel unterschrieben ist.
           test -n "$UPDATE_KEY" || { echo "::error::Secret UPDATE_KEY is missing, it must contain the private update key (PEM)"; exit 1; }
           f=release/NetMonitor-Setup.exe
@@ -176,4 +188,14 @@ jobs:
           Version 1.1.7 fixes activation after upgrading existing filter lists: activating DNS protection rebuilds the filter and restores its integrity record through a local, validated list refresh. DNS probe errors now show the DNS response code instead of `<nil>`. Removing only the DNS service keeps settings, custom selections, lists, and history for a later reinstall; uninstalling the whole program still removes its DNS data. LAN DNS on port 53 works without a TLS certificate or client CA.
           NOTES
           fi
-          gh release create "$TAG" release/* --verify-tag --title "NetMonitor ${TAG#v}" --notes-file notes.md --generate-notes
+          if [ "$TAG" = "v1.1.8" ]; then
+            cat >> notes.md <<'NOTES'
+
+          Version 1.1.8 allows the dashboard API on selected private LAN adapters over HTTP without a TLS certificate or client CA. Authentication, selected-adapter binding, private-subnet checks and login limits remain in place. HTTP does not encrypt credentials or responses on the LAN. The server certificate import remains optional for encrypted LAN DNS (DoT/DoH).
+          NOTES
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$TAG" release/* --verify-tag --title "NetMonitor ${TAG#v}" --notes-file notes.md --generate-notes
+          else
+            gh release create "$TAG" release/* --target "$GITHUB_SHA" --title "NetMonitor ${TAG#v}" --notes-file notes.md --generate-notes
+          fi

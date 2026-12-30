@@ -7,8 +7,6 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"math/big"
-	"net/http"
-	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -51,20 +49,16 @@ func testClientCA(t *testing.T) (string, tls.Certificate) {
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})), client
 }
 
-func TestAPIClientCertificateOptional(t *testing.T) {
+func TestLegacyClientCAIsNotRequiredForLANAPI(t *testing.T) {
 	t.Parallel()
 	a, port := apiApp(t)
 	if err := a.setAPI(apiWish{On: true, Port: port, User: "test", Password: "a secure password"}); err != nil {
 		t.Fatal(err)
 	}
-	caPEM, clientCert := testClientCA(t)
-	serverPEM, keyPEM, _ := testAPICertificate(t, time.Now().Add(time.Hour))
-	serverCert, _, err := checkedAPICertificate([]byte(serverPEM), []byte(keyPEM))
-	if err != nil {
-		t.Fatal(err)
-	}
+	caPEM, _ := testClientCA(t)
+	serverPEM, _, _ := testAPICertificate(t, time.Now().Add(time.Hour))
 	pool, fingerprint, err := checkedClientCA([]byte(caPEM))
-	if err != nil || len(fingerprint) != 64 {
+	if err != nil || pool == nil || len(fingerprint) != 64 {
 		t.Fatal(err)
 	}
 	if _, _, err := checkedClientCA([]byte(serverPEM)); err == nil {
@@ -77,42 +71,13 @@ func TestAPIClientCertificateOptional(t *testing.T) {
 	if err != nil || strings.Contains(string(stored), "CERTIFICATE") {
 		t.Fatal("client CA stored unprotected", err)
 	}
-	if a.status().Api.ClientCA != fingerprint {
-		t.Fatal("client CA fingerprint missing")
-	}
 	a.mu.Lock()
 	err = a.changeLocked(func(c *Config) error { c.Api.ClientCert = true; return nil })
 	a.mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.setAPI(apiWish{On: true, Port: port, User: "test"}); err != nil || !a.cfg().Api.ClientCert {
-		t.Fatal("older API client disabled client certificate setting", err)
-	}
-	if err := a.api.listenTLS("127.0.0.1:0", a.apiHandler(netip.MustParsePrefix("127.0.0.0/8")), serverCert, pool); err != nil {
-		t.Fatal(err)
-	}
-	urls := a.api.state(a.cfg()).URLs
-	url := urls[len(urls)-1] + "/control/status"
-	serverRoots := x509.NewCertPool()
-	serverRoots.AppendCertsFromPEM([]byte(serverPEM))
-	request := func(certs []tls.Certificate) (int, error) {
-		transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: serverRoots, Certificates: certs, MinVersion: tls.VersionTLS13}}
-		defer transport.CloseIdleConnections()
-		client := &http.Client{Timeout: 3 * time.Second, Transport: transport}
-		req, _ := http.NewRequest(http.MethodGet, url, nil)
-		req.SetBasicAuth("test", "a secure password")
-		r, err := client.Do(req)
-		if err != nil {
-			return 0, err
-		}
-		r.Body.Close()
-		return r.StatusCode, nil
-	}
-	if _, err := request(nil); err == nil {
-		t.Fatal("LAN API accepted client without certificate")
-	}
-	if status, err := request([]tls.Certificate{clientCert}); err != nil || status != 200 {
-		t.Fatalf("client certificate: %d %v", status, err)
+	if err := a.setAPI(apiWish{On: true, Lan: true, Port: port, User: "test"}); err != nil || a.cfg().Api.ClientCert {
+		t.Fatal("LAN API still requires a client CA", err)
 	}
 }
