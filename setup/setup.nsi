@@ -6,7 +6,7 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include WinVer.nsh
 !include FileFunc.nsh
-!define VERSION "1.1.1"
+!define VERSION "1.1.2"
 !ifdef TEST ; Probelauf ohne Adminrechte und ohne Spuren im System
   !define ROOT HKCU
   !define KEY "Software\NetMonitorSetupTest"
@@ -67,6 +67,15 @@ VIAddVersionKey LegalCopyright ""
       SetErrorLevel 2
       Abort "NetMonitor läuft noch."
     ${Loop}
+  ${EndIf}
+!macroend
+!macro UNLOADDRIVER ; nur den eigenen Treiber entladen, andere Programme nutzen ihn vielleicht auch
+  ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\WinDivert" "ImagePath"
+  ${If} $1 == "\??\$INSTDIR\windivert\WinDivert64.sys"
+    nsExec::Exec '"$WINDIR\System32\sc.exe" stop WinDivert'
+    Pop $0
+    nsExec::Exec '"$WINDIR\System32\sc.exe" delete WinDivert'
+    Pop $0
   ${EndIf}
 !macroend
 
@@ -154,8 +163,11 @@ Section "NetMonitor" Main
   !endif
   SetOutPath "$INSTDIR"
   File /r /x windivert "..\dist\NetMonitor\*"
-  SetOutPath "$INSTDIR\windivert" ; der Treiber kann noch geladen sein, gleiche Dateien bleiben unberührt
-  SetOverwrite ifdiff
+  !ifndef TEST
+    !insertmacro UNLOADDRIVER ; NetMonitor lädt ihn bei Bedarf selbst wieder
+  !endif
+  SetOutPath "$INSTDIR\windivert" ; ist der Treiber trotzdem noch gesperrt, bleibt die vorhandene Datei ohne Rückfrage; sie ist seit 1.0.0 dieselbe
+  SetOverwrite try
   File "..\dist\NetMonitor\windivert\*"
   SetOverwrite on
   SetOutPath "$INSTDIR"
@@ -207,13 +219,7 @@ Section Uninstall
     ${EndIf}
     nsExec::Exec '"$WINDIR\System32\schtasks.exe" /delete /f /tn "${TASK}"'
     Pop $0
-    ReadRegStr $1 HKLM "SYSTEM\CurrentControlSet\Services\WinDivert" "ImagePath"
-    ${If} $1 == "\??\$INSTDIR\windivert\WinDivert64.sys" ; nur den eigenen Treiber entladen, andere Programme nutzen ihn vielleicht auch
-      nsExec::Exec '"$WINDIR\System32\sc.exe" stop WinDivert'
-      Pop $0
-      nsExec::Exec '"$WINDIR\System32\sc.exe" delete WinDivert'
-      Pop $0
-    ${EndIf}
+    !insertmacro UNLOADDRIVER
   !endif
   !include "${LIST}"
   Delete "$INSTDIR\Deinstallieren.exe"
