@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Ficheiros de texto (*.txt *.hosts);;Todos os ficheiros (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Ou cola aqui as regras, uma por linha:",
   "Regeln, eine je Zeile:": "Regras, uma por linha:",
-  "Setze oder entferne mindestens ein Häkchen.": "Marca ou desmarca pelo menos uma caixa.",
   "Bitte einen Namen eintragen.": "Introduz um nome.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Indica um endereço ou regras.",
   "Zeile %1: ": "Linha %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Ocultar widget",
   "&Yes": "&Sim",
   "Cancel": "Cancelar",
-  "Discard": "Descartar"
+  "Discard": "Descartar",
+  "Setze mindestens ein Häkchen.": "Marca pelo menos uma caixa.",
+  "Schon eingetragen": "Já adicionada",
+  "Diese Liste steht schon auf der Blacklist: %1": "Esta lista já está na lista negra: %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Esta lista já está na lista branca: %1"
  }
 }

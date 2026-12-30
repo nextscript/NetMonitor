@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Text files (*.txt *.hosts);;All files (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Or paste rules here, one per line:",
   "Regeln, eine je Zeile:": "Rules, one per line:",
-  "Setze oder entferne mindestens ein Häkchen.": "Tick or untick at least one box.",
   "Bitte einen Namen eintragen.": "Please enter a name.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Please enter either an address or rules.",
   "Zeile %1: ": "Line %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Hide widget",
   "&Yes": "&Yes",
   "Cancel": "Cancel",
-  "Discard": "Discard"
+  "Discard": "Discard",
+  "Setze mindestens ein Häkchen.": "Tick at least one box.",
+  "Schon eingetragen": "Already added",
+  "Diese Liste steht schon auf der Blacklist: %1": "This list is already on the blacklist: %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "This list is already on the whitelist: %1"
  }
 }

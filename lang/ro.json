@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Fișiere text (*.txt *.hosts);;Toate fișierele (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Sau lipește aici reguli, una pe rând:",
   "Regeln, eine je Zeile:": "Reguli, una pe rând:",
-  "Setze oder entferne mindestens ein Häkchen.": "Bifează sau debifează cel puțin o casetă.",
   "Bitte einen Namen eintragen.": "Introdu un nume.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Indică fie o adresă, fie reguli.",
   "Zeile %1: ": "Rândul %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Ascunde widgetul",
   "&Yes": "&Da",
   "Cancel": "Anulează",
-  "Discard": "Renunță"
+  "Discard": "Renunță",
+  "Setze mindestens ein Häkchen.": "Bifează cel puțin o casetă.",
+  "Schon eingetragen": "Deja adăugată",
+  "Diese Liste steht schon auf der Blacklist: %1": "Această listă există deja (Listă neagră): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Această listă există deja (Listă albă): %1"
  }
 }

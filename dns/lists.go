@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,6 +60,8 @@ func (c *Config) applyProfile(p string) {
 		for i := range c.Lists {
 			if c.Lists[i].ID == b.ID {
 				c.Lists[i].On, found = want[b.ID], true
+			} else if want[b.ID] && c.list(b.ID) == nil && c.Lists[i].is(b) {
+				c.Lists[i].On, found = true, true // selbst eingetragen: nicht noch einmal
 			}
 		}
 		if !found && want[b.ID] {
@@ -66,6 +69,56 @@ func (c *Config) applyProfile(p string) {
 			c.Lists = append(c.Lists, b)
 		}
 	}
+}
+
+// listKey macht verschiedene Schreibweisen einer Adresse gleich, wie key in src/listcatalog.h.
+func listKey(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	h, p := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."), strings.TrimRight(u.Path, "/")
+	x := strings.FieldsFunc(p, func(r rune) bool { return r == '/' })
+	at := func(i int) string {
+		if i < len(x) {
+			return x[i]
+		}
+		return ""
+	}
+	from := 0
+	switch {
+	case h == "raw.githubusercontent.com":
+		if from = 3; at(2) == "refs" {
+			from = 5
+		}
+	case h == "github.com" && (at(2) == "raw" || at(2) == "blob"):
+		if from = 4; at(3) == "refs" {
+			from = 6
+		}
+	case h == "cdn.jsdelivr.net" && at(0) == "gh" && len(x) > 3:
+		x = x[1:]
+		x[1], _, _ = strings.Cut(x[1], "@")
+		from = 2
+	}
+	if from > 0 && len(x) > from {
+		return "github:" + strings.ToLower(x[0]+"/"+x[1]) + "/" + strings.Join(x[from:], "/")
+	}
+	if q := u.Port(); q != "" && q != "443" && q != "80" {
+		h += ":" + q
+	}
+	if u.RawQuery != "" {
+		p += "?" + u.RawQuery
+	}
+	return h + p
+}
+
+// mirrors: dieselben Listen im Verzeichnis von AdGuard Home.
+var mirrors = map[string]string{"adguard": "1", "oisd-small": "5", "oisd-big": "27", "stevenblack": "33", "hagezi-normal": "34", "hagezi-pro": "48", "hagezi-tif": "44", "hagezi-windows": "63"}
+
+// is: l ist die mitgelieferte Liste b unter eigenem Eintrag, auf derselben Seite und mit derselben Aufgabe.
+func (l *List) is(b List) bool {
+	k := listKey(l.URL)
+	return k != "" && l.Allow == b.Allow && l.Classify == b.Classify && (k == listKey(b.URL) || mirrors[b.ID] != "" && k == "adguardteam.github.io/HostlistsRegistry/assets/filter_"+mirrors[b.ID]+".txt")
 }
 
 type listMeta struct {

@@ -1,4 +1,5 @@
 #include "adblock.h"
+#include "listcatalog.h"
 #include "migrate.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -68,13 +69,14 @@ static Import check(const QJsonObject &f, const QJsonObject &c)
     }
     for (const char *k : {"upstreams", "rewrites"}) if (!r.patch.contains(QLatin1String(k))) for (const auto &x : c[QLatin1String(k)].toArray()) ids[x.toObject()["id"].toString()] = tr("deinen jetzigen Einstellungen");
     const auto now = c["lists"].toArray(); const auto pasted = [&](const QString &id) { for (const auto &x : now) if (const auto o = x.toObject(); o["id"] == id && o.value("url").toString().isEmpty()) return true; return false; }; // eingefügte Listen: Ihr Inhalt liegt nur beim Dienst
-    QJsonArray lists; for (const bool allow : {false, true}) {
+    QJsonArray lists, kept; if (!f.contains("whitelist")) for (const auto &x : now) if (x.toObject()["allow"].toBool()) kept << x;
+    for (const bool allow : {false, true}) {
         const QString name = allow ? "whitelist" : "blacklist"; int &n = allow ? r.white : r.black; if (!f.contains(name)) { int i = 0; for (const auto &x : now) if (const auto o = x.toObject(); o["allow"].toBool() == allow) { lists << o; ids[o["id"].toString()] = tr("deinen jetzigen Einstellungen"); r.where << name + QStringLiteral("[%1]").arg(i++); } continue; }
         want(f[name], V::Array, name); const auto a = f[name].toArray(); n = 0;
         for (int i = 0; i < a.size(); ++i) {
             const QString p = name + QStringLiteral("[%1]").arg(i); want(a[i], V::Object, p); auto o = a[i].toObject(); shape(o, {{"id?", V::String}, {"name", V::String}, {"url?", V::String}, {"category?", V::String}, {"on", V::Bool}, {"classify?", V::Bool}, {"allow?", V::Bool}}, p); if (o["name"].toString().trimmed().isEmpty()) bad(p + ".name", tr("Der Name darf nicht leer sein.")); if (o.contains("allow") && o["allow"].toBool() != allow) bad(p + ".allow", tr("Das widerspricht dem Abschnitt „%1“.").arg(name));
             static const QStringList cats{"ads", "tracking", "telemetry", "malware", "other"}; if (!o.contains("category")) o["category"] = "other"; else if (!cats.contains(o["category"].toString())) bad(p + ".category", tr("Möglich sind nur: %1").arg(cats.join(", "))); if (const QString u = o.value("url").toString(); !u.isEmpty()) { const QUrl x(u, QUrl::StrictMode); if (!x.isValid() || x.scheme() != "https" || x.host().isEmpty() || !x.userInfo().isEmpty()) bad(p + ".url", tr("Nur vollständige Adressen mit https:// sind erlaubt.")); }
-            const bool had = o.contains("id"); unique(o, p); if (o.value("url").toString().isEmpty() && !(had && pasted(o["id"].toString()))) { if (!had) bad(p + ".url", tr("Dieses Feld fehlt.")); ++r.dropped; continue; } if (allow) o["allow"] = true; else o.remove("allow"); lists << o; r.where << p; ++n; } }
+            const bool had = o.contains("id"); unique(o, p); if (o.value("url").toString().isEmpty() && !(had && pasted(o["id"].toString()))) { if (!had) bad(p + ".url", tr("Dieses Feld fehlt.")); ++r.dropped; continue; } if (const QString u = o.value("url").toString(); !listcatalog::entered(lists, u).isEmpty() || !listcatalog::entered(kept, u).isEmpty()) continue; /* doppelte Liste: die erste gilt */ if (allow) o["allow"] = true; else o.remove("allow"); lists << o; r.where << p; ++n; } }
     if (r.black >= 0 || r.white >= 0) r.patch["lists"] = lists;
     if (f.contains("rules")) { strings(f["rules"], "rules"); const auto a = f["rules"].toArray(); QString t; for (int i = 0; i < a.size(); ++i) { const QString s = a[i].toString(); if (s.contains('\n') || s.contains('\r')) bad(QStringLiteral("rules[%1]").arg(i), tr("Eine Regel darf nur eine Zeile lang sein.")); t += s + '\n'; } r.patch["own"] = t; r.rules = int(a.size()); }
     if (r.patch.isEmpty()) throw Bad{tr("Die Datei enthält nichts, was sich übernehmen lässt.")}; return r;

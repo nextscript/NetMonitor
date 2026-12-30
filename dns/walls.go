@@ -71,7 +71,7 @@ func (c *Config) adoptWalls() {
 			continue
 		}
 		for _, l := range c.Lists {
-			if l.URL == b.URL {
+			if listKey(l.URL) == listKey(b.URL) {
 				return // schon selbst eingetragen
 			}
 		}

@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Metin dosyaları (*.txt *.hosts);;Tüm dosyalar (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Veya kuralları buraya yapıştır, her satıra bir tane:",
   "Regeln, eine je Zeile:": "Kurallar, her satıra bir tane:",
-  "Setze oder entferne mindestens ein Häkchen.": "En az bir kutuyu işaretle veya işaretini kaldır.",
   "Bitte einen Namen eintragen.": "Lütfen bir ad gir.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Lütfen ya bir adres ya da kurallar gir.",
   "Zeile %1: ": "Satır %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Aracı gizle",
   "&Yes": "&Evet",
   "Cancel": "İptal",
-  "Discard": "Vazgeç"
+  "Discard": "Vazgeç",
+  "Setze mindestens ein Häkchen.": "En az bir kutuyu işaretle.",
+  "Schon eingetragen": "Zaten ekli",
+  "Diese Liste steht schon auf der Blacklist: %1": "Bu liste zaten var (Kara liste): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Bu liste zaten var (Beyaz liste): %1"
  }
 }

@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Tekstbestanden (*.txt *.hosts);;Alle bestanden (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Of plak hier regels, één per regel:",
   "Regeln, eine je Zeile:": "Regels, één per regel:",
-  "Setze oder entferne mindestens ein Häkchen.": "Zet minstens één vinkje aan of uit.",
   "Bitte einen Namen eintragen.": "Voer een naam in.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Geef een adres of regels op.",
   "Zeile %1: ": "Regel %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Widget verbergen",
   "&Yes": "&Ja",
   "Cancel": "Annuleren",
-  "Discard": "Verwerpen"
+  "Discard": "Verwerpen",
+  "Setze mindestens ein Häkchen.": "Zet minstens één vinkje.",
+  "Schon eingetragen": "Al toegevoegd",
+  "Diese Liste steht schon auf der Blacklist: %1": "Deze lijst staat al op de blacklist: %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Deze lijst staat al op de whitelist: %1"
  }
 }

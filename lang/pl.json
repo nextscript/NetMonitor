@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Pliki tekstowe (*.txt *.hosts);;Wszystkie pliki (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Albo wklej tu reguły, po jednej w wierszu:",
   "Regeln, eine je Zeile:": "Reguły, po jednej w wierszu:",
-  "Setze oder entferne mindestens ein Häkchen.": "Zaznacz lub odznacz co najmniej jedno pole.",
   "Bitte einen Namen eintragen.": "Wpisz nazwę.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Podaj adres albo reguły.",
   "Zeile %1: ": "Wiersz %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Ukryj widżet",
   "&Yes": "&Tak",
   "Cancel": "Anuluj",
-  "Discard": "Odrzuć"
+  "Discard": "Odrzuć",
+  "Setze mindestens ein Häkchen.": "Zaznacz co najmniej jedno pole.",
+  "Schon eingetragen": "Już dodano",
+  "Diese Liste steht schon auf der Blacklist: %1": "Ta lista jest już tutaj (Czarna lista): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Ta lista jest już tutaj (Biała lista): %1"
  }
 }

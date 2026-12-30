@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Текстовые файлы (*.txt *.hosts);;Все файлы (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Или вставьте правила сюда, по одному в строке:",
   "Regeln, eine je Zeile:": "Правила, по одному в строке:",
-  "Setze oder entferne mindestens ein Häkchen.": "Поставьте или снимите хотя бы одну галочку.",
   "Bitte einen Namen eintragen.": "Введите название.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Укажите либо адрес, либо правила.",
   "Zeile %1: ": "Строка %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Скрыть виджет",
   "&Yes": "&Да",
   "Cancel": "Отмена",
-  "Discard": "Отменить"
+  "Discard": "Отменить",
+  "Setze mindestens ein Häkchen.": "Поставьте хотя бы одну галочку.",
+  "Schon eingetragen": "Уже добавлен",
+  "Diese Liste steht schon auf der Blacklist: %1": "Этот список уже есть (Чёрный список): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Этот список уже есть (Белый список): %1"
  }
 }

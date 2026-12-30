@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Textové soubory (*.txt *.hosts);;Všechny soubory (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Nebo sem vložte pravidla, jedno na řádek:",
   "Regeln, eine je Zeile:": "Pravidla, jedno na řádek:",
-  "Setze oder entferne mindestens ein Häkchen.": "Zaškrtni nebo odškrtni alespoň jedno políčko.",
   "Bitte einen Namen eintragen.": "Zadejte název.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Zadejte buď adresu, nebo pravidla.",
   "Zeile %1: ": "Řádek %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Skrýt widget",
   "&Yes": "&Ano",
   "Cancel": "Zrušit",
-  "Discard": "Zahodit"
+  "Discard": "Zahodit",
+  "Setze mindestens ein Häkchen.": "Zaškrtni alespoň jedno políčko.",
+  "Schon eingetragen": "Už přidáno",
+  "Diese Liste steht schon auf der Blacklist: %1": "Tento seznam už je zde (Blacklist): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Tento seznam už je zde (Whitelist): %1"
  }
 }

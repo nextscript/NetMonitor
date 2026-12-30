@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -206,6 +207,15 @@ func (a *App) command(q request) (any, error) {
 			id = "own-" + randomID()
 		} else if li := a.cfg().list(id); li == nil || li.URL != "" {
 			return nil, fail("list", id)
+		}
+		text := func(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n")) }
+		for _, li := range a.cfg().Lists { // dieselben Regeln stehen schon in einer anderen eingefügten Liste
+			if li.URL != "" || li.ID == id {
+				continue
+			}
+			if b, err := os.ReadFile(a.lists.file(li.ID)); err == nil && text(string(b)) == text(d.Text) {
+				return nil, fail("duplicate", li.Name)
+			}
 		}
 		s, err := a.lists.importText(id, d.Text, d.Allow)
 		if err != nil {

@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Αρχεία κειμένου (*.txt *.hosts);;Όλα τα αρχεία (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Ή επικολλήστε κανόνες εδώ, έναν ανά γραμμή:",
   "Regeln, eine je Zeile:": "Κανόνες, ένας ανά γραμμή:",
-  "Setze oder entferne mindestens ein Häkchen.": "Επίλεξε ή αποεπίλεξε τουλάχιστον ένα πλαίσιο.",
   "Bitte einen Namen eintragen.": "Συμπληρώστε ένα όνομα.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Δώστε είτε διεύθυνση είτε κανόνες.",
   "Zeile %1: ": "Γραμμή %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Απόκρυψη widget",
   "&Yes": "&Ναι",
   "Cancel": "Άκυρο",
-  "Discard": "Απόρριψη"
+  "Discard": "Απόρριψη",
+  "Setze mindestens ein Häkchen.": "Επίλεξε τουλάχιστον ένα πλαίσιο.",
+  "Schon eingetragen": "Έχει ήδη προστεθεί",
+  "Diese Liste steht schon auf der Blacklist: %1": "Αυτή η λίστα υπάρχει ήδη (Μαύρη λίστα): %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Αυτή η λίστα υπάρχει ήδη (Λευκή λίστα): %1"
  }
 }

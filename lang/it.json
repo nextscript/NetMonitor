@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "File di testo (*.txt *.hosts);;Tutti i file (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Oppure incolla qui le regole, una per riga:",
   "Regeln, eine je Zeile:": "Regole, una per riga:",
-  "Setze oder entferne mindestens ein Häkchen.": "Seleziona o deseleziona almeno una casella.",
   "Bitte einen Namen eintragen.": "Inserisci un nome.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Indica un indirizzo oppure delle regole.",
   "Zeile %1: ": "Riga %1: ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Nascondi widget",
   "&Yes": "&Sì",
   "Cancel": "Annulla",
-  "Discard": "Scarta"
+  "Discard": "Scarta",
+  "Setze mindestens ein Häkchen.": "Seleziona almeno una casella.",
+  "Schon eingetragen": "Già aggiunta",
+  "Diese Liste steht schon auf der Blacklist: %1": "Questa lista è già nella blacklist: %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Questa lista è già nella whitelist: %1"
  }
 }

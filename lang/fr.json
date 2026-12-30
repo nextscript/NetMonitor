@@ -756,7 +756,6 @@
   "Textdateien (*.txt *.hosts);;Alle Dateien (*)": "Fichiers texte (*.txt *.hosts);;Tous les fichiers (*)",
   "Oder Regeln hier einfügen, eine je Zeile:": "Ou colle des règles ici, une par ligne :",
   "Regeln, eine je Zeile:": "Règles, une par ligne :",
-  "Setze oder entferne mindestens ein Häkchen.": "Coche ou décoche au moins une case.",
   "Bitte einen Namen eintragen.": "Saisis un nom.",
   "Bitte entweder eine Adresse oder Regeln angeben.": "Indique soit une adresse, soit des règles.",
   "Zeile %1: ": "Ligne %1 : ",
@@ -2145,6 +2144,10 @@
   "Widget ausblenden": "Masquer le widget",
   "&Yes": "&Oui",
   "Cancel": "Annuler",
-  "Discard": "Ignorer"
+  "Discard": "Ignorer",
+  "Setze mindestens ein Häkchen.": "Coche au moins une case.",
+  "Schon eingetragen": "Déjà ajoutée",
+  "Diese Liste steht schon auf der Blacklist: %1": "Cette liste figure déjà dans la liste noire : %1",
+  "Diese Liste steht schon auf der Whitelist: %1": "Cette liste figure déjà dans la liste blanche : %1"
  }
 }

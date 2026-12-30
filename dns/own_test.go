@@ -295,3 +295,29 @@ func TestCatalogMatchesBuiltins(t *testing.T) {
 		eq(t, strings.Contains(string(b), fmt.Sprintf("{%q, %q, %q, %q, ", l.ID, l.Name, l.Category, l.URL)), true, l.ID)
 	}
 }
+
+func TestListOnce(t *testing.T) {
+	for _, x := range [][2]string{
+		{hagezi + "multi.txt", "https://cdn.jsdelivr.net/gh/HaGeZi/dns-blocklists@latest/adblock/multi.txt"},
+		{hagezi + "multi.txt", "https://github.com/hagezi/dns-blocklists/raw/refs/heads/main/adblock/multi.txt"},
+		{"https://small.oisd.nl/", "http://www.small.oisd.nl"},
+	} {
+		eq(t, listKey(x[0]), listKey(x[1]), x[1])
+	}
+	eq(t, listKey(hagezi+"multi.txt") == listKey(hagezi+"pro.txt"), false, "verschieden")
+	eq(t, listKey("https://a.example/l?x=1") == listKey("https://a.example/l?x=2"), false, "Abfrage")
+	for _, u := range []string{hagezi + "multi.txt", "https://adguardteam.github.io/HostlistsRegistry/assets/filter_34.txt"} {
+		c := &Config{Lists: []List{{ID: "own", Name: "Meine", URL: u}}}
+		c.applyProfile("normal")
+		n := 0
+		for _, l := range c.Lists {
+			if l.ID == "own" || l.ID == "hagezi-normal" {
+				n++
+			}
+		}
+		eq(t, n, 1, u)
+		eq(t, c.list("own").On, true, u)
+		c.applyProfile("light")
+		eq(t, c.list("own").On, true, "eigene Listen bleiben an")
+	}
+}
