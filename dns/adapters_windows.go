@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
@@ -194,15 +193,15 @@ type Switcher struct {
 }
 
 func newSwitcher(dir string) *Switcher {
-	s := &Switcher{file: filepath.Join(dir, "adapters.json"), list: adapters}
-	if b, err := os.ReadFile(s.file); err == nil {
-		_ = json.Unmarshal(b, &s.own)
+	s := &Switcher{file: filepath.Join(dir, "adapters"+ext), list: adapters}
+	_ = migrate(dir) // auch „restore“ und „uninstall“ kommen hier zuerst vorbei
+	if ok, _ := get(s.file, kindAdapters, &s.own, nil); !ok {
+		_ = json.Unmarshal(legacy(dir, "adapters.json"), &s.own)
 	}
 	return s
 }
 func (s *Switcher) save() error {
-	b, _ := json.Marshal(s.own)
-	return writeFile(s.file, b)
+	return put(s.file, kindAdapters, s.own)
 }
 func (s *Switcher) find(guid string) *owned {
 	for i := range s.own {

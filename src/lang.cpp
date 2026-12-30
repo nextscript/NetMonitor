@@ -2,6 +2,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QPointer>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
@@ -41,7 +42,7 @@ QString choose(const QString &wanted, const QString &dir, const QStringList &sys
 }
 void install(const QString &wanted, const QString &dir)
 {
-    const QString id = choose(wanted, dir, QLocale::system().uiLanguages()); auto *t = new PackTranslator(qApp); QString loc = "de";
+    const QString id = choose(wanted, dir, QLocale::system().uiLanguages()); static QPointer<QTranslator> before; delete before; auto *t = new PackTranslator(qApp); before = t; /* sonst schiene die vorige Sprache durch */ QString loc = "de";
     if (id == "de") t->texts = {{"&Yes", "&Ja"}, {"Cancel", "Abbrechen"}, {"Discard", "Verwerfen"}}; // Knöpfe, die Qt selbst beschriftet
     else { if (id != "en") read(dir + "/en.json", nullptr, nullptr, &t->texts); read(dir + "/" + id + ".json", nullptr, &loc, &t->texts); } // fehlende Texte erscheinen auf Englisch
     if (const QLocale sys = QLocale::system(), l(loc); l.language() != QLocale::C) QLocale::setDefault(l.language() == sys.language() ? sys : l);

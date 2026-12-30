@@ -64,7 +64,7 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Auf Wunsch für alle Programme und Browser erzwungen: Bekannte fremde DNS-Server werden dann gesperrt, solange NetMonitor läuft
 - Cache mit Vorabruf, SafeSearch und Freigabe für andere Geräte im Heimnetz
 - Einstellbar sind Sperrmodus (Standard, Null-IP, NXDOMAIN, REFUSED oder eigene IP), TTL-Grenzen, optimistischer Cache, Upstream-Timeout, Bootstrap-DNS-Server und Ratenlimit
-- Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln stehen lesbar in `adblock.json` und lassen sich exportieren und importieren
+- Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln lassen sich als lesbare `adblock.json` exportieren, bearbeiten und wieder importieren
 - Ab Werk ausgeschaltet. Beim Ausschalten bekommt Windows seinen alten DNS-Server zurück.
 
 **Grenzen:** Ein DNS-Filter sperrt nur ganze Domains. Werbung in YouTube-Videos kommt von denselben Servern wie die Videos und bleibt. Die Zahl der Sperrungen zählt DNS-Anfragen, nicht einzelne Anzeigen. Ein im Browser fest eingestellter DNS-Anbieter muss dort abgeschaltet werden.
@@ -106,9 +106,9 @@ Beim ersten Start gelten Programme, die in der ersten Minute online sind, als er
 - Misst mehrere Ziele gleichzeitig, über 1 bis 60 Minuten oder bis zum Stopp, alle 0,25 bis 5 Sekunden
 - Zeigt Median, P95, Schwankung und Timeouts und erkennt, ob ein Ausfall am Router oder dahinter liegt
 - Lasttest auf Wunsch: Wie stark steigen die Antwortzeiten bei vollem Download und Upload?
-- Erweiterte Messwerte auf Wunsch: P99, Verteilung, Erfolgsquote, Zeit zwischen Ausfällen, schlechteste Minute, Trend und Erholung nach Last. Auch als CSV oder JSON.
+- Erweiterte Messwerte auf Wunsch: P99, Verteilung, Erfolgsquote, Zeit zwischen Ausfällen, schlechteste Minute, Trend und Erholung nach Last. Auch als CSV oder `.cbor.zst`.
 - Kann auch die HTTPS-Antwortzeit eines eigenen Servers messen. Dafür genügt eine Adresse, die mit Status 204 antwortet.
-- Export als CSV und JSON, auf Wunsch anonymisiert
+- Export als CSV und `.cbor.zst`, auf Wunsch anonymisiert
 
 ### Diagnose: den Fehler finden
 

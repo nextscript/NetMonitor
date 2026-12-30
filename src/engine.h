@@ -27,7 +27,7 @@ public:
     void start(const QString &geoDir);
     void shutdown();
     void demo(const QString &geoDir);               // erfundener Verkehr für Bildschirmfotos, ohne Netz und Firewall
-    void save() { m_soon.stop(); cfg.save(); } void saveSoon() { m_soon.start(400); } // Ziehen an Spalten soll nicht bei jedem Bildpunkt schreiben
+    void save(); void saveSoon() { m_soon.start(400); } // Ziehen an Spalten soll nicht bei jedem Bildpunkt schreiben
 
     const FlowTable &table() const { return m_table; }
     std::vector<Adapter> adapterList() const { return m_adapters; }
@@ -120,7 +120,7 @@ private:
     void startPing(int which, const QString &ip); void answered(int target, qint64 t, bool ok);
     void updateModes(const std::vector<ConnRow> &rows); void applyModes(); QMap<QString, shape::Band> effectiveBands() const; bool startCatch(QString *error); void stopCatch(); void catchRules(); void cutDirect(); static QString driverDir();
     modes::Active m_modes; QSet<QString> m_known; QHash<QString, modes::Kind> m_kinds; QHash<QString, qint64> m_modeSeen; std::unique_ptr<Pinger> m_more[2]; redirect::Catcher m_catch;
-    std::unique_ptr<Pinger> m_ping[2]; LineStats m_line[2]; diag::OutageDetector m_outage; shape::Driver m_shaper; shape::Driver::State m_shapeState; QString m_shapeError; QStringList m_shapeKeys; QHash<QString, int> m_shapeIds; QHash<quint32, std::pair<int, qint64>> m_shapePorts; QString m_gateway; struct Seen { quint64 down, up; }; QHash<quint64, Seen> m_seen; QHash<QString, History::Program> m_use; double m_minDown = 0, m_minUp = 0; qint64 m_minute = 0;
+    std::unique_ptr<Pinger> m_ping[2]; LineStats m_line[2]; diag::OutageDetector m_outage; shape::Driver m_shaper; shape::Driver::State m_shapeState; QString m_shapeError, m_saveError; QStringList m_shapeKeys; QHash<QString, int> m_shapeIds; QHash<quint32, std::pair<int, qint64>> m_shapePorts; QString m_gateway; struct Seen { quint64 down, up; }; QHash<quint64, Seen> m_seen; QHash<QString, History::Program> m_use; double m_minDown = 0, m_minUp = 0; qint64 m_minute = 0;
     Geo m_geo; FlowTable m_table; Capture m_capture; Firewall m_fw; Router m_router;
     std::vector<Adapter> m_adapters; QString m_adapter; bool m_panic = false, m_learning = false, m_running = false;
     QTimer m_drain, m_poll, m_tick, m_soon; qint64 m_started = 0; int m_ticks = 0; std::unique_ptr<QThread> m_namer, m_cleaner; GoneList m_goneList; QString m_told; void cleanRules(); QSet<QString> m_onceOut, m_onceIn; mutable QSet<QString> m_asked;

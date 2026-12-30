@@ -43,7 +43,7 @@ Windows programı bildirdiği ölçüde sorgu geçmişi ve program özeti. Yaln�
 İstersen tüm programlar ve tarayıcılar için zorunlu: bilinen yabancı DNS sunucuları NetMonitor çalıştığı sürece engellenir
 Ön yüklemeli önbellek, SafeSearch ve ev ağındaki diğer cihazlarla paylaşım
 Engelleme kipi (standart, boş IP, NXDOMAIN, REFUSED veya özel IP), TTL sınırları, iyimser önbellek, zaman aşımı, önyükleme DNS sunucuları ve sorgu sınırı ayarlanabilir
-Ayarlar, engelleme listeleri, izin listeleri ve kendi kuralların okunabilir bir `adblock.json` dosyasında durur, dışa ve içe aktarılabilir
+Ayarlar, engelleme listeleri, izin listeleri ve kendi kuralların okunabilir bir `adblock.json` olarak dışa aktarılabilir, düzenlenip yeniden içe aktarılabilir
 Varsayılan olarak kapalı. Kapatınca Windows eski DNS sunucusunu geri alır.
 **Sınırlar:** DNS filtresi yalnızca tüm alan adlarını engeller. YouTube videolarındaki reklamlar videolarla aynı sunuculardan gelir ve kalır. Engelleme sayısı DNS sorgularını sayar, tek tek reklamları değil. Tarayıcıda sabit ayarlı bir DNS sağlayıcısı orada kapatılmalıdır.
 Metin alanı ve renkli kurallarla kendi kuralların sekmesi
@@ -74,9 +74,9 @@ Yönlendirici ve internetin yanıt süreleri yan yana, burada örnek değerlerle
 Birden çok hedefi aynı anda ölçer; 1 ila 60 dakika boyunca veya durdurana kadar, 0,25 ila 5 saniyede bir
 Medyan, P95, dalgalanma ve zaman aşımlarını gösterir; kesintinin yönlendiricide mi yoksa ötesinde mi olduğunu anlar
 İsteğe bağlı yük testi: tam indirme ve yüklemede yanıt süreleri ne kadar artıyor?
-İsteğe bağlı gelişmiş ölçümler: P99, dağılım, başarı oranı, kesintiler arası süre, en kötü dakika, eğilim ve yük sonrası toparlanma. CSV veya JSON olarak da.
+İsteğe bağlı gelişmiş ölçümler: P99, dağılım, başarı oranı, kesintiler arası süre, en kötü dakika, eğilim ve yük sonrası toparlanma. CSV veya `.cbor.zst` olarak da.
 Kendi sunucunun HTTPS yanıt süresini de ölçebilir. 204 durumuyla yanıt veren bir adres yeterlidir.
-CSV ve JSON olarak dışa aktarma, istenirse anonim
+CSV ve `.cbor.zst` olarak dışa aktarma, istenirse anonim
 Tanılama: arızayı bul
 Sinyal gücü ve kanal yüküyle Wi-Fi görünümü
 Wi-Fi görünümü, burada örnek değerlerle.

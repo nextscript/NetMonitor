@@ -26,6 +26,7 @@ type response struct {
 	OK     bool   `json:"ok"`
 	Code   string `json:"code,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	Path   string `json:"path,omitempty"`
 	Result any    `json:"result,omitempty"`
 }
 
@@ -58,7 +59,7 @@ func (a *App) serveIPC(l net.Listener) {
 					v, err := a.command(q)
 					var f *Fail
 					if errors.As(err, &f) {
-						r.Code, r.Detail = f.Code, f.Detail
+						r.Code, r.Detail, r.Path = f.Code, f.Detail, f.Path
 					} else if err != nil {
 						r.Code, r.Detail = "error", err.Error()
 					} else {
@@ -262,6 +263,12 @@ func (a *App) command(q request) (any, error) {
 		}
 		_, local := a.srv.localServers(c, n)
 		return map[string]any{"name": n, "verdict": v, "rewrite": m != nil || to != "", "target": to, "answer": rule, "only": only, "local": local, "active": active}, nil
+	case "old.clean": // auf Wunsch: alte JSON-Dateien nach der Umstellung löschen
+		if err := cleanOld(a.dir); err != nil {
+			return nil, fail("write", err)
+		}
+		a.old.Store(0)
+		return a.status(), nil
 	case "own.check": // eigene Regeln prüfen, ohne sie zu speichern
 		var d struct{ Text string }
 		if err := in(&d); err != nil {
@@ -393,6 +400,9 @@ type Status struct {
 	V6        bool      `json:"v6"`
 	LanError  string    `json:"lanError,omitempty"`
 	Damaged   string    `json:"damaged,omitempty"`
+	Previous  bool      `json:"previous,omitempty"`
+	Storage   string    `json:"storage,omitempty"`
+	Old       int64     `json:"old,omitempty"` // Bytes im Altbestand, der gelöscht werden darf
 	Resolvers []peerRow `json:"resolvers"`
 	Degraded  bool      `json:"degraded"`
 	Cache     int       `json:"cache"`
@@ -410,7 +420,7 @@ type Status struct {
 
 func (a *App) status() *Status {
 	c := a.cfg()
-	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != ""}
+	s := &Status{Version: Version, Config: c.Version, On: c.On, Filter: c.Filter, Addrs: a.srv.listening(), Bypass: a.bypass.Load(), LanError: a.lanBad, Damaged: a.damaged, Storage: a.storage, Old: a.old.Load(), Previous: a.previous, Rules: a.lists.cur.Load().Count, Auto: autostart(), Local: a.net.Load().servers, Up: int64(time.Since(a.began).Seconds()), Dry: a.dry, V6: a.v6 != ""}
 	s.Active = len(s.Addrs) > 0
 	if c.paused(time.Now()) {
 		s.Pause = c.PauseUntil
@@ -440,4 +450,4 @@ func (a *App) status() *Status {
 	return s
 }
 
-func lowMemory() { debug.SetGCPercent(40); debug.SetMemoryLimit(700 << 20) }
+func lowMemory() { debug.SetGCPercent(40); debug.SetMemoryLimit(1500 << 20) }

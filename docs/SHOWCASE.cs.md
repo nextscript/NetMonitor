@@ -64,7 +64,7 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Na přání vynuceno pro všechny programy a prohlížeče: známé cizí DNS servery jsou pak blokované, dokud běží NetMonitor
 - Mezipaměť s předběžným načítáním, SafeSearch a sdílení s dalšími zařízeními v domácí síti
 - Nastavit lze režim blokování (výchozí, nulová IP, NXDOMAIN, REFUSED nebo vlastní IP), limity TTL, optimistickou mezipaměť, časový limit, bootstrap DNS servery a limit dotazů
-- Nastavení, seznamy blokování a povolených a vlastní pravidla jsou v čitelném souboru `adblock.json`, který lze exportovat a importovat
+- Nastavení, seznamy blokování a povolených a vlastní pravidla lze exportovat do čitelného souboru `adblock.json`, upravit a znovu importovat
 - Ve výchozím stavu vypnuto. Při vypnutí dostanou Windows zpět starý DNS server.
 
 **Omezení:** filtr DNS blokuje jen celé domény. Reklamy ve videích na YouTube přicházejí ze stejných serverů jako videa a zůstanou. Počet blokování znamená dotazy DNS, ne jednotlivé reklamy. Poskytovatele DNS pevně nastaveného v prohlížeči je nutné vypnout tam.
@@ -106,9 +106,9 @@ Při prvním spuštění se programy, které jsou online v první minutě, pova�
 - Měří více cílů najednou, 1 až 60 minut nebo do zastavení, každých 0,25 až 5 sekund
 - Ukazuje medián, P95, kolísání a vypršení času a pozná, zda je výpadek u routeru, nebo až za ním
 - Volitelný test zátěže: o kolik vzrostou doby odezvy při plném stahování a odesílání?
-- Na přání rozšířené hodnoty: P99, rozložení, úspěšnost, doba mezi výpadky, nejhorší minuta, trend a zotavení po zátěži. Také jako CSV nebo JSON.
+- Na přání rozšířené hodnoty: P99, rozložení, úspěšnost, doba mezi výpadky, nejhorší minuta, trend a zotavení po zátěži. Také jako CSV nebo `.cbor.zst`.
 - Umí měřit i dobu odezvy HTTPS vlastního serveru. Stačí adresa, která odpoví stavem 204.
-- Export do CSV a JSON, na přání anonymně
+- Export do CSV a `.cbor.zst`, na přání anonymně
 
 ### Diagnostika: najít chybu
 

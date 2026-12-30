@@ -1,6 +1,7 @@
 #include "history.h"
 #include "packet.h"
 #include <bit>
+#include <QCborMap>
 #include <QDateTime>
 #include <QJsonDocument>
 #include <QSqlError>
@@ -8,13 +9,21 @@
 #include <QVariant>
 #include <QUuid>
 
+static QByteArray blob(const QJsonObject &o) { return QCborValue(QCborMap::fromJsonObject(o)).toCbor(); }
+/** Frühere Fassungen legten Einstellungen der Tests als Text ab: einmal umwandeln, geprüft und in einem Zug. */
+static void upgrade(QSqlDatabase &db)
+{
+    for (const auto &[table, col] : {std::pair{"stability", "settings"}, std::pair{"stabilityinfo", "info"}}) {
+        QSqlQuery q(db); std::vector<std::pair<qint64, QByteArray>> l; if (!q.exec(QString("SELECT start,%2 FROM %1 WHERE typeof(%2)='text'").arg(table, col))) continue; while (q.next()) { const auto d = QJsonDocument::fromJson(q.value(1).toString().toUtf8()); const QByteArray b = blob(d.object()); if (d.isObject() && QCborValue::fromCbor(b).toMap().toJsonObject() == d.object()) l.emplace_back(q.value(0).toLongLong(), b); } q.finish(); if (l.empty() || !db.transaction()) continue;
+        bool ok = true; for (const auto &[start, b] : l) { QSqlQuery w(db); w.prepare(QString("UPDATE %1 SET %2=? WHERE start=?").arg(table, col)); w.addBindValue(b); w.addBindValue(start); ok = ok && w.exec(); } if (!ok || !db.commit()) db.rollback(); }
+}
 static qint64 dayOf(qint64 t) { const QDate d = QDateTime::fromSecsSinceEpoch(t).date(); return d.year() * 10000 + d.month() * 100 + d.day(); }
 bool History::open(const QString &file) { close(); m_file = file; return connect(); }
 bool History::connect()
 {
     disconnect(); m_name = QUuid::createUuid().toString(); m_db = QSqlDatabase::addDatabase("QSQLITE", m_name); m_db.setDatabaseName(m_file); m_db.setConnectOptions("QSQLITE_BUSY_TIMEOUT=1000"); if (!m_db.open()) { m_error = m_db.lastError().text(); return false; }
     QSqlQuery q(m_db); for (const char *s : {"PRAGMA journal_mode=WAL", "PRAGMA synchronous=NORMAL", "CREATE TABLE IF NOT EXISTS minute(t INTEGER PRIMARY KEY, down REAL, up REAL, ping REAL, jitter REAL, loss REAL)", "CREATE TABLE IF NOT EXISTS usage(day INTEGER, name TEXT, down REAL, up REAL, PRIMARY KEY(day, name)) WITHOUT ROWID", "CREATE TABLE IF NOT EXISTS contact(day INTEGER, name TEXT, service TEXT, org TEXT, country TEXT, asn INTEGER, hours INTEGER, down REAL, up REAL, PRIMARY KEY(day, name, service)) WITHOUT ROWID", "CREATE TABLE IF NOT EXISTS outage(start INTEGER PRIMARY KEY, end INTEGER, router INTEGER)", "CREATE TABLE IF NOT EXISTS test(t INTEGER PRIMARY KEY, down REAL, up REAL, ping REAL, added REAL)", "CREATE TABLE IF NOT EXISTS stability(start INTEGER PRIMARY KEY, id TEXT, settings TEXT)", "CREATE TABLE IF NOT EXISTS stabilityinfo(start INTEGER PRIMARY KEY, info TEXT)", "CREATE TABLE IF NOT EXISTS probe(start INTEGER, target INTEGER, seq INTEGER, t INTEGER, segment INTEGER, status INTEGER, ms REAL, phase INTEGER, down REAL, up REAL, code INTEGER, first INTEGER, PRIMARY KEY(start, target, seq)) WITHOUT ROWID"}) if (!q.exec(s)) { m_error = q.lastError().text(); q.finish(); m_db.close(); return false; }
-    return true;
+    upgrade(m_db); return true;
 }
 void History::close() { flush(); m_pending.clear(); m_file.clear(); disconnect(); }
 bool History::failed(const QSqlQuery &q) { m_error = q.lastError().text(); return false; }
@@ -87,9 +96,9 @@ bool History::addOutage(const Outage &o) { return put([this, o] { QSqlQuery q(m_
 std::vector<History::Outage> History::outages(int n) const { std::vector<Outage> r; if (!ok()) return r; QSqlQuery q(m_db); q.prepare("SELECT start,end,router FROM outage ORDER BY start DESC LIMIT ?"); q.addBindValue(n); q.exec(); while (q.next()) r.push_back({q.value(0).toLongLong(), q.value(1).toLongLong(), q.value(2).toBool()}); return r; }
 bool History::addTest(const Test &t) { return put([this, t] { QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO test VALUES(?,?,?,?,?)"); q.addBindValue(t.t); q.addBindValue(t.down); q.addBindValue(t.up); q.addBindValue(t.ping); q.addBindValue(t.added); return q.exec() || failed(q); }); }
 std::vector<History::Test> History::tests(int n) const { std::vector<Test> r; if (!ok()) return r; QSqlQuery q(m_db); q.prepare("SELECT t,down,up,ping,added FROM test ORDER BY t DESC LIMIT ?"); q.addBindValue(n); q.exec(); while (q.next()) r.push_back({q.value(0).toLongLong(), q.value(1).toDouble(), q.value(2).toDouble(), q.value(3).toDouble(), q.value(4).toDouble()}); return r; }
-bool History::addSession(qint64 start, const QString &id, const QJsonObject &s) { if (!ok()) return false; QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO stability VALUES(?,?,?)"); q.addBindValue(start); q.addBindValue(id); q.addBindValue(QString::fromUtf8(QJsonDocument(s).toJson(QJsonDocument::Compact))); if (q.exec()) return true; m_error = q.lastError().text(); return false; }
-bool History::addSessionInfo(qint64 start, const QJsonObject &o) { if (!ok()) return false; return put([this, start, o] { QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO stabilityinfo VALUES(?,?)"); q.addBindValue(start); q.addBindValue(QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Compact))); return q.exec() || failed(q); }); }
-QJsonObject History::sessionInfo(qint64 start) const { if (!ok()) return {}; QSqlQuery q(m_db); q.prepare("SELECT info FROM stabilityinfo WHERE start=?"); q.addBindValue(start); return q.exec() && q.next() ? QJsonDocument::fromJson(q.value(0).toString().toUtf8()).object() : QJsonObject(); }
+bool History::addSession(qint64 start, const QString &id, const QJsonObject &s) { if (!ok()) return false; QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO stability VALUES(?,?,?)"); q.addBindValue(start); q.addBindValue(id); q.addBindValue(blob(s)); if (q.exec()) return true; m_error = q.lastError().text(); return false; }
+bool History::addSessionInfo(qint64 start, const QJsonObject &o) { if (!ok()) return false; return put([this, start, o] { QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO stabilityinfo VALUES(?,?)"); q.addBindValue(start); q.addBindValue(blob(o)); return q.exec() || failed(q); }); }
+QJsonObject History::sessionInfo(qint64 start) const { if (!ok()) return {}; QSqlQuery q(m_db); q.prepare("SELECT info FROM stabilityinfo WHERE start=?"); q.addBindValue(start); return q.exec() && q.next() ? QCborValue::fromCbor(q.value(0).toByteArray()).toMap().toJsonObject() : QJsonObject(); }
 bool History::addProbes(qint64 start, const std::vector<stab::Row> &rows)
 {
     if (!ok()) return false; if (!m_db.transaction()) { m_error = m_db.lastError().text(); return false; } QSqlQuery q(m_db); q.prepare("INSERT OR REPLACE INTO probe VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"); const auto n = [](double v) { return v < 0 ? QVariant() : QVariant(v); };

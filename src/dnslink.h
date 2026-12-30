@@ -31,7 +31,7 @@ public:
     State state() const { return m_state; } bool on() const { return m_state == Online && status["on"].toBool(); } bool filtering() const { return on() && status["filter"].toBool() && status["pause"].toDouble() == 0; } bool strict() const { return filtering() && config["strict"].toBool(); } bool busy() const { return m_busy; }
     QStringList troubles() const;                   // was gerade nicht stimmt, in Worten
     static QString explain(const QString &code, const QString &detail); static QString exe();
-    QJsonObject status, config; QStringList strictAddrs; // bekannte DNS-Server, die andere Programme nicht erreichen sollen
+    QJsonObject status, config; QString place; /* Stelle in den Einstellungen, die der letzte Fehler meint */ QStringList strictAddrs; // bekannte DNS-Server, die andere Programme nicht erreichen sollen
     std::function<QJsonObject(const QString &cmd, const QJsonObject &data)> fake; // Tests und Beispieldaten: Antwort ohne Dienst
 signals:
     void polled(); void configured(); void switched(bool strict); // Programme dürfen (nicht) mehr selbst DNS-Server fragen
@@ -40,6 +40,4 @@ private:
     struct Call { Done done; QTimer *timer; QByteArray line; };
     QLocalSocket *m_socket; QByteArray m_in; QHash<qint64, Call> m_calls; qint64 m_next = 0; State m_state = None; QTimer m_timer; QSet<QObject *> m_watchers; bool m_busy = false, m_polling = false, m_was = false, m_running = false; double m_version = -1; QString m_pipe;
 };
-/** adblock.json: Einstellungen, Sperrlisten, Erlaubnislisten und eigene Regeln (Zeile für Zeile) in lesbarer Form. */
-namespace adblock { QString file(); QJsonObject pack(QJsonObject config); QJsonObject unpack(const QJsonObject &file); bool save(const QJsonObject &config); } // unpack: Änderung für den Dienst, leer: fremde Datei
 void dnsDemo(DnsLink &l); // Beispieldaten für Bilder und Oberflächentests, ohne Dienst

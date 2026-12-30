@@ -260,7 +260,7 @@ func main() {
 			_ = m.Disconnect()
 		}
 		if err == nil {
-			err = os.RemoveAll(dataDir())
+			err = errors.Join(os.RemoveAll(dataDir()), os.RemoveAll(archiveDir(dataDir())))
 		}
 	case "console": // zum Entwickeln: eigener Port, eigene Pipe, keine Änderung an Windows
 		f := flag.NewFlagSet("console", flag.ExitOnError)

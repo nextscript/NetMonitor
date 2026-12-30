@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "rulestore.h"
+#include "store.h"
 #include "winsys.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -33,7 +34,7 @@ void Engine::start(const QString &geoDir)
 {
     m_running = true; m_started = QDateTime::currentMSecsSinceEpoch(); m_learning = !cfg.learned; paths.watch();
     m_fw.onDrop = [this](const Firewall::Drop &d) { QMetaObject::invokeMethod(this, [this, d] { if (d.threat) threatDrop(d); else if (d.fence) { noteBlocked(d.path, d.ip, m_table.name(Ip::parse(d.ip)), d.inbound); emit fenceChanged(); } else wantPermission(d); }, Qt::QueuedConnection); }; m_dataDir = geoDir;
-    connect(&dns, &DnsLink::switched, this, [this] { if (m_running) applyRules(); }); connect(&dns, &DnsLink::configured, this, [this] { adblock::save(dns.config); }); dns.begin(true);
+    connect(&dns, &DnsLink::switched, this, [this] { if (m_running) applyRules(); }); dns.begin(true);
     connect(&m_fence, &fence::Guard::changed, this, [this] { m_fw.setFence(m_fence.filters()); m_router.recheck(); if (!m_fence.error().isEmpty()) emit message(m_fence.error(), true); emit fenceChanged(); });
     threats.start(QFileInfo(Config::file()).absolutePath() + "/threat");
     if (m_learning && cfg.ask) emit message(tr("Erster Start: Programme, die in der nächsten Minute online sind, gelten als erlaubt. Danach fragt NetMonitor bei jedem neuen."), false);
@@ -50,8 +51,8 @@ void Engine::start(const QString &geoDir)
     m_backup.setSingleShot(true); connect(&m_backup, &QTimer::timeout, this, [this] { rulestore::snapshot(backupDir(), cfg.firewallJson(), QDateTime::currentMSecsSinceEpoch()); }); m_backup.start(2000);
     m_quota.load(cfg.quotaState); for (auto i = cfg.limits.begin(); i != cfg.limits.end(); ++i) for (int p = 0; p < 3; ++p) m_quota.seed(i.key(), p, history.used(i.key(), Quota::begin(p, m_started / 1000)), m_started / 1000); if (limitRules(m_started / 1000)) applyRules();
     if (cfg.shape.on && !startShaper()) emit message(tr("Bandbreitensteuerung ist nicht aktiv. %1").arg(m_shapeError), true);
-    startPings(); connect(&home, &home::Home::trusted, this, [this](const QString &id) { cfg.fritzTrust = id; save(); }); home.setLogin(cfg.fritzUser, cfg.fritzPass, cfg.fritzHost, cfg.fritzTrust); home.setLookup(cfg.wanLookup); home.start(geoDir, QFileInfo(Config::file()).absolutePath() + "/home.json");
-    applyBurstLimit(); connect(this, &Engine::historyChanged, this, &Engine::applyBurstLimit); m_drain.start(100); m_poll.start(500); m_tick.start(1000);
+    startPings(); connect(&home, &home::Home::trusted, this, [this](const QString &id) { cfg.fritzTrust = id; save(); }); home.setLogin(cfg.fritzUser, cfg.fritzPass, cfg.fritzHost, cfg.fritzTrust); home.setLookup(cfg.wanLookup); home.start(geoDir, QFileInfo(Config::file()).absolutePath() + "/home" + store::Ext);
+    applyBurstLimit(); connect(this, &Engine::historyChanged, this, &Engine::applyBurstLimit); m_drain.start(100); m_poll.start(500); m_tick.start(1000); for (const auto &t : store::complaints()) emit message(t, true);
 }
 void Engine::demo(const QString &geoDir)
 {
@@ -69,6 +70,7 @@ void Engine::demo(const QString &geoDir)
     connect(&m_drain, &QTimer::timeout, this, [this, rows, of, me, n = 0]() mutable { const qint64 at = QDateTime::currentMSecsSinceEpoch(); ++n; for (size_t i = 0; i < rows.size(); ++i) for (int out : {0, 1}) { const double kb = out ? hosts[size_t(of[i])].up : hosts[size_t(of[i])].down; const int every = kb > 30 ? 2 : kb > 5 ? 5 : 11; if (kb <= 0 || (n + int(i) * 3 + out) % every) continue; Packet p; p.proto = 6; p.ts = at; p.len = quint32(kb * 100 * every); const auto &r = rows[i]; p.src = out ? me : r.rip; p.dst = out ? r.rip : me; p.sport = out ? r.lport : r.rport; p.dport = out ? r.rport : r.lport; m_table.add(p); } if (auto r = m_table.takePackets(); !r.empty()) emit packets(r); }); disconnect(&m_drain, &QTimer::timeout, this, &Engine::drain); m_drain.start(100);
     disconnect(&m_tick, &QTimer::timeout, this, &Engine::tick); connect(&m_tick, &QTimer::timeout, this, [this, ping, k = 60]() mutable { const qint64 at = QDateTime::currentMSecsSinceEpoch(); ping(at, k++); m_table.tick(at); emit pinged(true, m_line[0].v.back().ms); emit pinged(false, m_line[1].v.back().ms); emit updated(); }); m_tick.start(1000);
 }
+void Engine::save() { m_soon.stop(); QString e; const bool ok = cfg.save(Config::file(), &e); if (!ok && e != m_saveError) emit message(tr("Einstellungen lassen sich nicht speichern: %1").arg(e), true); m_saveError = ok ? QString() : e; }
 void Engine::shutdown()
 {
     if (!m_running) return;

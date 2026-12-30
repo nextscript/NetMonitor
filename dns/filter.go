@@ -13,8 +13,6 @@ import (
 // Reihenfolge zugleich Rang: Steht eine Domain in mehreren Listen, zählt die erste passende Kategorie.
 var categories = []string{"malware", "telemetry", "tracking", "ads", "other"}
 
-const MaxLists = 60
-
 func catIndex(c string) int {
 	for i, x := range categories {
 		if x == c {
@@ -34,12 +32,84 @@ const (
 	kinds
 )
 
-type masks [kinds]uint64 // je Art: welche Listen diese Regel enthalten
+// listSet ist eine Menge von Listen, ein Bit je Liste, so lang wie nötig. Wird nie verändert, nur ersetzt.
+type listSet []uint64
+
+func oneList(i int) listSet { return listSet(nil).with(i) }
+func (s listSet) with(i int) listSet {
+	n := make(listSet, max(len(s), i>>6+1))
+	copy(n, s)
+	n[i>>6] |= 1 << (i & 63)
+	return n
+}
+func (s listSet) has(i int) bool { return i>>6 < len(s) && s[i>>6]&(1<<(i&63)) != 0 }
+func (s listSet) any() bool {
+	for _, w := range s {
+		if w != 0 {
+			return true
+		}
+	}
+	return false
+}
+func (s listSet) meets(o listSet) bool {
+	for i := range min(len(s), len(o)) {
+		if s[i]&o[i] != 0 {
+			return true
+		}
+	}
+	return false
+}
+func (s listSet) and(o listSet) listSet {
+	if !s.meets(o) {
+		return nil
+	}
+	n := make(listSet, min(len(s), len(o)))
+	for i := range n {
+		n[i] = s[i] & o[i]
+	}
+	return n
+}
+func (s listSet) or(o listSet) listSet {
+	if len(s) < len(o) {
+		s, o = o, s
+	}
+	if len(o) == 0 {
+		return s
+	}
+	n := append(listSet(nil), s...)
+	for i := range o {
+		n[i] |= o[i]
+	}
+	return n
+}
+func (s listSet) size() (n int) {
+	for _, w := range s {
+		n += bits.OnesCount64(w)
+	}
+	return
+}
+
+// first ist die Liste, die am weitesten oben steht; nur für nicht leere Mengen.
+func (s listSet) first() int {
+	for i, w := range s {
+		if w != 0 {
+			return i<<6 + bits.TrailingZeros64(w)
+		}
+	}
+	return 0
+}
+
+type masks [kinds]listSet // je Art: welche Listen diese Regel enthalten
 
 type entry struct {
 	off uint32
 	n   uint8
-	set uint16
+	set uint32
+}
+
+type step struct {
+	set        uint32
+	kind, list int
 }
 
 // table speichert Domains platzsparend: ein Bytefeld, kurze Einträge und ein Index mit offener Adressierung.
@@ -48,11 +118,11 @@ type table struct {
 	ents []entry
 	idx  []uint32
 	sets []masks
-	ids  map[masks]uint16
+	ids  map[step]uint32 // schon bekannte Schritte: Menge plus Liste ergibt Menge
 }
 
 func newTable() *table {
-	return &table{idx: make([]uint32, 1024), sets: []masks{{}}, ids: map[masks]uint16{{}: 0}}
+	return &table{idx: make([]uint32, 1024), sets: []masks{{}}, ids: map[step]uint32{}}
 }
 func hash(s string) uint64 {
 	h := uint64(14695981039346656037)
@@ -75,16 +145,16 @@ func (t *table) slot(s string) (int, *entry) {
 		}
 	}
 }
-func (t *table) intern(m masks) uint16 {
-	if id, ok := t.ids[m]; ok {
-		return id
+func (t *table) grow(set uint32, kind, list int) uint32 {
+	k := step{set, kind, list}
+	id, ok := t.ids[k]
+	if !ok {
+		m := t.sets[set]
+		m[kind] = m[kind].with(list)
+		id = uint32(len(t.sets))
+		t.sets = append(t.sets, m)
+		t.ids[k] = id
 	}
-	if len(t.sets) >= 65535 { // praktisch unerreichbar; die Regel bleibt, nur die Quellenangabe wird ungenau
-		return uint16(len(t.sets) - 1)
-	}
-	id := uint16(len(t.sets))
-	t.sets = append(t.sets, m)
-	t.ids[m] = id
 	return id
 }
 
@@ -105,12 +175,10 @@ func (t *table) add(s string, kind, list int) bool {
 		t.idx[i] = uint32(len(t.ents))
 		e = &t.ents[len(t.ents)-1]
 	}
-	m := t.sets[e.set]
-	if m[kind]&(1<<list) != 0 {
+	if t.sets[e.set][kind].has(list) {
 		return false
 	}
-	m[kind] |= 1 << list
-	e.set = t.intern(m)
+	e.set = t.grow(e.set, kind, list)
 	return true
 }
 
@@ -141,9 +209,9 @@ type Filter struct {
 	lists  []List
 	stats  []listStat
 	regex  []listRegex
-	block  uint64 // Listen, die gelten (sperren oder erlauben), nicht nur einordnen
-	white  uint64 // davon Whitelist-Listen; sie schlagen auch die eigene Blacklist
-	Count  int    // verschiedene aktive Sperrregeln
+	block  listSet // Listen, die gelten (sperren oder erlauben), nicht nur einordnen
+	white  listSet // davon Whitelist-Listen; sie schlagen auch die eigene Blacklist
+	Count  int     // verschiedene aktive Sperrregeln
 	user   [2]map[string]*userRule
 	userRe []*userRule
 	text   *Own // eigene Regeln als Text
@@ -201,6 +269,12 @@ func parseLine(s string, emit func(domain string, kind int), regex func(src stri
 	}
 	if strings.HasPrefix(body, "|| ") {
 		body = "||" + strings.TrimSpace(body[2:])
+	}
+	if body != "" && body[0] == '^' { // Pi-hole: der ganze Eintrag ist ein Ausdruck
+		if !regex(body, allow) {
+			return unsupported
+		}
+		return ok
 	}
 	if i := strings.Index(body, " #"); i > 0 {
 		body = strings.TrimSpace(body[:i])
@@ -320,10 +394,10 @@ func (f *Filter) load(l List, r io.Reader) error {
 	f.lists = append(f.lists, l)
 	st := listStat{}
 	if !l.Classify || l.Allow {
-		f.block |= 1 << idx
+		f.block = f.block.or(oneList(idx))
 	}
 	if l.Allow {
-		f.white |= 1 << idx
+		f.white = f.white.or(oneList(idx))
 	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -386,17 +460,17 @@ func (f *Filter) finish() {
 			continue
 		}
 		for k, m := range f.t.sets[id] {
-			b := m & f.block
-			if k <= wildBlock && b != 0 {
+			b := m.and(f.block)
+			if k <= wildBlock && b.any() {
 				f.Count += n
 			}
-			if bits.OnesCount64(b) == 1 {
-				f.stats[bits.TrailingZeros64(b)].Unique += n
+			if b.size() == 1 {
+				f.stats[b.first()].Unique += n
 			}
 		}
 	}
 	for _, r := range f.regex {
-		if f.block&(1<<r.list) != 0 {
+		if f.block.has(r.list) {
 			f.stats[r.list].Unique++
 			if !r.allow {
 				f.Count++
@@ -472,64 +546,66 @@ func (f *Filter) Check(name string, now time.Time) Verdict {
 		v := Verdict{Reason: "user-block", Blocked: true, Rule: u.r.Domain, RuleID: u.r.ID, Cat: "other"}
 		if u.r.Allow {
 			v = Verdict{Reason: "user-allow", Rule: u.r.Domain, RuleID: u.r.ID}
-		} else if m, _, _, rule, by := f.lookup(name); by&f.white != 0 { // Whitelist schlägt Blacklist
-			v = Verdict{Reason: "list-allow", Rule: rule, List: f.lists[bits.TrailingZeros64(by)].ID}
-		} else if m != 0 {
+		} else if m, _, _, rule, by := f.lookup(name); by.meets(f.white) { // Whitelist schlägt Blacklist
+			v = Verdict{Reason: "list-allow", Rule: rule, List: f.lists[by.first()].ID}
+		} else if m.any() {
 			v.Cat = f.category(m)
 		}
 		return v
 	}
 	all, block, rule, allow, by := f.lookup(name)
 	if allow != "" {
-		return Verdict{Reason: "list-allow", Rule: allow, List: f.lists[bits.TrailingZeros64(by)].ID}
+		return Verdict{Reason: "list-allow", Rule: allow, List: f.lists[by.first()].ID}
 	}
-	if block == 0 {
+	if !block.any() {
 		return Verdict{}
 	}
-	return Verdict{Blocked: true, Reason: "list", Rule: rule, List: f.lists[bits.TrailingZeros64(block)].ID, Cat: f.category(all)}
+	return Verdict{Blocked: true, Reason: "list", Rule: rule, List: f.lists[block.first()].ID, Cat: f.category(all)}
 }
-func (f *Filter) category(m uint64) string {
+func (f *Filter) category(m listSet) string {
 	best := len(categories) - 1
-	for ; m != 0; m &= m - 1 {
-		best = min(best, catIndex(f.lists[bits.TrailingZeros64(m)].Category))
+	for i := range f.lists {
+		if m.has(i) {
+			best = min(best, catIndex(f.lists[i].Category))
+		}
 	}
 	return categories[best]
 }
-func (f *Filter) lookup(name string) (all, block uint64, rule, allow string, by uint64) {
+func (f *Filter) lookup(name string) (all, block listSet, rule, allow string, by listSet) {
 	for s, first := name, true; ; first = false {
 		if _, e := f.t.slot(s); e != nil {
 			m := &f.t.sets[e.set]
 			b, a := m[subBlock], m[subAllow]
 			if f.text != nil && len(f.text.off) > 0 {
 				if f.text.off[offKey(1, false, s)] {
-					b = 0
+					b = listSet{}
 				}
 				if f.text.off[offKey(1, true, s)] {
-					a = 0
+					a = listSet{}
 				}
 			}
 			if first {
 				if f.text == nil || !f.text.off[offKey(0, false, s)] {
-					b |= m[exactBlock]
+					b = b.or(m[exactBlock])
 				}
 				if f.text == nil || !f.text.off[offKey(0, true, s)] {
-					a |= m[exactAllow]
+					a = a.or(m[exactAllow])
 				}
 			} else {
-				b |= m[wildBlock]
-				a |= m[wildAllow]
+				b = b.or(m[wildBlock])
+				a = a.or(m[wildAllow])
 			}
-			if a&f.white != 0 {
-				a &= f.white
+			if a.meets(f.white) {
+				a = a.and(f.white)
 			}
-			if a &= f.block; a != 0 && (by&f.white == 0 || a&f.white != 0) {
+			if a = a.and(f.block); a.any() && (!by.meets(f.white) || a.meets(f.white)) {
 				by = a
 				allow = "@@||" + s + "^"
 			}
-			all |= b
-			if b &= f.block; b != 0 && block == 0 {
+			all = all.or(b)
+			if b = b.and(f.block); b.any() && !block.any() {
 				block, rule = b, s
-				if !first || m[subBlock]&f.block != 0 {
+				if !first || m[subBlock].meets(f.block) {
 					rule = "||" + s + "^"
 				}
 			}
@@ -542,21 +618,21 @@ func (f *Filter) lookup(name string) (all, block uint64, rule, allow string, by 
 	}
 	for i := range f.regex {
 		r := &f.regex[i]
-		on := f.block&(1<<r.list) != 0
-		if !r.allow && block != 0 || r.allow && !on || f.text != nil && f.text.off[offKey(2, r.allow, r.src)] {
+		on := f.block.has(r.list)
+		if !r.allow && block.any() || r.allow && !on || f.text != nil && f.text.off[offKey(2, r.allow, r.src)] {
 			continue
 		}
 		if r.re.MatchString(name) {
 			if r.allow {
-				if by&f.white != 0 {
+				if by.meets(f.white) {
 					continue
 				}
-				allow, by = "@@/"+r.src+"/", 1<<r.list
+				allow, by = "@@/"+r.src+"/", oneList(r.list)
 				continue
 			}
-			all |= 1 << r.list
+			all = all.or(oneList(r.list))
 			if on {
-				block, rule = 1<<r.list, "/"+r.src+"/"
+				block, rule = oneList(r.list), "/"+r.src+"/"
 			}
 		}
 	}

@@ -64,7 +64,7 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Na życzenie wymuszana dla wszystkich programów i przeglądarek: znane obce serwery DNS są wtedy blokowane, dopóki działa NetMonitor
 - Pamięć podręczna z wstępnym pobieraniem, SafeSearch i udostępnianie innym urządzeniom w sieci domowej
 - Do ustawienia: tryb blokowania (standardowy, zerowy IP, NXDOMAIN, REFUSED lub własny IP), limity TTL, optymistyczna pamięć podręczna, limit czasu, serwery DNS bootstrap i limit zapytań
-- Ustawienia, listy blokad, listy dozwolonych i własne reguły są w czytelnym pliku `adblock.json`, który można eksportować i importować
+- Ustawienia, listy blokad, listy dozwolonych i własne reguły można wyeksportować do czytelnego pliku `adblock.json`, zmienić i ponownie zaimportować
 - Domyślnie wyłączona. Po wyłączeniu Windows odzyskuje stary serwer DNS.
 
 **Ograniczenia:** filtr DNS blokuje tylko całe domeny. Reklamy w filmach YouTube pochodzą z tych samych serwerów co filmy i pozostają. Liczba blokad to zapytania DNS, a nie pojedyncze reklamy. Dostawcę DNS ustawionego na stałe w przeglądarce trzeba tam wyłączyć.
@@ -106,9 +106,9 @@ Przy pierwszym uruchomieniu programy będące online w pierwszej minucie uznawan
 - Mierzy kilka celów naraz, przez 1 do 60 minut lub do zatrzymania, co 0,25 do 5 sekund
 - Pokazuje medianę, P95, wahania i brak odpowiedzi oraz rozpoznaje, czy awaria jest przy routerze, czy dalej
 - Test obciążenia na życzenie: jak bardzo rosną czasy odpowiedzi przy pełnym pobieraniu i wysyłaniu?
-- Na życzenie rozszerzone pomiary: P99, rozkład, odsetek udanych, czas między przerwami, najgorsza minuta, trend i powrót do normy po obciążeniu. Także jako CSV lub JSON.
+- Na życzenie rozszerzone pomiary: P99, rozkład, odsetek udanych, czas między przerwami, najgorsza minuta, trend i powrót do normy po obciążeniu. Także jako CSV lub `.cbor.zst`.
 - Może też mierzyć czas odpowiedzi HTTPS własnego serwera. Wystarczy adres odpowiadający statusem 204.
-- Eksport do CSV i JSON, na życzenie zanonimizowany
+- Eksport do CSV i `.cbor.zst`, na życzenie zanonimizowany
 
 ### Diagnostyka: znajdź usterkę
 

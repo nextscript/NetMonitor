@@ -7,10 +7,9 @@
 #include <QDateTime>
 #include <QDir>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QPointer>
 #include <QRandomGenerator>
-#include <QSaveFile>
+#include "store.h"
 #include <algorithm>
 
 namespace threat {
@@ -40,8 +39,8 @@ Plan plan(const Settings &s, const ListPtr lists[Families])
     Plan p; if (!s.on) return p; for (int d : {Out, In}) {
         if (!(d == Out ? s.out : s.in)) continue; auto &to = d == Out ? p.out : p.in; for (int f : {V4, V6}) { if (!lists[f]) continue; std::vector<fence::Range> holes; for (const auto &x : s.exceptions) { fence::Range r; bool six; if ((!x.dir || x.dir == d) && fence::parseNet(x.net, &r, &six) && six == (f == V6)) holes.push_back(r); } const int bytes = f == V6 ? 16 : 4; fence::tidy(holes, bytes); (f == V6 ? to.v6 : to.v4) = fence::without(lists[f]->ranges, holes, bytes); } } return p;
 }
-QJsonObject Feed::json() const { return {{"file", file}, {"sha256", QString::fromLatin1(sha)}, {"etag", QString::fromLatin1(etag)}, {"modified", QString::fromLatin1(modified)}, {"copyright", copyright}, {"error", error}, {"stamp", double(stamp)}, {"tried", double(tried)}, {"confirmed", double(confirmed)}, {"activated", double(activated)}, {"next", double(next)}, {"generation", generation}, {"fails", fails}, {"count", count}}; }
-Feed Feed::from(const QJsonObject &o) { const auto n = [&](const char *k) { return qint64(o[k].toDouble()); }; Feed f; f.file = o["file"].toString(); f.sha = o["sha256"].toString().toLatin1(); f.etag = o["etag"].toString().toLatin1(); f.modified = o["modified"].toString().toLatin1(); f.copyright = o["copyright"].toString(); f.error = o["error"].toString(); f.stamp = n("stamp"); f.tried = n("tried"); f.confirmed = n("confirmed"); f.activated = n("activated"); f.next = n("next"); f.generation = o["generation"].toInt(); f.fails = o["fails"].toInt(); f.count = o["count"].toInt(); if (f.file.contains('/') || f.file.contains('\\')) f.file.clear(); return f; }
+QJsonObject Feed::json() const { return {{"file", file}, {"sha256", QString::fromLatin1(sha)}, {"packed", QString::fromLatin1(packed)}, {"etag", QString::fromLatin1(etag)}, {"modified", QString::fromLatin1(modified)}, {"copyright", copyright}, {"error", error}, {"stamp", double(stamp)}, {"tried", double(tried)}, {"confirmed", double(confirmed)}, {"activated", double(activated)}, {"next", double(next)}, {"generation", generation}, {"fails", fails}, {"count", count}}; }
+Feed Feed::from(const QJsonObject &o) { const auto n = [&](const char *k) { return qint64(o[k].toDouble()); }; Feed f; f.file = o["file"].toString(); f.sha = o["sha256"].toString().toLatin1(); f.packed = o["packed"].toString().toLatin1(); f.etag = o["etag"].toString().toLatin1(); f.modified = o["modified"].toString().toLatin1(); f.copyright = o["copyright"].toString(); f.error = o["error"].toString(); f.stamp = n("stamp"); f.tried = n("tried"); f.confirmed = n("confirmed"); f.activated = n("activated"); f.next = n("next"); f.generation = o["generation"].toInt(); f.fails = o["fails"].toInt(); f.count = o["count"].toInt(); if (f.file.contains('/') || f.file.contains('\\')) f.file.clear(); return f; }
 
 // ---- Ablauf
 struct Guard::Job { Settings want; Feed feed[Families]; ListPtr lists[Families]; std::vector<Reply> inbox[Families]; Plan plan, applied; QString error; qint64 now = 0; bool read = false, live[Families]{}; std::function<QString(const Plan &)> install; };
@@ -59,25 +58,25 @@ void Guard::work()
 /** Läuft im Hintergrund: Antworten prüfen, Filter wechseln, erst danach den Zeiger auf die neue Liste. */
 void Guard::run(Job &j) const
 {
-    const QString state = m_dir + "/state.json"; const auto path = [&](const QString &n) { return m_dir + '/' + n; }; const auto slurp = [](const QString &n) { QFile f(n); return f.open(QIODevice::ReadOnly) && f.size() < (16 << 20) ? f.readAll() : QByteArray(); }; const auto put = [](const QString &n, const QByteArray &d) { QSaveFile f(n); return f.open(QIODevice::WriteOnly) && f.write(d) == d.size() && f.commit(); };
-    static const char *key[] = {"ipv4", "ipv6"}; if (j.read) { const auto o = QJsonDocument::fromJson(slurp(state)).object(); if (o["version"].toInt() == 1) for (int f : {V4, V6}) j.feed[f] = Feed::from(o[key[f]].toObject()); }
-    if (j.want.on) for (int f : {V4, V6}) if (auto &x = j.feed[f]; !j.lists[f] && !x.file.isEmpty()) { const QByteArray d = slurp(path(x.file)); QString e; auto l = parse(d, f == V6, &e); if (l && l->sha == x.sha) j.lists[f] = l; else { x.file.clear(); x.etag.clear(); x.modified.clear(); x.next = 0; x.count = 0; x.error = QObject::tr("Die gespeicherte Liste ist beschädigt."); } }
-    const QByteArray old = QJsonDocument(QJsonObject{{"4", j.feed[V4].json()}, {"6", j.feed[V6].json()}}).toJson(); ListPtr lists[Families] = {j.lists[V4], j.lists[V6]}; Feed feed[Families] = {j.feed[V4], j.feed[V6]}; bool fresh[Families]{};
+    const QString state = m_dir + "/state" + store::Ext; const auto path = [&](const QString &n) { return m_dir + '/' + n; };
+    static const char *key[] = {"ipv4", "ipv6"}; if (j.read) { QCborMap m; store::read(state, store::ThreatState, &m); const auto o = m.toJsonObject(); if (o["version"].toInt() == 1) for (int f : {V4, V6}) j.feed[f] = Feed::from(o[key[f]].toObject()); }
+    if (j.want.on) for (int f : {V4, V6}) if (auto &x = j.feed[f]; !j.lists[f] && !x.file.isEmpty()) { QCborMap d; QByteArray sum; QString e; ListPtr l; if (store::read(path(x.file), store::ThreatList, &d, &e, &sum) == store::Ok && (x.packed.isEmpty() || x.packed == sum.toHex())) l = load(d, f == V6, &e); if (l && l->sha == x.sha) j.lists[f] = l; else { x.file.clear(); x.etag.clear(); x.modified.clear(); x.next = 0; x.count = 0; x.error = QObject::tr("Die gespeicherte Liste ist beschädigt."); } }
+    const QJsonObject old{{"4", j.feed[V4].json()}, {"6", j.feed[V6].json()}}; ListPtr lists[Families] = {j.lists[V4], j.lists[V6]}; Feed feed[Families] = {j.feed[V4], j.feed[V6]}; bool fresh[Families]{};
     const auto fail = [&](Feed &x, const QString &t, bool net, qint64 wait) { static const qint64 off[] = {5 * 60000, 15 * 60000, Hour, 2 * Hour, 6 * Hour}, http[] = {Hour, 2 * Hour, 4 * Hour, 8 * Hour, Day}; x.error = t; x.next = j.now + std::max(wait, (net ? off : http)[std::min(x.fails, 4)]); ++x.fails; }; // ohne Netz früher noch einmal, beim Server höchstens stündlich
     for (int f : {V4, V6}) for (const Reply &r : j.inbox[f]) {
         auto &x = feed[f]; x.tried = j.now; const auto good = [&] { x.confirmed = j.now; x.error.clear(); x.fails = 0; x.next = j.now + Day + QRandomGenerator::global()->bounded(int(Hour)); if (!r.etag.isEmpty() || r.code == 200) x.etag = r.etag; if (!r.modified.isEmpty()) x.modified = r.modified; };
         if (!r.error.isEmpty()) { fail(x, r.error, !r.code, r.wait); continue; } if (r.code == 304) { if (lists[f]) good(); else fail(x, QObject::tr("Die Liste fehlt."), false, r.wait); continue; } if (r.code != 200) { fail(x, QObject::tr("Antwort HTTP %1").arg(r.code), !r.code, r.wait); continue; }
-        QString e; const auto l = parse(r.data, f == V6, &e); if (!l) { fail(x, e, false, r.wait); continue; } if (lists[f] && l->sha == lists[f]->sha) { good(); continue; } if (lists[f] && l->stamp < lists[f]->stamp) { x.confirmed = j.now; x.error.clear(); x.fails = 0; x.next = j.now + Day; continue; } // ein Zwischenspeicher lieferte einen älteren Stand
-        const int g = x.generation + 1; const QString name = QStringLiteral("%1-%2.json").arg(key[f]).arg(g); QDir().mkpath(m_dir); if (!put(path(name), r.data)) { fail(x, QObject::tr("Die Liste lässt sich nicht speichern."), true, 0); continue; }
-        if (fresh[f]) QFile::remove(path(x.file)); good(); x.file = name; x.generation = g; x.sha = l->sha; x.stamp = l->stamp; x.copyright = l->copyright; x.count = int(l->entries.size()); lists[f] = l; fresh[f] = true; }
+        QString e; QCborMap doc; const auto l = parse(r.data, f == V6, &e, &doc); if (!l) { fail(x, e, false, r.wait); continue; } if (lists[f] && l->sha == lists[f]->sha) { good(); continue; } if (lists[f] && l->stamp < lists[f]->stamp) { x.confirmed = j.now; x.error.clear(); x.fails = 0; x.next = j.now + Day; continue; } // ein Zwischenspeicher lieferte einen älteren Stand
+        const int g = x.generation + 1; const QString name = QStringLiteral("%1-%2").arg(key[f]).arg(g) + store::Ext; QCborMap again; QByteArray sum; if (!store::write(path(name), store::ThreatList, doc) || store::read(path(name), store::ThreatList, &again, nullptr, &sum) != store::Ok || again != doc) { fail(x, QObject::tr("Die Liste lässt sich nicht speichern."), true, 0); continue; }
+        if (fresh[f]) QFile::remove(path(x.file)); good(); x.file = name; x.generation = g; x.sha = l->sha; x.packed = sum.toHex(); x.stamp = l->stamp; x.copyright = l->copyright; x.count = int(l->entries.size()); lists[f] = l; fresh[f] = true; }
     const auto make = [&](const ListPtr l[Families], const Feed x[Families]) { ListPtr u[Families]; for (int f : {V4, V6}) if (l[f] && j.now - x[f].confirmed <= Expire) u[f] = l[f]; for (int f : {V4, V6}) j.live[f] = bool(u[f]); return plan(j.want, u); };
     const auto back = [&](const QString &why, bool all) { for (int f : {V4, V6}) if (fresh[f] && (all || j.lists[f])) { QFile::remove(path(feed[f].file)); feed[f] = j.feed[f]; lists[f] = j.lists[f]; feed[f].tried = j.now; fail(feed[f], why, false, 0); fresh[f] = false; } }; // all: auch eine erste Liste verwerfen; sonst bleibt sie, damit der Filter später ohne neuen Abruf nachgeholt wird
     Plan next = make(lists, feed); const Plan none, was = j.applied; j.error.clear(); const auto &goal = j.want.block ? next : none;
     if (!(goal == j.applied)) { if (const QString e = j.install(goal); e.isEmpty()) j.applied = goal; else { j.error = e; back(e, false); next = make(lists, feed); } }
     const bool any = fresh[V4] || fresh[V6]; for (int f : {V4, V6}) if (j.live[f] && j.error.isEmpty() && (fresh[f] || !feed[f].activated || (!goal.empty() && !(was == j.applied)))) feed[f].activated = j.now;
-    const auto store = [&] { QDir().mkpath(m_dir); return put(state, QJsonDocument(QJsonObject{{"version", 1}, {key[V4], feed[V4].json()}, {key[V6], feed[V6].json()}}).toJson()); }; const QByteArray now = QJsonDocument(QJsonObject{{"4", feed[V4].json()}, {"6", feed[V6].json()}}).toJson();
+    const auto store = [&] { return store::write(state, store::ThreatState, QCborMap::fromJsonObject({{"version", 1}, {key[V4], feed[V4].json()}, {key[V6], feed[V6].json()}}), nullptr, true); }; const QJsonObject now{{"4", feed[V4].json()}, {"6", feed[V6].json()}};
     if (now != old && !store()) { const QString e = QObject::tr("Die Liste lässt sich nicht speichern."); j.error = e; if (any) { if (!(was == j.applied)) { if (const QString x = j.install(was); x.isEmpty()) { j.applied = was; back(e, true); } else j.error = x; } else back(e, true); next = make(lists, feed); } } // der Zeiger zeigt noch auf den alten Stand, also gilt der auch wieder
-    else for (int f : {V4, V6}) if (fresh[f] && !j.feed[f].file.isEmpty() && j.feed[f].file != feed[f].file) QFile::remove(path(j.feed[f].file));
+    else for (int f : {V4, V6}) if (fresh[f]) for (const auto &n : QDir(m_dir).entryList({QString(key[f]) + "-*" + store::Ext}, QDir::Files)) if (n != feed[f].file && n != j.feed[f].file) QFile::remove(path(n)); // die vorige Fassung bleibt, auf sie zeigt die Rückfallkopie
     j.plan = std::move(next); for (int f : {V4, V6}) { j.feed[f] = feed[f]; j.lists[f] = lists[f]; }
 }
 void Guard::ask(int f)

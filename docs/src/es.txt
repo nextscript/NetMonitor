@@ -43,7 +43,7 @@ Historial de consultas y resumen por programa, siempre que Windows revele el pro
 Si quieres, se impone a todos los programas y navegadores: los servidores DNS ajenos conocidos quedan bloqueados mientras NetMonitor está en marcha
 Caché con precarga, SafeSearch y uso compartido con otros dispositivos de la red doméstica
 Se pueden ajustar el modo de bloqueo (estándar, IP nula, NXDOMAIN, REFUSED o IP propia), los límites de TTL, la caché optimista, el tiempo de espera, los servidores DNS de arranque y el límite de consultas
-Los ajustes, las listas de bloqueo y de permitidos y las reglas propias están en un `adblock.json` legible y se pueden exportar e importar
+Los ajustes, las listas de bloqueo y de permitidos y las reglas propias se pueden exportar como un `adblock.json` legible, editar y volver a importar
 Desactivado de fábrica. Al desactivarlo, Windows recupera su servidor DNS anterior.
 **Límites:** un filtro DNS solo bloquea dominios completos. Los anuncios en vídeos de YouTube vienen de los mismos servidores que los vídeos y se quedan. El número de bloqueos cuenta consultas DNS, no anuncios. Un proveedor DNS fijado en el navegador debe desactivarse allí.
 Pestaña de reglas propias con un campo de texto y reglas en color
@@ -74,9 +74,9 @@ Tiempos de respuesta del router y de Internet comparados, aquí con valores de e
 Mide varios destinos a la vez, durante 1 a 60 minutos o hasta que lo detengas, cada 0,25 a 5 segundos
 Muestra mediana, P95, variación y tiempos agotados, y reconoce si un corte está en el router o más allá
 Test de carga opcional: ¿cuánto suben los tiempos de respuesta con descarga y subida al máximo?
-Mediciones avanzadas opcionales: P99, distribución, tasa de éxito, tiempo entre cortes, peor minuto, tendencia y recuperación tras la carga. También como CSV o JSON.
+Mediciones avanzadas opcionales: P99, distribución, tasa de éxito, tiempo entre cortes, peor minuto, tendencia y recuperación tras la carga. También como CSV o `.cbor.zst`.
 También mide el tiempo de respuesta HTTPS de un servidor propio. Basta una dirección que responda con el estado 204.
-Exportación en CSV y JSON, anónima si quieres
+Exportación en CSV y `.cbor.zst`, anónima si quieres
 Diagnóstico: encontrar el fallo
 Vista wifi con intensidad de señal y ocupación de canales
 Vista wifi, aquí con valores de ejemplo.

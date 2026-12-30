@@ -43,7 +43,7 @@ Cronologia delle richieste e panoramica per programma, per quanto Windows riveli
 Su richiesta imposta a tutti i programmi e browser: i server DNS estranei noti vengono allora bloccati finché NetMonitor è in esecuzione
 Cache con precaricamento, SafeSearch e condivisione con altri dispositivi della rete domestica
 Regolabili: modalità di blocco (standard, IP nullo, NXDOMAIN, REFUSED o IP personalizzato), limiti TTL, cache ottimistica, timeout, server DNS di bootstrap e limite di richieste
-Impostazioni, liste di blocco, liste consentite e regole personali stanno in un `adblock.json` leggibile e si possono esportare e importare
+Impostazioni, liste di blocco, liste consentite e regole personali si possono esportare in un `adblock.json` leggibile, modificare e importare di nuovo
 Disattivata in origine. Disattivandola, Windows riottiene il suo vecchio server DNS.
 **Limiti:** un filtro DNS blocca solo domini interi. La pubblicità nei video di YouTube arriva dagli stessi server dei video e resta. Il numero di blocchi conta richieste DNS, non singoli annunci. Un provider DNS fissato nel browser va disattivato lì.
 Scheda delle regole personali con un campo di testo e regole colorate
@@ -74,9 +74,9 @@ Tempi di risposta di router e Internet a confronto, qui con valori di esempio. O
 Misura più destinazioni insieme, per 1-60 minuti o fino allo stop, ogni 0,25-5 secondi
 Mostra mediana, P95, variazione e mancate risposte e riconosce se un'interruzione è nel router o oltre
 Test di carico a scelta: di quanto salgono i tempi di risposta con download e upload al massimo?
-Misure avanzate a richiesta: P99, distribuzione, percentuale di successo, tempo tra le interruzioni, minuto peggiore, tendenza e recupero dopo il carico. Anche come CSV o JSON.
+Misure avanzate a richiesta: P99, distribuzione, percentuale di successo, tempo tra le interruzioni, minuto peggiore, tendenza e recupero dopo il carico. Anche come CSV o `.cbor.zst`.
 Può misurare anche il tempo di risposta HTTPS di un tuo server. Basta un indirizzo che risponda con stato 204.
-Esportazione in CSV e JSON, volendo anonima
+Esportazione in CSV e `.cbor.zst`, volendo anonima
 Diagnosi: trovare il guasto
 Vista Wi-Fi con intensità del segnale e occupazione dei canali
 Vista Wi-Fi, qui con valori di esempio.

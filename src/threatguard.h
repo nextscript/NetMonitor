@@ -33,7 +33,7 @@ struct Plan { fence::Ranges out, in; bool empty() const { return out.empty() && 
 Plan plan(const Settings &s, const ListPtr lists[Families]);
 
 /** Stand einer Liste, wird gespeichert. */
-struct Feed { QString file, copyright, error; QByteArray sha, etag, modified; qint64 stamp = 0, tried = 0, confirmed = 0, activated = 0, next = 0; int generation = 0, fails = 0, count = 0; QJsonObject json() const; static Feed from(const QJsonObject &o); };
+struct Feed { QString file, copyright, error; QByteArray sha, packed, etag, modified; /* sha: Quelle, packed: unsere Datei */ qint64 stamp = 0, tried = 0, confirmed = 0, activated = 0, next = 0; int generation = 0, fails = 0, count = 0; QJsonObject json() const; static Feed from(const QJsonObject &o); };
 enum class Data { Loading, Current, Failed, Stale, None };
 enum class State { Off, Working, Logging, Blocking, Partial, Previous, Inactive, Stuck }; // Stuck: Filter ließen sich nicht entfernen
 

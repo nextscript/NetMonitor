@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bufio"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -144,34 +144,43 @@ type storeFile struct {
 func newStore(dir string, hits *Hits, on bool, hours int) *Store {
 	s := &Store{dir: dir, hits: hits, on: on, hours: hours, next: 1}
 	_ = os.MkdirAll(filepath.Join(dir, "log"), 0o700)
-	if b, err := os.ReadFile(filepath.Join(dir, "stats.json")); err == nil {
-		var f storeFile
-		if json.Unmarshal(b, &f) == nil {
-			s.min, s.hour = f.Min, f.Hour
-			for k, v := range f.Hits {
-				hits.of(k).Store(v)
+	var f storeFile
+	if ok, _ := get(filepath.Join(dir, "stats"+ext), kindStats, &f, nil); !ok {
+		_ = json.Unmarshal(legacy(dir, "stats.json"), &f)
+	}
+	s.min, s.hour = f.Min, f.Hour
+	for k, v := range f.Hits {
+		hits.of(k).Store(v)
+	}
+	s.prune(time.Now())
+	take := func(l []*Entry) {
+		for _, e := range l {
+			e.ID = s.next
+			s.next++
+			s.log = append(s.log, e)
+		}
+	}
+	if !migrated(dir) {
+		old, _ := filepath.Glob(filepath.Join(dir, "log", "*.jsonl"))
+		sort.Strings(old)
+		for _, p := range old {
+			if _, err := os.Stat(strings.TrimSuffix(p, ".jsonl") + ext); err != nil {
+				b, _ := os.ReadFile(p)
+				take(oldLog(b))
 			}
 		}
 	}
-	s.prune(time.Now())
-	files, _ := filepath.Glob(filepath.Join(dir, "log", "*.jsonl"))
+	files, _ := filepath.Glob(filepath.Join(dir, "log", "*"+ext))
 	sort.Strings(files)
 	for _, p := range files {
-		f, err := os.Open(p)
-		if err != nil {
-			continue
-		}
-		sc := bufio.NewScanner(f)
-		sc.Buffer(nil, 1<<20)
-		for sc.Scan() {
-			e := &Entry{}
-			if json.Unmarshal(sc.Bytes(), e) == nil && e.T > 0 {
-				e.ID = s.next
-				s.next++
-				s.log = append(s.log, e)
+		l, err := readLog(p)
+		if err != nil && !errors.Is(err, os.ErrPermission) { // abgerissen: der lesbare Teil bleibt, sonst ginge alles Spätere verloren
+			_ = os.Remove(p)
+			if len(l) > 0 {
+				_ = appendLog(p, l)
 			}
 		}
-		f.Close()
+		take(l)
 	}
 	if len(s.log) > logMax {
 		s.log = append([]*Entry{}, s.log[len(s.log)-logMax:]...)
@@ -242,6 +251,15 @@ func (s *Store) name(e *Entry, app, path string, pid uint32) {
 	defer s.mu.Unlock()
 	e.App, e.Path, e.Pid = app, path, pid
 }
+
+// logFiles nennt alle Verlaufsdateien, auch im Altbestand: Löschen und Aufbewahrungsdauer gelten überall.
+func (s *Store) logFiles() (r []string) {
+	for _, p := range []string{filepath.Join(s.dir, "log", "*"+ext), filepath.Join(s.dir, "log", "*.jsonl"), filepath.Join(archiveDir(s.dir), "log", "*.jsonl")} {
+		l, _ := filepath.Glob(p)
+		r = append(r, l...)
+	}
+	return
+}
 func (s *Store) prune(now time.Time) {
 	cut := func(l []*Bucket, age time.Duration) []*Bucket {
 		i := 0
@@ -257,9 +275,8 @@ func (s *Store) prune(now time.Time) {
 		i++
 	}
 	s.log = append([]*Entry{}, s.log[i:]...)
-	files, _ := filepath.Glob(filepath.Join(s.dir, "log", "*.jsonl"))
-	for _, f := range files {
-		if t, err := time.Parse("2006010215", strings.TrimSuffix(filepath.Base(f), ".jsonl")); err != nil || t.Add(time.Hour).Before(old) {
+	for _, f := range s.logFiles() {
+		if t, err := time.Parse("2006010215", strings.TrimSuffix(strings.TrimSuffix(filepath.Base(f), ext), ".jsonl")); err != nil || t.Add(time.Hour).Before(old) {
 			os.Remove(f)
 		}
 	}
@@ -272,11 +289,11 @@ func (s *Store) flush(now time.Time, all bool) {
 	for n < len(s.pending) && (all || s.pending[n].T < now.Add(-4*time.Second).UnixMilli()) {
 		n++
 	}
-	files := map[string][]byte{}
+	files := map[string][]*Entry{}
 	for _, e := range s.pending[:n] {
-		b, _ := json.Marshal(e)
+		c := *e // name() trägt vielleicht gleichzeitig noch etwas ein
 		k := time.UnixMilli(e.T).UTC().Format("2006010215")
-		files[k] = append(append(files[k], b...), '\n')
+		files[k] = append(files[k], &c)
 	}
 	s.pending = append([]*Entry{}, s.pending[n:]...)
 	on := s.on
@@ -285,17 +302,13 @@ func (s *Store) flush(now time.Time, all bool) {
 		return
 	}
 	for k, b := range files {
-		if f, err := os.OpenFile(filepath.Join(s.dir, "log", k+".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-			_, _ = f.Write(b)
-			f.Close()
-		}
+		_ = appendLog(filepath.Join(s.dir, "log", k+ext), b)
 	}
 }
 func (s *Store) save() {
 	s.mu.Lock()
-	b, _ := json.Marshal(storeFile{s.min, s.hour, s.hits.all()})
-	s.mu.Unlock()
-	_ = writeFile(filepath.Join(s.dir, "stats.json"), b)
+	defer s.mu.Unlock()
+	_ = put(filepath.Join(s.dir, "stats"+ext), kindStats, storeFile{s.min, s.hour, s.hits.all()})
 }
 func (s *Store) settings(on bool, hours int) {
 	s.mu.Lock()
@@ -313,8 +326,7 @@ func (s *Store) clear(counters bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.log, s.pending = nil, nil
-	files, _ := filepath.Glob(filepath.Join(s.dir, "log", "*.jsonl"))
-	for _, f := range files {
+	for _, f := range s.logFiles() {
 		os.Remove(f)
 	}
 	if counters {
@@ -324,7 +336,8 @@ func (s *Store) clear(counters bool) {
 			a.Store(0)
 		}
 		s.hits.mu.Unlock()
-		os.Remove(filepath.Join(s.dir, "stats.json"))
+		os.Remove(filepath.Join(s.dir, "stats"+ext))
+		os.Remove(lastOf(filepath.Join(s.dir, "stats"+ext)))
 	}
 }
 

@@ -127,6 +127,7 @@ func normalAnswers(q, m *dns.Msg) {
 // server baut den Dienst ohne Windows-Teile mit den angegebenen Resolvern.
 func server(t *testing.T, set func(c *Config), lists string, ups ...*fake) (*Server, string) {
 	c := defaults()
+	c.TTLMin, c.TTLMax = 0, 0 // die Tests rechnen mit den gelieferten TTL
 	c.Lists = nil
 	if set != nil {
 		set(c)
@@ -196,7 +197,7 @@ func TestParse(t *testing.T) {
 		"@@||.x.example^$important": "4 x.example", "|| x.example^$important": "1 x.example", "0.0.0.0 aes-.x.example": "0 aes-.x.example", "x.example^$important": "1 x.example", ".x.example": "1 x.example", "##.ad": "unsupported",
 		"example.com##.ad": "unsupported", "||example.com/ads.js": "unsupported", "||example.com^$third-party": "unsupported", "1.2.3.4": "unsupported", "||1.2.3.4^": "unsupported", "93.184.216.34 example.com": "unsupported", "@@||x.example^$dnstype=A": "unsupported", "/(a/": "unsupported",
 		"foo bar": "invalid", "ex ample": "invalid", "-x.example": "invalid", "a..b": "invalid", "||*^": "invalid",
-		"/^ad[0-9]+\\./": "re ^ad[0-9]+\\.", "||ads*.example.com^": `re (^|\.)ads.*\.example\.com$`,
+		"/^ad[0-9]+\\./": "re ^ad[0-9]+\\.", "^ad([0-9]*|x)[_.-]([^.[:space:]]+\\.){1,}": "re ^ad([0-9]*|x)[_.-]([^.[:space:]]+\\.){1,}", "||ads*.example.com^": `re (^|\.)ads.*\.example\.com$`,
 	} {
 		var got []string
 		r := parseLine(in, func(d string, k int) { got = append(got, fmt.Sprint(k, " ", d)) }, func(s string, _ bool) bool {
@@ -249,6 +250,37 @@ func TestCounts(t *testing.T) { // die Anzahl entspricht den Zeilen der Datei, d
 		eq(t, f.Check("x.bad.example", time.Now()).Blocked, !white)
 		eq(t, f.Check("only.example", time.Now()).Reason, "")
 	}
+}
+func TestManyLists(t *testing.T) { // beliebig viele Listen; auch hinter der 64. und 128. zählt jede richtig
+	t.Parallel()
+	c, f := defaults(), newFilter()
+	for i := range 300 {
+		l := List{ID: fmt.Sprint("l", i), Name: "L", URL: "https://x.example/" + fmt.Sprint(i), Category: "ads", On: true, Allow: i == 299}
+		if i == 200 {
+			l.Category = "malware"
+		}
+		c.Lists = append(c.Lists, l)
+		text := fmt.Sprintf("||only%d.example^\n||all.example^\n", i)
+		if i == 200 || i == 299 {
+			text = fmt.Sprintf("||only%d.example^\n||pair.example^\n", i)
+		}
+		if i == 70 {
+			text += "||bad.example^\n"
+		}
+		if i == 200 {
+			text += "||bad.example^\n/^re[0-9]\\.x$/\n"
+		}
+		_ = f.load(l, strings.NewReader(text))
+	}
+	eq(t, c.check(), nil)
+	f.finish()
+	for n, want := range map[string]string{"only3.example": "list l3 ads", "only64.example": "list l64 ads", "x.only298.example": "list l298 ads", "only299.example": "list-allow l299 ", "pair.example": "list-allow l299 ", "all.example": "list l0 ads", "bad.example": "list l70 malware", "re1.x": "list l200 malware", "none.example": "  "} {
+		v := f.Check(n, time.Now())
+		eq(t, v.Reason+" "+v.List+" "+v.Cat, want, n)
+	}
+	eq(t, f.Count, 299+3+1) // jede eigene, dazu all, pair, bad und der Ausdruck
+	eq(t, f.stats[70].Unique, 1)
+	eq(t, f.stats[200].Unique, 3) // dazu der Ausdruck; pair sperrt nur sie
 }
 func TestStrict(t *testing.T) { // kein Programm mit eigenem DNS am Filter vorbei
 	t.Parallel()
@@ -604,6 +636,7 @@ func TestLists(t *testing.T) {
 	n := newLists(dir, nil, func() *Config { return c }, &Hits{}, func() {}) // Neustart ohne Netz
 	n.rebuild()
 	eq(t, n.cur.Load().Check("two.example", time.Now()).Blocked, true)
+	eq(t, n.bytes(), int64(len(body)))
 	l.client.Transport.(*http.Transport).DialContext = (&net.Dialer{Control: publicOnly}).DialContext
 	_, err := l.fetch(ctx, List{ID: "y", URL: "http://127.0.0.1:1/"})
 	eq(t, err != nil && strings.Contains(err.Error(), "not public"), true, err)
@@ -636,10 +669,10 @@ func TestConfig(t *testing.T) {
 	eq(t, good(func(c *Config) { c.Rules = []Rule{{ID: "r", Domain: "1.2.3.4", Kind: "exact"}} }) != nil, true)
 	eq(t, good(func(c *Config) { c.Rules = []Rule{{ID: "r", Domain: "(", Kind: "regex"}} }) != nil, true)
 	dir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(dir, "config.json"), []byte("{kaputt"), 0o600)
+	_ = os.WriteFile(filepath.Join(dir, "adblock"+ext), []byte("{kaputt"), 0o600)
 	_, err := loadConfig(dir)
 	eq(t, err != nil, true)
-	_, err = os.Stat(filepath.Join(dir, "config.json.defekt"))
+	_, err = os.Stat(filepath.Join(dir, "adblock.defekt"+ext))
 	eq(t, err, nil, "nichts geht verloren")
 	for _, p := range providers {
 		for _, a := range append([]string{p.DoH, p.DoT, p.DoQ}, append(p.V4, p.V6...)...) {

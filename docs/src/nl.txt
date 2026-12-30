@@ -43,7 +43,7 @@ Vraaggeschiedenis en overzicht per programma, voor zover Windows het programma p
 Op verzoek afgedwongen voor alle programma's en browsers: bekende andere DNS-servers worden dan geblokkeerd zolang NetMonitor draait
 Cache met prefetch, SafeSearch en delen met andere apparaten in het thuisnetwerk
 Instelbaar zijn blokkeermodus (standaard, null-IP, NXDOMAIN, REFUSED of eigen IP), TTL-grenzen, optimistische cache, time-out, bootstrap-DNS-servers en vraaglimiet
-Instellingen, blokkeerlijsten, toestaanlijsten en eigen regels staan leesbaar in `adblock.json` en zijn te exporteren en importeren
+Instellingen, blokkeerlijsten, toestaanlijsten en eigen regels zijn als leesbare `adblock.json` te exporteren, te bewerken en weer te importeren
 Standaard uitgeschakeld. Bij uitschakelen krijgt Windows de oude DNS-server terug.
 **Grenzen:** een DNS-filter blokkeert alleen hele domeinen. Reclame in YouTube-video's komt van dezelfde servers als de video's en blijft. Het aantal blokkeringen telt DNS-vragen, geen losse advertenties. Een in de browser vast ingestelde DNS-aanbieder moet je daar uitschakelen.
 Tabblad met eigen regels, een tekstveld en gekleurde regels
@@ -74,9 +74,9 @@ Reactietijden van router en internet vergeleken, hier met voorbeeldwaarden. Elke
 Meet meerdere doelen tegelijk, 1 tot 60 minuten of tot je stopt, elke 0,25 tot 5 seconden
 Toont mediaan, P95, schommeling en time-outs, en herkent of een storing bij de router of daarachter zit
 Belastingstest naar keuze: hoe sterk stijgen de reactietijden bij volle download en upload?
-Desgewenst uitgebreide meetwaarden: P99, verdeling, slagingspercentage, tijd tussen uitval, slechtste minuut, trend en herstel na belasting. Ook als CSV of JSON.
+Desgewenst uitgebreide meetwaarden: P99, verdeling, slagingspercentage, tijd tussen uitval, slechtste minuut, trend en herstel na belasting. Ook als CSV of `.cbor.zst`.
 Kan ook de HTTPS-reactietijd van een eigen server meten. Een adres dat met status 204 antwoordt is genoeg.
-Export als CSV en JSON, desgewenst geanonimiseerd
+Export als CSV en `.cbor.zst`, desgewenst geanonimiseerd
 Diagnose: de fout vinden
 Wifi-weergave met signaalsterkte en kanaalbelasting
 Wifi-weergave, hier met voorbeeldwaarden.

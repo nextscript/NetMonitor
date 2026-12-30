@@ -6,9 +6,7 @@
 #include <QLocalSocket>
 #include <QPointer>
 #include <QProcess>
-#include <QSaveFile>
 #include <QSet>
-#include <QStandardPaths>
 #define NOMINMAX
 #include <windows.h>
 #include <memory>
@@ -71,7 +69,7 @@ void DnsLink::take(const QJsonObject &s)
 }
 void DnsLink::call(const QString &cmd, const QJsonObject &data, Done done, int timeout)
 {
-    if (fake) { const auto r = fake(cmd, data); QPointer<DnsLink> me = this; QTimer::singleShot(0, this, [=] { if (done) done(r["ok"].toBool(), r["ok"].toBool() ? QString() : explain(r["code"].toString(), r["detail"].toString()), r["result"]); }); return; }
+    if (fake) { const auto r = fake(cmd, data); QPointer<DnsLink> me = this; QTimer::singleShot(0, this, [=, this] { place = r["path"].toString(); if (done) done(r["ok"].toBool(), r["ok"].toBool() ? QString() : explain(r["code"].toString(), r["detail"].toString()), r["result"]); }); return; }
     connectPipe(); if (m_socket->state() != QLocalSocket::ConnectedState) { if (done) QTimer::singleShot(0, this, [=] { done(false, tr("Der DNS-Dienst antwortet nicht."), {}); }); return; }
     const qint64 id = ++m_next; auto *t = new QTimer(this); t->setSingleShot(true); m_calls[id] = {done, t, {}}; connect(t, &QTimer::timeout, this, [this, id] { if (const auto c = m_calls.take(id); c.timer) { c.timer->deleteLater(); if (c.done) c.done(false, tr("Der DNS-Dienst antwortet nicht."), {}); } }); t->start(timeout);
     m_socket->write(QJsonDocument(QJsonObject{{"id", id}, {"cmd", cmd}, {"data", data}}).toJson(QJsonDocument::Compact) + '\n');
@@ -79,7 +77,7 @@ void DnsLink::call(const QString &cmd, const QJsonObject &data, Done done, int t
 void DnsLink::read()
 {
     m_in += m_socket->readAll(); qsizetype at; while ((at = m_in.indexOf('\n')) >= 0) {
-        const auto r = QJsonDocument::fromJson(m_in.left(at)).object(); m_in.remove(0, at + 1); const auto c = m_calls.take(qint64(r["id"].toDouble())); if (!c.timer) continue; c.timer->deleteLater(); const bool ok = r["ok"].toBool(); if (c.done) c.done(ok, ok ? QString() : explain(r["code"].toString(), r["detail"].toString()), r["result"]); }
+        const auto r = QJsonDocument::fromJson(m_in.left(at)).object(); m_in.remove(0, at + 1); const auto c = m_calls.take(qint64(r["id"].toDouble())); if (!c.timer) continue; c.timer->deleteLater(); const bool ok = r["ok"].toBool(); place = r["path"].toString(); if (c.done) c.done(ok, ok ? QString() : explain(r["code"].toString(), r["detail"].toString()), r["result"]); }
     if (m_in.size() > 64 << 20) m_socket->abort();
 }
 void DnsLink::drop(const QString &why) { const auto all = std::exchange(m_calls, {}); m_polling = false; for (const auto &c : all) { c.timer->deleteLater(); if (c.done) c.done(false, why, {}); } }
@@ -113,25 +111,7 @@ QString DnsLink::explain(const QString &c, const QString &d)
 QStringList DnsLink::troubles() const
 {
     QStringList l; if (m_state == Missing) l << tr("Die Datei netmonitor-dns.exe fehlt. Installiere NetMonitor neu."); if (m_state != Online) return l;
-    if (!status["damaged"].toString().isEmpty()) l << tr("Die gespeicherten DNS-Einstellungen waren beschädigt. Es gelten die Standardwerte."); if (!status["on"].toBool()) return l;
+    if (!status["damaged"].toString().isEmpty()) l << (status["previous"].toBool() ? tr("Die gespeicherten DNS-Einstellungen waren beschädigt. Es gilt der vorige Stand.") : tr("Die gespeicherten DNS-Einstellungen waren beschädigt. Es gelten die Standardwerte.")); if (const QString e = status["storage"].toString(); !e.isEmpty()) l << tr("Der DNS-Dienst konnte seine Dateien noch nicht umstellen und versucht es beim nächsten Start wieder: %1").arg(e); if (!status["on"].toBool()) return l;
     if (!status["active"].toBool()) l << tr("Der DNS-Anschluss ist gerade nicht offen. Windows benutzt wieder den alten DNS-Server."); if (status["bypass"].toBool()) l << tr("Windows fragt gerade an NetMonitor vorbei, zum Beispiel wegen eines VPN oder eines anderen DNS-Programms."); QStringList f; for (const auto &x : status["foreign"].toArray()) f << x.toString(); if (!f.isEmpty()) l << tr("Ein anderes Programm hat den DNS-Server geändert: %1").arg(f.join(", "));
     bool any = false, all = true; for (const auto &x : status["resolvers"].toArray()) { const QString s = x.toObject()["state"].toString(); if (s == "unused") continue; any = true; all &= s == "down"; } if (any && all) l << tr("Kein DNS-Resolver antwortet."); else if (status["degraded"].toBool()) l << tr("Ersatz im Klartext: Der Router beantwortet gerade die Anfragen."); if (const int n = status["listsBad"].toInt()) l << tr("%1 Filterlisten ließen sich nicht aktualisieren. Der letzte gute Stand gilt weiter.").arg(n); if (const QString e = status["lanError"].toString(); !e.isEmpty()) l << tr("Der Zugang aus dem Heimnetz ist nicht offen: %1").arg(e); if (status["nrpt"].toInt()) l << tr("Für einzelne Namen gelten eigene Regeln von Windows, meist durch ein VPN. NetMonitor sieht diese Anfragen nicht."); return l;
-}
-
-QString adblock::file() { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/adblock.json"; }
-QJsonObject adblock::pack(QJsonObject c)
-{
-    QJsonArray black, white; for (const auto &x : c.take("lists").toArray()) (x.toObject()["allow"].toBool() ? white : black) << x; auto l = c.take("own").toString().split('\n'); while (!l.isEmpty() && l.last().trimmed().isEmpty()) l.removeLast();
-    const int schema = c.take("schema").toInt(1); for (const char *k : {"version", "on", "pauseUntil", "rules"}) c.remove(QLatin1String(k)); // Zustand von jetzt, keine Einstellung; befristete Freigaben enden von selbst
-    return {{"kind", "netmonitor-adblock"}, {"schema", schema}, {"settings", c}, {"blacklist", black}, {"whitelist", white}, {"rules", QJsonArray::fromStringList(l)}};
-}
-QJsonObject adblock::unpack(const QJsonObject &f)
-{
-    if (f["kind"] != "netmonitor-adblock" || f["schema"].toInt() != 1) return {}; auto c = f["settings"].toObject(); c["schema"] = 1;
-    if (f["blacklist"].isArray() || f["whitelist"].isArray()) { QJsonArray l; for (const bool allow : {false, true}) for (const auto &x : f[allow ? "whitelist" : "blacklist"].toArray()) { auto o = x.toObject(); if (allow) o["allow"] = true; else o.remove("allow"); l << o; } c["lists"] = l; } // der Abschnitt zählt, nicht ein vergessenes Feld
-    if (f["rules"].isArray()) { QString t; for (const auto &x : f["rules"].toArray()) t += x.toString() + '\n'; c["own"] = t; } return c;
-}
-bool adblock::save(const QJsonObject &c)
-{
-    const QByteArray b = QJsonDocument(pack(c)).toJson(QJsonDocument::Indented); { QFile old(file()); if (old.open(QIODevice::ReadOnly) && old.readAll() == b) return true; } QDir().mkpath(QFileInfo(file()).path()); QSaveFile f(file()); return f.open(QIODevice::WriteOnly) && f.write(b) == b.size() && f.commit();
 }

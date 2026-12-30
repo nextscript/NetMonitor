@@ -3,6 +3,7 @@
 #include <iphlpapi.h>
 #include <netioapi.h>
 #include "home.h"
+#include "store.h"
 #include "line.h"
 #include <QDateTime>
 #include <QDir>
@@ -14,7 +15,6 @@
 #include <QNetworkProxy>
 #include <QRandomGenerator>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QXmlStreamReader>
 
 namespace home {
@@ -124,11 +124,11 @@ Home::Home(QObject *parent) : QObject(parent)
 }
 void Home::start(const QString &dataDir, const QString &file)
 {
-    m_on = true; m_file = file; m_vendors.open(dataDir + "/oui.txt"); QFile f(file); if (f.open(QIODevice::ReadOnly)) m_book.load(QJsonDocument::fromJson(f.readAll()).object());
+    m_on = true; m_file = file; m_vendors.open(dataDir + "/oui.txt"); { QCborMap m; QString e; const auto s = store::read(file, store::Home, &m, &e); if (s <= store::Previous) m_book.load(m.toJsonObject()); if (!e.isEmpty()) store::complain(s == store::Previous ? QObject::tr("Der gespeicherte Stand „%1“ war beschädigt. Es gilt der vorige. %2").arg(store::stem(file), e) : QObject::tr("Der gespeicherte Stand „%1“ ist beschädigt und liegt jetzt daneben. %2").arg(store::stem(file), e)); }
     poll(); m_link.start(); m_poll.start(10000); m_ask.start(5 * 60000);
 }
 void Home::stop() { if (!m_on) return; m_on = false; m_poll.stop(); m_probe.stop(); m_ask.stop(); m_save.stop(); m_link.stop(); save(); }
-void Home::save() { if (m_file.isEmpty()) return; QDir().mkpath(QFileInfo(m_file).path()); QSaveFile f(m_file); if (f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(m_book.json()).toJson(QJsonDocument::Compact)) > 0) f.commit(); }
+void Home::save() { if (!m_file.isEmpty()) store::write(m_file, store::Home, QCborMap::fromJsonObject(m_book.json()), nullptr, true); }
 
 static QString hex(const UCHAR *b) { return normalMac(QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(b), 6).toHex())); }
 static QString gatewayOf(int adapter) // Router dieses Adapters, auch wenn der Weg ins Internet gerade woanders verläuft

@@ -20,11 +20,21 @@ import (
 const Schema = 1
 
 // Fail trägt einen festen Code, den die Oberfläche übersetzt, und einen technischen Zusatz.
-type Fail struct{ Code, Detail string }
+// Path nennt die Stelle in den Einstellungen, etwa lists[2].url.
+type Fail struct{ Code, Detail, Path string }
 
 func (f *Fail) Error() string { return f.Code + ": " + f.Detail }
 func fail(code string, detail any) error {
-	return &Fail{code, fmt.Sprint(detail)}
+	return &Fail{Code: code, Detail: fmt.Sprint(detail)}
+}
+
+// at ergänzt die Stelle, an der ein Fehler auftrat.
+func at(err error, path string, i int) error {
+	var f *Fail
+	if errors.As(err, &f) && f.Path == "" {
+		return &Fail{f.Code, f.Detail, fmt.Sprintf("%s[%d]", path, i)}
+	}
+	return err
 }
 
 type Upstream struct {
@@ -109,7 +119,7 @@ type Config struct {
 }
 
 func defaults() *Config {
-	c := &Config{Schema: Schema, Version: 1, Filter: true, Custom: true, Strategy: "priority", Failover: true, Prefetch: true, StaleMax: 3600, CacheMB: 32, Profile: "custom", UpdateHours: 24, BlockMode: "default", BlockTTL: 10, Rate: 30, Log: true, LogHours: 24, Strict: true, Apps: true}
+	c := &Config{Schema: Schema, Version: 1, Filter: true, Custom: true, Strategy: "priority", Failover: true, Prefetch: true, StaleMax: 3600, CacheMB: 32, Profile: "custom", UpdateHours: 24, BlockMode: "default", BlockTTL: 10, TTLMin: 300, TTLMax: 84600, Rate: 30, Log: true, LogHours: 24, Strict: true, Apps: true}
 	c.Lists = append(c.Lists, builtinLists...)
 	c.fill()
 	return c
@@ -397,30 +407,27 @@ func (c *Config) check() error {
 	for i := range c.Upstreams {
 		u := &c.Upstreams[i]
 		if err := errors.Join(uniq(u.ID), u.check()); err != nil {
-			return first(err)
+			return at(first(err), "upstreams", i)
 		}
 		if addr[u.Addr] {
-			return fail("duplicate", u.Addr)
+			return at(fail("duplicate", u.Addr), "upstreams", i)
 		}
 		addr[u.Addr] = true
 	}
 	if len(c.Own) > maxOwn {
 		return fail("own", "")
 	}
-	if len(c.Lists) > MaxLists {
-		return fail("lists", MaxLists)
-	}
 	for i := range c.Lists {
 		l := &c.Lists[i]
 		if err := uniq(l.ID); err != nil {
-			return err
+			return at(err, "lists", i)
 		}
 		if !in(l.Category, categories...) || strings.TrimSpace(l.Name) == "" {
-			return fail("list", l.Name)
+			return at(fail("list", l.Name), "lists", i)
 		}
 		if l.URL != "" {
 			if p, err := url.Parse(l.URL); err != nil || p.Scheme != "https" || p.Host == "" || p.User != nil {
-				return fail("list", l.URL)
+				return at(fail("list", l.URL), "lists", i)
 			}
 		}
 	}
@@ -431,18 +438,18 @@ func (c *Config) check() error {
 	}
 	for i := range c.Rewrites {
 		if err := errors.Join(uniq(c.Rewrites[i].ID), c.Rewrites[i].check()); err != nil {
-			return first(err)
+			return at(first(err), "rewrites", i)
 		}
 	}
 	for i := range c.Zones {
 		z := &c.Zones[i]
 		if z.Domain = normal(z.Domain); z.Domain == "" {
-			return fail("zone", "")
+			return at(fail("zone", ""), "zones", i)
 		}
 		for _, s := range z.Servers {
 			a, err := netip.ParseAddr(s)
 			if err != nil || a.IsLoopback() || a.IsUnspecified() {
-				return fail("zone", s)
+				return at(fail("zone", s), "zones", i)
 			}
 		}
 	}
@@ -477,26 +484,18 @@ func writeFile(path string, b []byte) error {
 	return os.Rename(t, path)
 }
 func loadConfig(dir string) (*Config, error) {
-	p := filepath.Join(dir, "config.json")
-	b, err := os.ReadFile(p)
-	if errors.Is(err, os.ErrNotExist) {
-		return defaults(), nil
-	}
-	c := defaults()
-	if err == nil {
-		err = json.Unmarshal(b, c)
-	}
-	if err == nil {
-		c.fill()
-		c.absorb()
-		if c.BlockMode == "zero" && !strings.Contains(string(b), `"blockTTL"`) { // Stand vor dem Sperrmodus „Standard“; dort hieß er so
-			c.BlockMode = "default"
+	var c Config
+	ok, err := get(filepath.Join(dir, "adblock"+ext), kindAdblock, &c, func(c *Config) error { c.fill(); return c.check() })
+	if ok {
+		if err != nil {
+			err = fmt.Errorf("%w: %v", errPrevious, err)
 		}
-		err = c.check()
+		return &c, err
 	}
-	if err != nil { // unlesbar: beiseitelegen, nie überschreiben
-		_ = os.Rename(p, p+".defekt")
-		return defaults(), err
+	if b := legacy(dir, "config.json"); err == nil && b != nil {
+		if o, e := oldConfig(b); e == nil {
+			return o, nil
+		}
 	}
-	return c, nil
+	return defaults(), errors.Join(err, brokenOld(dir, "config.json"))
 }

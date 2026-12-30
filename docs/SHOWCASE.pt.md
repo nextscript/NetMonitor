@@ -64,7 +64,7 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 - Se quiseres, imposta a todos os programas e browsers: os servidores DNS alheios conhecidos ficam então bloqueados enquanto o NetMonitor estiver a correr
 - Cache com pré-carregamento, SafeSearch e partilha com outros dispositivos da rede doméstica
 - Ajustáveis: modo de bloqueio (padrão, IP nulo, NXDOMAIN, REFUSED ou IP próprio), limites de TTL, cache otimista, tempo limite, servidores DNS de arranque e limite de consultas
-- Definições, listas de bloqueio, listas de permissão e regras próprias ficam num `adblock.json` legível e podem ser exportadas e importadas
+- Definições, listas de bloqueio, listas de permissão e regras próprias podem ser exportadas para um `adblock.json` legível, editadas e importadas de novo
 - Desligada de origem. Ao desligar, o Windows recupera o servidor DNS antigo.
 
 **Limites:** um filtro DNS só bloqueia domínios inteiros. Os anúncios nos vídeos do YouTube vêm dos mesmos servidores que os vídeos e ficam. O número de bloqueios conta consultas DNS, não anúncios. Um fornecedor DNS fixado no browser tem de ser desligado lá.
@@ -106,9 +106,9 @@ No primeiro arranque, os programas que estiverem em linha no primeiro minuto con
 - Mede vários destinos ao mesmo tempo, durante 1 a 60 minutos ou até parares, a cada 0,25 a 5 segundos
 - Mostra mediana, P95, variação e pedidos sem resposta, e reconhece se uma falha está no router ou depois dele
 - Teste de carga opcional: quanto sobem os tempos de resposta com transferência e envio no máximo?
-- Medições avançadas opcionais: P99, distribuição, taxa de sucesso, tempo entre quebras, pior minuto, tendência e recuperação após carga. Também em CSV ou JSON.
+- Medições avançadas opcionais: P99, distribuição, taxa de sucesso, tempo entre quebras, pior minuto, tendência e recuperação após carga. Também em CSV ou `.cbor.zst`.
 - Também mede o tempo de resposta HTTPS de um servidor teu. Basta um endereço que responda com o estado 204.
-- Exportação em CSV e JSON, anónima se quiseres
+- Exportação em CSV e `.cbor.zst`, anónima se quiseres
 
 ### Diagnóstico: encontrar a falha
 

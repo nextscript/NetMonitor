@@ -3,6 +3,7 @@
 #include "threatguard.h"
 #include "shaper.h"
 #include "quota.h"
+#include "store.h"
 #include <QJsonObject>
 #include <QMap>
 #include <QSet>
@@ -59,6 +60,7 @@ struct Config {
     QJsonObject firewallJson() const; void setFirewallJson(const QJsonObject &o, bool add = false); // für Sicherungen; add: Vorhandenes behalten
     // Umleitung
     bool routing = false, catchAll = false; /* auch ohne Windows-Proxy umleiten */ QString defaultTarget = "direct"; std::vector<ProxyDef> proxies; std::vector<RouteRule> routes;
+    QJsonObject m_other;    // Felder, die diese Fassung nicht kennt
     QJsonObject savedProxy; // Windows-Proxy vor dem Einschalten
 
     enum Permission { Ask, Allowed, Blocked };
@@ -69,8 +71,9 @@ struct Config {
     QStringList programs() const; int forget(const QSet<QString> &keys); // alle Pfade mit Regel oder Erlaubnis; forget: gibt die Zahl gelöschter Regeln zurück
 
     static QString file();
-    void load(const QString &path = file());
-    bool save(const QString &path = file()) const;
+    store::State load(const QString &path = file(), QString *error = nullptr); void load(const QJsonObject &o);
+    bool save(const QString &path = file(), QString *error = nullptr) const; QJsonObject json() const;
+    static QCborMap pack(const QJsonObject &o); static QJsonObject unpack(const QCborMap &m); // Form in der Datei, Schlüssel und Fensterlage als Bytes
     const ProxyDef *proxy(const QString &name) const;
     QString routeFor(const QString &exe, const QString &host) const;
     bool namesMatter(const QString &exe) const; // hängt das Ziel dieses Programms vom Namen der Gegenstelle ab?

@@ -3,7 +3,7 @@
 #include <QString>
 #include <vector>
 
-/** Sicherungen der Firewallregeln als einzelne JSON-Dateien. */
+/** Sicherungen der Firewallregeln als einzelne Dateien. */
 namespace rulestore {
 struct Version { QString file; qint64 at = 0; int rules = 0, programs = 0; };
 constexpr int Keep = 50;

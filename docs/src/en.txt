@@ -43,7 +43,7 @@ Query log and overview per program, as far as Windows reveals the program. Store
 Can be enforced for all programs and browsers: known third-party DNS servers are then blocked while NetMonitor is running
 Cache with prefetching, SafeSearch, and sharing with other devices on the home network
 Adjustable block mode (default, null IP, NXDOMAIN, REFUSED or custom IP), TTL limits, optimistic caching, upstream timeout, bootstrap DNS servers and rate limit
-Settings, block lists, allow lists and your own rules are kept in a readable `adblock.json` and can be exported and imported
+Settings, block lists, allow lists and your own rules can be exported as a readable `adblock.json`, edited and imported again
 Off by default. When you turn it off, Windows gets its previous DNS server back.
 **Limits:** A DNS filter can only block whole domains. Ads inside YouTube videos come from the same servers as the videos and stay. The number of blocks counts DNS queries, not individual ads. A DNS provider set in the browser has to be turned off there.
 Custom rules tab with a text field and color-coded rules
@@ -74,9 +74,9 @@ Response times of router and internet side by side, shown with sample values. Ev
 Measures several targets at once, for 1 to 60 minutes or until you stop it, every 0.25 to 5 seconds
 Shows median, P95, variation and timeouts, and tells whether an outage lies at the router or beyond it
 Optional load test: how much do response times rise during a full download and upload?
-Optional advanced metrics: P99, distribution, success rate, time between outages, worst minute, trend and recovery after load. Also as CSV or JSON.
+Optional advanced metrics: P99, distribution, success rate, time between outages, worst minute, trend and recovery after load. Also as CSV or `.cbor.zst`.
 Can also measure the HTTPS response time of your own server. An address that answers with status 204 is enough.
-Export as CSV and JSON, anonymized if you like
+Export as CSV and `.cbor.zst`, anonymized if you like
 Diagnostics: find the fault
 Wi-Fi view with signal strength and channel load
 Wi-Fi view, shown with sample values.

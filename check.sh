@@ -18,7 +18,7 @@ g stabilityAfterStop
 1 ipText names languages truncatedAndRandom flowsAndProcesses geo config portRules goneRules permissions
 5 rtpDetection teamspeakDetection callEnvelopes diagLogic lineMath historyStore historyRetry gameModes redirectNat routerCaught routerBackpressure routerSocksLogin routerPrompt bloatLocal
 6 lineReal diagReal
-c updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup burstMath shortEvents contactHistory socketStates
+c updaterLogic homeBook homeMesh deviceKinds quotaLogic ruleBackup storeFiles historyUpgrade migrateOld adblockFile burstMath shortEvents contactHistory socketStates
 d fenceRanges homeRouter
 7 shaperQueues shaperDynamic shaperFilter
 3 routerDirectAndSocks routerPlainHttpAndPac routerBlocksAndNeverLeaks

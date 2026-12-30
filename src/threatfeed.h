@@ -1,5 +1,6 @@
 #pragma once
 #include "geofence.h"
+#include <QCborMap>
 #include <QUrl>
 #include <functional>
 #include <optional>
@@ -20,7 +21,8 @@ struct List {
 };
 using ListPtr = std::shared_ptr<const List>;
 /** Prüft die ganze Datei; ein einziger unzulässiger Eintrag verwirft sie. */
-ListPtr parse(const QByteArray &data, bool six, QString *error);
+ListPtr parse(const QByteArray &data, bool six, QString *error, QCborMap *doc = nullptr); // Zeilen aus dem Netz; doc: alles daraus, zum Speichern
+ListPtr load(const QCborMap &doc, bool six, QString *error);                            // aus der gespeicherten Datei; sha bleibt die der Quelle
 QString netText(const fence::Range &r, bool six);    // 1.2.3.0/24, einzelne Adresse ohne Länge
 QString netSize(const fence::Range &r, bool six);    // Anzahl der Adressen, bei großen IPv6-Netzen als Zweierpotenz
 

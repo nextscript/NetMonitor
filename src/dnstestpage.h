@@ -23,6 +23,6 @@ signals:
 protected:
     void showEvent(QShowEvent *) override;
 private:
-    void show(); void begin(); void store(); void save(bool json);
+    void show(); void begin(); void store(); void save(bool binary);
     Engine *m_e; DnsTest m_test; DnsPathView *m_path; QPushButton *m_start, *m_copy, *m_json, *m_csv, *m_reset, *m_adopt; QComboBox *m_mode; QCheckBox *m_meta, *m_mask; QLineEdit *m_expected; QLabel *m_note, *m_state, *m_vpn, *m_ip, *m_tiles[4], *m_heads[4], *m_leak, *m_sec, *m_localNote; QFrame *m_third, *m_cards[2]; QTableWidget *m_local, *m_resolvers, *m_cases;
 };

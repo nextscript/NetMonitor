@@ -43,7 +43,7 @@ Istoricul interogărilor și o privire pe programe, în măsura în care Windows
 La cerere, impusă tuturor programelor și browserelor: serverele DNS străine cunoscute sunt atunci blocate cât timp rulează NetMonitor
 Cache cu preîncărcare, SafeSearch și partajare cu alte dispozitive din rețeaua de acasă
 Se pot regla modul de blocare (standard, IP nul, NXDOMAIN, REFUSED sau IP propriu), limitele TTL, cache-ul optimist, timpul de așteptare, serverele DNS bootstrap și limita de interogări
-Setările, listele de blocare, listele permise și regulile proprii se află într-un `adblock.json` lizibil și pot fi exportate și importate
+Setările, listele de blocare, listele permise și regulile proprii pot fi exportate într-un `adblock.json` lizibil, editate și importate din nou
 Oprită din fabrică. La oprire, Windows își recapătă vechiul server DNS.
 **Limite:** un filtru DNS blochează doar domenii întregi. Reclamele din videoclipurile YouTube vin de pe aceleași servere ca videoclipurile și rămân. Numărul de blocări înseamnă interogări DNS, nu reclame. Un furnizor DNS fixat în browser trebuie oprit acolo.
 Fila regulilor proprii cu un câmp de text și reguli colorate
@@ -74,9 +74,9 @@ Timpii de răspuns ai routerului și internetului comparați, aici cu valori de 
 Măsoară mai multe ținte simultan, timp de 1 până la 60 de minute sau până la oprire, la fiecare 0,25 până la 5 secunde
 Arată mediana, P95, variația și lipsa răspunsului și recunoaște dacă o întrerupere este la router sau dincolo de el
 Test de sarcină la alegere: cât cresc timpii de răspuns la descărcare și încărcare maximă?
-Opțional, măsurători avansate: P99, distribuție, rata de succes, timp între căderi, cel mai slab minut, tendință și revenire după sarcină. Și ca CSV sau JSON.
+Opțional, măsurători avansate: P99, distribuție, rata de succes, timp între căderi, cel mai slab minut, tendință și revenire după sarcină. Și ca CSV sau `.cbor.zst`.
 Poate măsura și timpul de răspuns HTTPS al unui server propriu. Ajunge o adresă care răspunde cu starea 204.
-Export în CSV și JSON, la dorință anonim
+Export în CSV și `.cbor.zst`, la dorință anonim
 Diagnostic: găsește defectul
 Vedere Wi-Fi cu puterea semnalului și încărcarea canalelor
 Vedere Wi-Fi, aici cu valori de exemplu.

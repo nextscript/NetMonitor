@@ -98,8 +98,8 @@ const maxList = 80 << 20
 func newLists(dir string, dial func(ctx context.Context, network, addr string) (net.Conn, error), config func() *Config, hits *Hits, change func()) *Lists {
 	l := &Lists{dir: filepath.Join(dir, "lists"), meta: map[string]*listMeta{}, busy: map[string]bool{}, wake: make(chan struct{}, 1), hits: hits, config: config, change: change}
 	_ = os.MkdirAll(l.dir, 0o700)
-	if b, err := os.ReadFile(filepath.Join(l.dir, "meta.json")); err == nil {
-		_ = json.Unmarshal(b, &l.meta)
+	if ok, _ := get(filepath.Join(l.dir, "meta"+ext), kindMeta, &l.meta, nil); !ok {
+		_ = json.Unmarshal(legacy(dir, "lists/meta.json"), &l.meta)
 	}
 	if l.meta == nil {
 		l.meta = map[string]*listMeta{}
@@ -136,8 +136,7 @@ func public(a netip.Addr) bool {
 }
 func (l *Lists) file(id string) string { return filepath.Join(l.dir, id+".txt") }
 func (l *Lists) save() {
-	b, _ := json.Marshal(l.meta)
-	_ = writeFile(filepath.Join(l.dir, "meta.json"), b)
+	_ = put(filepath.Join(l.dir, "meta"+ext), kindMeta, l.meta)
 }
 
 // validate liest eine Liste probeweise; eine leere oder überwiegend unlesbare gilt nie als Erfolg.
@@ -269,6 +268,16 @@ func (l *Lists) moved(old, now []List) {
 			m.Next, m.Fails, m.Error = 0, 0, ""
 		}
 	}
+}
+
+// bytes ist die Größe aller eingeschalteten Listen auf der Platte.
+func (l *Lists) bytes() (n int64) {
+	for _, li := range l.config().Lists {
+		if i, err := os.Stat(l.file(li.ID)); err == nil && li.On {
+			n += i.Size()
+		}
+	}
+	return
 }
 
 // rebuild baut den Filter aus den Dateien neu und tauscht ihn in einem Zug aus.

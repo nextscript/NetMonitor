@@ -1,11 +1,11 @@
 #include "config.h"
+#include "store.h"
+#include <QCborArray>
 #include "winsys.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
-#include <QSaveFile>
 #include <QStandardPaths>
 
 QString FwRule::program() const { return path.isEmpty() ? QObject::tr("Alle Programme") : QFileInfo(path).fileName(); }
@@ -51,7 +51,7 @@ void Config::setPermission(const QString &path, bool in, Permission p)
 QStringList Config::programs() const { QSet<QString> r = allowedOut | allowedIn; for (const auto &x : rules) if (!x.path.isEmpty()) r.insert(key(x.path)); for (const auto &p : known) r.insert(key(p)); return {r.begin(), r.end()}; }
 int Config::forget(const QSet<QString> &keys) { const auto n = std::erase_if(rules, [&](const FwRule &r) { return !r.path.isEmpty() && keys.contains(key(r.path)); }); allowedOut -= keys; allowedIn -= keys; known.removeIf([&](const QString &p) { return keys.contains(key(p)); }); return int(n); }
 QSet<QString> GoneList::due(const QSet<QString> &absent, qint64 now) { m_since.removeIf([&](const auto &i) { return !absent.contains(i.key()); }); QSet<QString> r; for (const auto &k : absent) if (const auto i = m_since.constFind(k); i == m_since.constEnd()) m_since[k] = now; else if (now - *i >= Wait) r.insert(k); for (const auto &k : r) m_since.remove(k); return r; }
-QString Config::file() { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/config.json"; }
+QString Config::file() { return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/config" + store::Ext; }
 const ProxyDef *Config::proxy(const QString &name) const { for (const auto &p : proxies) if (p.name == name) return &p; return nullptr; }
 QString Config::routeFor(const QString &exe, const QString &host) const { for (const auto &r : routes) if (r.matches(exe, host)) return r.target; return defaultTarget; }
 bool Config::namesMatter(const QString &exe) const
@@ -76,10 +76,18 @@ void Config::setFirewallJson(const QJsonObject &o, bool add)
     for (const auto &v : o["rules"].toArray()) { const FwRule r = ruleFrom(v.toObject()); if (!r.usable() || (r.until && r.until <= now) || std::any_of(rules.begin(), rules.end(), [&](const FwRule &x) { return x.same(r); })) continue; rules.push_back(r); }
     for (const auto &v : o["allowedOut"].toArray()) if (!v.toString().isEmpty()) allowedOut.insert(v.toString().toLower()); for (const auto &v : o["allowedIn"].toArray()) if (!v.toString().isEmpty()) allowedIn.insert(v.toString().toLower());
 }
-void Config::load(const QString &path)
+static const char *const kBytes[] = {"geometry", "fritzPass"}; // im Speicher als Base64-Text, in der Datei als Bytes
+static QCborValue bytes(const QCborValue &v) { if (!v.isString()) return v; const QString s = v.toString(); const QByteArray b = QByteArray::fromBase64(s.toLatin1()); return QString::fromLatin1(b.toBase64()) == s ? QCborValue(b) : v; }
+static QCborValue text(const QCborValue &v) { return v.isByteArray() ? QCborValue(QString::fromLatin1(v.toByteArray().toBase64())) : v; }
+template <class F> static QCborMap recode(QCborMap m, F f) { for (const char *k : kBytes) if (const auto i = m.find(QLatin1String(k)); i != m.end()) i.value() = f(QCborValue(i.value())); if (const auto i = m.find(QLatin1String("proxies")); i != m.end() && i->isArray()) { auto a = QCborValue(i.value()).toArray(); for (qsizetype n = 0; n < a.size(); ++n) if (auto p = a.at(n).toMap(); a.at(n).isMap() && p.contains(QLatin1String("pass"))) { p[QLatin1String("pass")] = f(p.value(QLatin1String("pass"))); a[n] = p; } m[QLatin1String("proxies")] = a; } return m; }
+QCborMap Config::pack(const QJsonObject &o) { return recode(QCborMap::fromJsonObject(o), bytes); }
+QJsonObject Config::unpack(const QCborMap &m) { return recode(m, text).toJsonObject(); }
+static QString seal(const QString &plain) { static QHash<QString, QString> h; if (plain.isEmpty()) return {}; auto &x = h[plain]; if (x.isEmpty()) x = winsys::protect(plain); return x; } // DPAPI verschlüsselt jedes Mal anders; so bleibt Unverändertes unverändert
+store::State Config::load(const QString &path, QString *error) { QCborMap m; const auto s = store::read(path, store::Config, &m, error); if (s <= store::Previous) load(unpack(m)); return s; }
+bool Config::save(const QString &path, QString *error) const { return store::write(path, store::Config, pack(json()), error, true); }
+void Config::load(const QJsonObject &o)
 {
-    QFile f(path); if (!f.open(QIODevice::ReadOnly)) return;
-    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    { static const QSet<QString> mine = [] { const auto k = Config().json().keys(); return QSet<QString>(k.begin(), k.end()) + QSet<QString>{"shortEvents", "view", "widgetX", "widgetY", "dnsWidgetX", "dnsWidgetY"}; }(); m_other = {}; for (auto i = o.begin(); i != o.end(); ++i) if (!mine.contains(i.key())) m_other[i.key()] = i.value(); } // Unbekanntes geht nicht verloren
     language = o["language"].toString(); closeToTray = o["closeToTray"].toBool(true); startMinimized = o["startMinimized"].toBool(true); notifyNew = o["notifyNew"].toBool(true); updates = o["updates"].toBool(true); contacts = o["contacts"].toBool(true); burstLeast = std::max(0., o["burstLeast"].toDouble()); fence = fence::Settings::from(o["fence"].toObject()); threat = threat::Settings::from(o["threat"].toObject());
     adapter = o["adapter"].toString(); geometry = QByteArray::fromBase64(o["geometry"].toString().toLatin1());
     monitor = o["monitor"].toBool(true); notifyOutage = o["notifyOutage"].toBool(true); notifyDevice = o["notifyDevice"].toBool(true); wanLookup = o["wanLookup"].toBool(); fritzUser = o["fritzUser"].toString(); fritzPass = winsys::unprotect(o["fritzPass"].toString()); fritzHost = o["fritzHost"].toString(); fritzTrust = o["fritzTrust"].toString(); tcpOriginal = o["tcpOriginal"].toObject(); stability = o["stability"].toObject(); dnsTest = o["dnsTest"].toObject(); shortEvents = o["shortEvents"].toObject();
@@ -96,19 +104,18 @@ void Config::load(const QString &path)
     for (const auto &v : o["proxies"].toArray()) { const auto r = v.toObject(); proxies.push_back({r["name"].toString(), r["type"].toString(), r["host"].toString(), r["user"].toString(), winsys::unprotect(r["pass"].toString()), r["port"].toInt()}); }
     for (const auto &v : o["routes"].toArray()) { const auto r = v.toObject(); routes.push_back({r["exe"].toString(), r["domain"].toString(), r["target"].toString(), r["enabled"].toBool(true)}); }
 }
-bool Config::save(const QString &path) const
+QJsonObject Config::json() const
 {
-    QJsonObject o{{"language", language}, {"closeToTray", closeToTray}, {"startMinimized", startMinimized}, {"notifyNew", notifyNew}, {"updates", updates}, {"contacts", contacts}, {"burstLeast", burstLeast}, {"fence", fence.json()}, {"threat", threat.json()}, {"adapter", adapter}, {"geometry", QString::fromLatin1(geometry.toBase64())}, {"blockInbound", blockInbound}, {"routing", routing}, {"catchAll", catchAll}, {"gaming", gaming}, {"streaming", streaming}, {"reserve", reserve}, {"defaultTarget", defaultTarget}, {"savedProxy", savedProxy}, {"known", QJsonArray::fromStringList(QStringList(known.begin(), known.end()))}};
+    QJsonObject o{{"language", language}, {"closeToTray", closeToTray}, {"startMinimized", startMinimized}, {"notifyNew", notifyNew}, {"updates", updates}, {"contacts", contacts}, {"burstLeast", burstLeast}, {"fence", fence.json()}, {"threat", threat.json()}, {"adapter", adapter}, {"geometry", QString::fromLatin1(geometry.toBase64())}, {"blockInbound", blockInbound}, {"routing", routing}, {"catchAll", catchAll}, {"gaming", gaming}, {"streaming", streaming}, {"reserve", reserve}, {"defaultTarget", defaultTarget}, {"savedProxy", savedProxy}, {"known", sorted(known)}};
     { QJsonObject g; for (auto i = games.begin(); i != games.end(); ++i) g[i.key()] = i.value(); o["games"] = g; }
-    o["monitor"] = monitor; o["notifyOutage"] = notifyOutage; o["notifyDevice"] = notifyDevice; o["wanLookup"] = wanLookup; o["fritzUser"] = fritzUser; o["fritzPass"] = winsys::protect(fritzPass); o["fritzHost"] = fritzHost; o["fritzTrust"] = fritzTrust; o["tcpOriginal"] = tcpOriginal; o["stability"] = stability; o["dnsTest"] = dnsTest; if (!shortEvents.isEmpty()) o["shortEvents"] = shortEvents; o["widget"] = widget; o["dnsWidget"] = dnsWidget; if (!view.isEmpty()) o["view"] = view; if (dnsWidgetPlaced) { o["dnsWidgetX"] = dnsWidgetX; o["dnsWidgetY"] = dnsWidgetY; } if (widgetPlaced) { o["widgetX"] = widgetX; o["widgetY"] = widgetY; }
+    o["monitor"] = monitor; o["notifyOutage"] = notifyOutage; o["notifyDevice"] = notifyDevice; o["wanLookup"] = wanLookup; o["fritzUser"] = fritzUser; o["fritzPass"] = seal(fritzPass); o["fritzHost"] = fritzHost; o["fritzTrust"] = fritzTrust; o["tcpOriginal"] = tcpOriginal; o["stability"] = stability; o["dnsTest"] = dnsTest; if (!shortEvents.isEmpty()) o["shortEvents"] = shortEvents; o["widget"] = widget; o["dnsWidget"] = dnsWidget; if (!view.isEmpty()) o["view"] = view; if (dnsWidgetPlaced) { o["dnsWidgetX"] = dnsWidgetX; o["dnsWidgetY"] = dnsWidgetY; } if (widgetPlaced) { o["widgetX"] = widgetX; o["widgetY"] = widgetY; }
     o["shape"] = QJsonObject{{"on", shape.on}, {"mode", int(shape.mode)}, {"down", shape.down}, {"up", shape.up}, {"dynamic", shape.dynamic}, {"jitter", shape.jitter}, {"lowLatency", shape.lowLatency}}; { QJsonObject b; for (auto i = bands.begin(); i != bands.end(); ++i) b[i.key()] = QJsonObject{{"maxDown", i->limit[0]}, {"maxUp", i->limit[1]}, {"minDown", i->least[0]}, {"minUp", i->least[1]}, {"prio", i->prio}}; o["bands"] = b; }
-    o["ask"] = ask; o["learned"] = learned; o["allowedOut"] = QJsonArray::fromStringList(QStringList(allowedOut.begin(), allowedOut.end())); o["allowedIn"] = QJsonArray::fromStringList(QStringList(allowedIn.begin(), allowedIn.end()));
+    o["ask"] = ask; o["learned"] = learned; o["allowedOut"] = sorted(allowedOut); o["allowedIn"] = sorted(allowedIn);
     { QJsonObject l; for (auto i = limits.begin(); i != limits.end(); ++i) l[i.key()] = QJsonObject{{"day", i->most[0]}, {"week", i->most[1]}, {"month", i->most[2]}, {"block", i->block}}; o["limits"] = l; o["quotaState"] = quotaState; }
     QJsonArray a, b, c;
     for (const auto &r : rules) a << ruleJson(r);
-    for (const auto &p : proxies) b << QJsonObject{{"name", p.name}, {"type", p.type}, {"host", p.host}, {"port", p.port}, {"user", p.user}, {"pass", winsys::protect(p.pass)}};
+    for (const auto &p : proxies) b << QJsonObject{{"name", p.name}, {"type", p.type}, {"host", p.host}, {"port", p.port}, {"user", p.user}, {"pass", seal(p.pass)}};
     for (const auto &r : routes) c << QJsonObject{{"exe", r.exe}, {"domain", r.domain}, {"target", r.target}, {"enabled", r.enabled}};
     o["rules"] = a; o["proxies"] = b; o["routes"] = c;
-    QDir().mkpath(QFileInfo(path).path());
-    QSaveFile f(path); return f.open(QIODevice::WriteOnly) && f.write(QJsonDocument(o).toJson()) > 0 && f.commit();
+    for (auto i = m_other.begin(); i != m_other.end(); ++i) if (!o.contains(i.key())) o[i.key()] = i.value(); return o;
 }

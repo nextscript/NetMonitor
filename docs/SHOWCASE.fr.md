@@ -64,7 +64,7 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Peut être imposé à tous les programmes et navigateurs : les serveurs DNS tiers connus sont alors bloqués tant que NetMonitor tourne
 - Cache avec préchargement, SafeSearch et partage avec d'autres appareils du réseau domestique
 - Réglages : mode de blocage (standard, IP nulle, NXDOMAIN, REFUSED ou IP personnalisée), limites de TTL, cache optimiste, délai d'attente, serveurs DNS d'amorçage et limite de requêtes
-- Paramètres, listes de blocage et d'autorisation et règles personnelles figurent dans un `adblock.json` lisible, à exporter et importer
+- Paramètres, listes de blocage et d'autorisation et règles personnelles s'exportent dans un `adblock.json` lisible, à modifier puis réimporter
 - Désactivé par défaut. À la désactivation, Windows retrouve son ancien serveur DNS.
 
 **Limites :** un filtre DNS ne bloque que des domaines entiers. Les publicités dans les vidéos YouTube viennent des mêmes serveurs que les vidéos et restent. Le nombre de blocages compte des requêtes DNS, pas des publicités. Un fournisseur DNS fixé dans le navigateur doit être désactivé là-bas.
@@ -106,9 +106,9 @@ Au premier démarrage, les programmes en ligne pendant la première minute sont 
 - Mesure plusieurs cibles à la fois, pendant 1 à 60 minutes ou jusqu'à l'arrêt, toutes les 0,25 à 5 secondes
 - Affiche médiane, P95, variation et absences de réponse, et reconnaît si une coupure vient du routeur ou d'au-delà
 - Test de charge au choix : de combien montent les temps de réponse à pleine réception et plein envoi ?
-- Mesures avancées en option : P99, répartition, taux de réussite, temps entre coupures, pire minute, tendance et récupération après charge. Aussi en CSV ou JSON.
+- Mesures avancées en option : P99, répartition, taux de réussite, temps entre coupures, pire minute, tendance et récupération après charge. Aussi en CSV ou `.cbor.zst`.
 - Peut aussi mesurer le temps de réponse HTTPS de ton propre serveur. Il suffit d'une adresse qui répond avec le statut 204.
-- Export en CSV et JSON, anonymisé si tu veux
+- Export en CSV et `.cbor.zst`, anonymisé si tu veux
 
 ### Diagnostic : trouver la panne
 

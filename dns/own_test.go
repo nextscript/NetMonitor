@@ -229,6 +229,8 @@ func TestNewSettings(t *testing.T) {
 	eq(t, bad(func(c *Config) { c.Bootstrap = []string{"127.0.0.1"} }), "address")
 	eq(t, bad(func(c *Config) { c.Bootstrap = []string{"dns.example"} }), "address")
 	c := defaults()
+	eq(t, c.TTLMin, uint32(300))
+	eq(t, c.TTLMax, uint32(84600))
 	eq(t, c.wait(), askTimeout)
 	c.Timeout = 7
 	eq(t, c.wait(), 7*time.Second)

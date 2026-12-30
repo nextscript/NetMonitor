@@ -1,7 +1,6 @@
 package main
 
 import (
-	"math/bits"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -572,11 +571,11 @@ func (f *Filter) Decide(q Ask, now time.Time) Verdict {
 			return Verdict{Reason: "user-allow", Rule: r.text}
 		}
 		m, _, _, rule, by := f.lookup(q.Name)
-		if by&f.white != 0 && !r.important { // Whitelist schlägt Blacklist
-			return Verdict{Reason: "list-allow", Rule: rule, List: f.lists[bits.TrailingZeros64(by)].ID}
+		if by.meets(f.white) && !r.important { // Whitelist schlägt Blacklist
+			return Verdict{Reason: "list-allow", Rule: rule, List: f.lists[by.first()].ID}
 		}
 		v := Verdict{Reason: "user-block", Blocked: true, Rule: r.text, Cat: "other"}
-		if m != 0 {
+		if m.any() {
 			v.Cat = f.category(m)
 		}
 		return v

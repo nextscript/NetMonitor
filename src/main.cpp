@@ -2,6 +2,9 @@
 #include "stabilitypage.h"
 #include "threatpage.h"
 #include "dnspage.h"
+#include "migrate.h"
+#include "rulestore.h"
+#include <QFileInfo>
 #include <QLineEdit>
 #include "lang.h"
 #include <QScrollBar>
@@ -52,7 +55,11 @@ int main(int argc, char **argv)
     { QLocalSocket s; s.connectToServer(pipe); if (s.waitForConnected(300)) { s.write("show"); s.waitForBytesWritten(500); return 0; } }
     QLocalServer server; server.setSocketOptions(QLocalServer::UserAccessOption); server.listen(pipe);
 
-    Engine engine; engine.cfg.load(); lang::install(args.isSet(language) ? args.value(language) : engine.cfg.language, lang::folder()); MainWindow w(&engine);
+    const QString data = QFileInfo(Config::file()).path(); lang::install(args.value(language), lang::folder()); const auto moved = migrate::run(data); // vor dem ersten Laden
+    Engine engine; { QString e; const auto s = engine.cfg.load(Config::file(), &e); if (s == store::Previous) store::complain(QObject::tr("Der gespeicherte Stand „%1“ war beschädigt. Es gilt der vorige. %2").arg("config", e));
+        if (s == store::Broken || moved.configLost) { const auto v = rulestore::versions(Engine::backupDir()); QJsonObject o; const bool back = !v.empty() && rulestore::read(v[0].file, &o, nullptr); if (back) engine.cfg.setFirewallJson(o); store::complain(back ? QObject::tr("Die Einstellungen waren unlesbar. Die Firewallregeln stammen aus der letzten Sicherung, alles andere steht auf Standard.") : QObject::tr("Die Einstellungen waren unlesbar und stehen jetzt auf Standard. Die alte Datei ist noch da.")); }
+        if (!moved.done) store::complain(QObject::tr("Die Umstellung der gespeicherten Daten ist noch nicht fertig. Der alte Stand gilt weiter, der nächste Start setzt fort. %1").arg(moved.problems.join(' '))); else if (!moved.problems.isEmpty()) store::complain(QObject::tr("Bei der Umstellung der gespeicherten Daten waren einzelne Dateien unlesbar. Sie liegen unverändert in %1. %2").arg(QDir::toNativeSeparators(migrate::archive(data)), moved.problems.join(' '))); }
+    lang::install(args.isSet(language) ? args.value(language) : engine.cfg.language, lang::folder()); MainWindow w(&engine);
     QObject::connect(&server, &QLocalServer::newConnection, &w, [&] { delete server.nextPendingConnection(); w.reveal(); });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &engine, &Engine::shutdown);
     QObject::connect(&app, &QGuiApplication::commitDataRequest, &w, [&] { w.prepareQuit(); engine.shutdown(); }); // Windows fährt herunter

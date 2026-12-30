@@ -87,6 +87,7 @@ class DnsSettings : public DnsTab {
     Q_OBJECT
 public:
     explicit DnsSettings(Engine *e); void refresh() override;
+    void exportTo(const QString &dir); void importFrom(const QString &file); // adblock.json, ohne Dateiauswahl
 private:
     void exportFile(); void importFile(); void fillAdapters(const QJsonArray &a); QCheckBox *box(QVBoxLayout *to, const QString &t, const char *key, const QString &hint = {}); QComboBox *choice(QVBoxLayout *to, const QString &t, const char *key, const QList<QPair<QString, QVariant>> &v);
     void number(QVBoxLayout *to, const QString &t, const char *key, int low, int high, const QString &zero, const QString &hint); QLineEdit *address(QBoxLayout *to, const QString &t, const char *key, const QString &example); bool eventFilter(QObject *o, QEvent *e) override;

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -24,28 +23,31 @@ import (
 
 // App verbindet alle Teile. Die Oberfläche spricht nur über die Befehle in ipc.go damit.
 type App struct {
-	dir     string
-	port    string // nur zum Entwickeln: anderer Port, Adapter bleiben unberührt
-	dry     bool
-	mu      sync.Mutex // eine Änderung zur Zeit
-	srv     *Server
-	res     *Resolvers
-	lists   *Lists
-	store   *Store
-	hits    *Hits
-	apps    *Apps
-	sw      *Switcher
-	ctx     context.Context
-	stop    context.CancelFunc
-	net     atomic.Pointer[netState]
-	print   string
-	v4, v6  string
-	stopETW func()
-	bypass  atomic.Bool
-	damaged string
-	lanBad  string
-	catalog atomic.Pointer[catalogState]
-	began   time.Time
+	dir      string
+	port     string // nur zum Entwickeln: anderer Port, Adapter bleiben unberührt
+	dry      bool
+	mu       sync.Mutex // eine Änderung zur Zeit
+	srv      *Server
+	res      *Resolvers
+	lists    *Lists
+	store    *Store
+	hits     *Hits
+	apps     *Apps
+	sw       *Switcher
+	ctx      context.Context
+	stop     context.CancelFunc
+	net      atomic.Pointer[netState]
+	print    string
+	v4, v6   string
+	stopETW  func()
+	bypass   atomic.Bool
+	damaged  string
+	old      atomic.Int64 // Größe des Altbestands, wenn er weg darf
+	previous bool         // damaged, aber der vorige Stand gilt
+	storage  string       // Umstellung der Speicherstände unterbrochen
+	lanBad   string
+	catalog  atomic.Pointer[catalogState]
+	began    time.Time
 }
 type netState struct {
 	list    []Adapter
@@ -62,10 +64,19 @@ func newApp(dir, port string) *App {
 	a := &App{dir: dir, port: port, dry: port != "", hits: &Hits{}, began: time.Now()}
 	_ = os.MkdirAll(dir, 0o700)
 	a.ctx, a.stop = context.WithCancel(context.Background())
+	done := migrated(dir)
+	moveErr := migrate(dir)
 	c, err := loadConfig(dir)
 	if err != nil {
 		a.damaged = err.Error()
+		a.previous = errors.Is(err, errPrevious)
 	}
+	if moveErr != nil {
+		a.storage = moveErr.Error()
+	} else if done && err == nil {
+		restarted(dir)
+	}
+	a.old.Store(oldBytes(dir))
 	a.net.Store(&netState{})
 	a.sw = newSwitcher(dir)
 	a.res = newResolvers(func() []string { return a.net.Load().servers })
@@ -85,7 +96,11 @@ func newApp(dir, port string) *App {
 	a.look()
 	a.res.apply(c, true)
 	a.catalog.Store(a.loadCatalog())
-	a.lists.rebuild()
+	if a.lists.bytes() > 30<<20 { // sehr viele Listen: erst antworten, wenige Sekunden später filtern; sonst stünde das Netz so lange still
+		go a.lists.rebuild()
+	} else {
+		a.lists.rebuild()
+	}
 	return a
 }
 func (a *App) cfg() *Config { return a.srv.cfg.Load() }
@@ -357,8 +372,7 @@ func (a *App) changeLocked(f func(n *Config) error) error {
 		return err
 	}
 	n.Version = o.Version + 1
-	b, _ := json.MarshalIndent(n, "", " ")
-	if err := writeFile(filepath.Join(a.dir, "config.json"), b); err != nil {
+	if err := put(filepath.Join(a.dir, "adblock"+ext), kindAdblock, n); err != nil {
 		return fail("write", err)
 	}
 	a.srv.cfg.Store(n)

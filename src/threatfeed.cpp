@@ -1,4 +1,5 @@
 #include "threatfeed.h"
+#include <QCborArray>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QJsonDocument>
@@ -28,20 +29,29 @@ static bool reserved(const Range &r, bool six)
     static const auto v4 = list({"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/3"}), v6 = list({"2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"});
     if (six && ((r.a[0] & 0xe0) != 0x20 || (r.b[0] & 0xe0) != 0x20)) return true; const auto &v = six ? v6 : v4; return std::any_of(v.begin(), v.end(), [&](const Range &x) { return r.a <= x.b && x.a <= r.b; });
 }
-ListPtr parse(const QByteArray &data, bool six, QString *error)
+/** Prüft Einträge und Angaben, gleich ob aus dem Netz oder aus der gespeicherten Datei. lines: Zeilen der Quelle für Fehlermeldungen. */
+static ListPtr build(const QCborMap &doc, bool six, const std::vector<int> &lines, QString *error)
 {
-    const auto fail = [&](const QString &t) { if (error) *error = t; return ListPtr(); }; if (error) error->clear(); const QByteArray head = data.left(200).trimmed(); if (head.isEmpty()) return fail(tr("Die Liste ist leer.")); if (data.size() > kMost) return fail(tr("Die Datei ist zu groß.")); if (head.startsWith('<')) return fail(tr("Statt der Liste kam eine Webseite."));
-    auto l = std::make_shared<List>(); l->six = six; int line = 0; bool meta = false; qint64 records = -1; double share = 0;
-    for (const QByteArray &raw : data.split('\n')) {
-        ++line; const QByteArray t = raw.trimmed(); if (t.isEmpty()) continue; QJsonParseError e; const auto d = QJsonDocument::fromJson(t, &e); const auto bad = [&](const QString &why) { return fail(tr("Zeile %1: %2").arg(line).arg(why)); }; if (e.error || !d.isObject()) return bad(tr("kein gültiges JSON")); const auto o = d.object();
-        if (o.contains("type")) { if (o["type"].toString() != "metadata") return bad(tr("unbekannter Datensatz")); if (meta) return bad(tr("doppelte Angaben zur Liste")); meta = true; l->stamp = qint64(o["timestamp"].toDouble()) * 1000; l->copyright = o["copyright"].toString().left(200); if (o.contains("records")) records = qint64(o["records"].toDouble(-2)); continue; }
-        const QString cidr = o["cidr"].toString(); Range r; bool v6; if (!cidr.contains('/') || !fence::parseNet(cidr, &r, &v6)) return bad(tr("kein gültiger Adressbereich")); if (v6 != six) return bad(tr("falsche Adressfamilie"));
+    const auto fail = [&](const QString &t) { if (error) *error = t; return ListPtr(); }; auto l = std::make_shared<List>(); l->six = six; const auto a = doc[QStringLiteral("prefixes")].toArray(); double share = 0; bool meta = false; qint64 records = -1; l->entries.reserve(size_t(a.size()));
+    if (doc[QStringLiteral("family")].toInteger() != (six ? 6 : 4)) return fail(tr("falsche Adressfamilie")); if (doc[QStringLiteral("metadata")].isMap()) { const auto o = doc[QStringLiteral("metadata")].toMap(); meta = true; l->stamp = qint64(o[QStringLiteral("timestamp")].toDouble()) * 1000; l->copyright = o[QStringLiteral("copyright")].toString().left(200); if (o.contains(QStringLiteral("records"))) records = qint64(o[QStringLiteral("records")].toDouble(-2)); }
+    for (qsizetype i = 0; i < a.size(); ++i) {
+        const auto bad = [&](const QString &why) { return fail(tr("Zeile %1: %2").arg(size_t(i) < lines.size() ? lines[size_t(i)] : int(i) + 1).arg(why)); }; const auto o = a.at(i).toMap(); const QString cidr = o[QStringLiteral("cidr")].toString(); Range r; bool v6; if (!cidr.contains('/') || !fence::parseNet(cidr, &r, &v6)) return bad(tr("kein gültiger Adressbereich")); if (v6 != six) return bad(tr("falsche Adressfamilie"));
         const int bits = cidr.section('/', 1).toInt(); if (bits < (six ? 16 : 8)) return bad(tr("Adressbereich zu groß")); if (Ip::parse(cidr.section('/', 0, 0)).b != r.a) return bad(tr("kein gültiger Adressbereich")); if (reserved(r, six)) return bad(tr("lokales oder reserviertes Netz"));
-        l->entries.push_back({r, cidr, o["sblid"].toString().left(40)}); }
+        l->entries.push_back({r, cidr, o[QStringLiteral("sblid")].toString().left(40)}); }
     if (l->entries.empty()) return fail(tr("Die Liste enthält keine Adressbereiche.")); if (!meta || l->stamp <= 0 || (records != -1 && records != qint64(l->entries.size()))) return fail(tr("Die Liste ist unvollständig.")); // die Angaben stehen in der letzten Zeile
     std::sort(l->entries.begin(), l->entries.end(), [](const Entry &a, const Entry &b) { return a.r.a != b.r.a ? a.r.a < b.r.a : a.r.b != b.r.b ? b.r.b < a.r.b : a.id < b.id; }); l->entries.erase(std::unique(l->entries.begin(), l->entries.end(), [](const Entry &a, const Entry &b) { return a.r == b.r; }), l->entries.end());
     for (const auto &e : l->entries) l->ranges.push_back(e.r); fence::tidy(l->ranges, six ? 16 : 4); if (!six) { for (const auto &r : l->ranges) { double n = 1; for (size_t i = 0; i < 4; ++i) n += double(int(r.b[i]) - int(r.a[i])) * double(1u << (24 - 8 * i)); share += n; } if (share > 268435456.) return fail(tr("Die Liste sperrt unglaubwürdig viele Adressen.")); } // ein Sechzehntel aller IPv4-Adressen
-    l->sha = QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex(); return l;
+    l->sha = doc[QStringLiteral("sha256")].toByteArray().toHex(); return l;
+}
+ListPtr load(const QCborMap &doc, bool six, QString *error) { if (error) error->clear(); return build(doc, six, {}, error); }
+ListPtr parse(const QByteArray &data, bool six, QString *error, QCborMap *out)
+{
+    const auto fail = [&](const QString &t) { if (error) *error = t; return ListPtr(); }; if (error) error->clear(); const QByteArray head = data.left(200).trimmed(); if (head.isEmpty()) return fail(tr("Die Liste ist leer.")); if (data.size() > kMost) return fail(tr("Die Datei ist zu groß.")); if (head.startsWith('<')) return fail(tr("Statt der Liste kam eine Webseite."));
+    QCborArray prefixes; QCborMap meta; std::vector<int> lines; int line = 0; bool have = false;
+    for (const QByteArray &raw : data.split('\n')) {
+        ++line; const QByteArray t = raw.trimmed(); if (t.isEmpty()) continue; QJsonParseError e; const auto d = QJsonDocument::fromJson(t, &e); const auto bad = [&](const QString &why) { return fail(tr("Zeile %1: %2").arg(line).arg(why)); }; if (e.error || !d.isObject()) return bad(tr("kein gültiges JSON")); const auto o = d.object();
+        if (o.contains("type")) { if (o["type"].toString() != "metadata") return bad(tr("unbekannter Datensatz")); if (have) return bad(tr("doppelte Angaben zur Liste")); have = true; meta = QCborMap::fromJsonObject(o); continue; } prefixes << QCborMap::fromJsonObject(o); lines.push_back(line); }
+    QCborMap doc{{QStringLiteral("family"), six ? 6 : 4}, {QStringLiteral("sha256"), QCryptographicHash::hash(data, QCryptographicHash::Sha256)}, {QStringLiteral("prefixes"), prefixes}}; if (have) doc[QStringLiteral("metadata")] = meta; const auto l = build(doc, six, lines, error); if (l && out) *out = doc; return l; // alle Felder der Quelle bleiben erhalten
 }
 static int length(const Range &r, bool six) { int n = 0; const int most = six ? 128 : 32; while (n < most && !((r.a[size_t(n / 8)] ^ r.b[size_t(n / 8)]) & (0x80 >> n % 8))) ++n; return n; }
 QString netText(const Range &r, bool six) { Ip ip; ip.v6 = six; ip.b = r.a; const int n = length(r, six); return n == (six ? 128 : 32) ? ip.str() : ip.str() + '/' + QString::number(n); }
